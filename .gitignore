@@ -3,3 +3,9 @@
 DllConfig.xml
 __pycache__/
 *.py[cod]
+*.exe
+*.dll
+*.pas
+hotkeys.py
+stealth.py
+py_stealth/
