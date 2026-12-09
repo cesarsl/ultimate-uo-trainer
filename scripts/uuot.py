@@ -1,26 +1,24 @@
 import json
-from typing import List
-
-import PySimpleGUI as sg
+from pathlib import Path
 
 from gui.config.window import IMAGES, SIZE, TITLE
-from gui.model import MAIN_LAYOUT
+from gui.model import TrainerWindow
 from packages.hiding import Hiding
 from stealth import CharName, GetSkillCap, GetSkillCurrentValue, GetSkillValue
 
 # Constants
 
-ASSETS_SKILLS = "../assets/metadata/skills.json"
+ASSETS_SKILLS = Path(__file__).resolve().parent.parent / "assets" / "metadata" / "skills.json"
 
 # Main App
 
 
 class UltimateUOTrainer:
-    def __init__(self, layout: List) -> None:
-        with open(ASSETS_SKILLS, "r") as filename:
+    def __init__(self) -> None:
+        with open(ASSETS_SKILLS, "r", encoding="utf-8") as filename:
             self._skills_info = json.load(filename)
 
-        self._window = sg.Window(title=TITLE, size=SIZE, layout=layout).Finalize()
+        self._window = TrainerWindow(title=TITLE, size=SIZE)
 
         self._combo_list = [
             self._skills_info.get(x).get("name") for x in self._skills_info
@@ -30,33 +28,37 @@ class UltimateUOTrainer:
         self._window.Element("status_bar").Update(f"Character: {CharName()}")
         self._thread = None
 
-    def start(self):
-        while True:
-            event, values = self._window.read()
-            print(event, values)
+        self._window.bind_skill_selected(self._on_skill_selected)
+        self._window.bind_start(self._on_start)
+        self._window.bind_stop(self._on_stop)
+        self._window.bind_close(self._on_close)
 
-            if event is None or event == "Exit":
-                break
+    def start(self) -> None:
+        self._window.mainloop()
 
-            if event == "skill_combo":
-                choice = values.get("skill_combo")
-                self._update_requirements(choice)
-                self._update_info(choice)
+    def _on_skill_selected(self, choice: str) -> None:
+        self._update_requirements(choice)
+        self._update_info(choice)
 
-            if event == "start":
-                self._window.Element("start").Update(disabled=True)
-                self._window.Element("stop").Update(disabled=False)
-                choice = values.get("skill_combo")
-                if choice == "Hiding":
-                    self._thread = Hiding(self._window)
-                    self._thread.start()
+    def _on_start(self) -> None:
+        choice = self._window.get_skill_choice()
+        if choice == "Hiding":
+            self._window.Element("start").Update(disabled=True)
+            self._window.Element("stop").Update(disabled=False)
+            self._thread = Hiding(self._window)
+            self._thread.start()
 
-            if event == "stop":
-                self._window.Element("start").Update(disabled=False)
-                self._window.Element("stop").Update(disabled=True)
-                self._thread.terminate()
+    def _on_stop(self) -> None:
+        self._window.Element("start").Update(disabled=False)
+        self._window.Element("stop").Update(disabled=True)
+        if self._thread is not None:
+            self._thread.terminate()
+            self._thread = None
 
-        self._window.close()
+    def _on_close(self) -> None:
+        if self._thread is not None:
+            self._thread.terminate()
+            self._thread = None
 
     def _update_requirements(self, skill: str) -> None:
         if skill != "Choose a skill...":
@@ -92,5 +94,5 @@ class UltimateUOTrainer:
 
 
 if __name__ == "__main__":
-    APP = UltimateUOTrainer(MAIN_LAYOUT)
+    APP = UltimateUOTrainer()
     APP.start()

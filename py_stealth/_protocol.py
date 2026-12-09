@@ -9,7 +9,18 @@ import time
 
 from .config import HOST, MSG_TIMEOUT, SOCK_TIMEOUT
 from ._datatypes import *
-from . import winapi
+if sys.platform == 'win32':
+    from . import winapi
+else:
+    winapi = None
+
+
+def _show_error(title, message):
+    if winapi is not None:
+        winapi.MessageBox(0, message.decode() if b'' == '' else message,
+                          title.decode() if b'' == '' else title, 0)
+    else:
+        sys.stderr.write('{}: {}\n'.format(title, message))
 
 __author__ = 'ZeroDX'
 __version__ = 1.4
@@ -67,9 +78,7 @@ class Connection:
         try:
             data += self._sock.recv(size)
             if not data:
-                err = 'Connection to Stealth was lost.'
-                winapi.MessageBox(0, err.decode() if b'' == '' else err,
-                                  'Error'.decode() if b'' == '' else 'Error', 0)
+                _show_error('Error', 'Connection to Stealth was lost.')
                 exit(1)
         except socket.error:
             return
@@ -163,6 +172,9 @@ def get_port():
         return int(sys.argv[2])
     # Second way - ask Stealth for a port number via windows messages.
     # If script was launched as external script.
+    if winapi is None:
+        _show_error('Error', 'Stealth port not provided in sys.argv[2] (external WinAPI discovery is Windows-only).')
+        exit(1)
     wnd = 'TStealthForm'.decode() if b'' == '' else 'TStealthForm'  # py2
     hwnd = winapi.FindWindow(wnd, None)
     if not hwnd:

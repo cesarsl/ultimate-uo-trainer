@@ -4,8 +4,8 @@ This is a side project that I do for fun. Feel free to colaborate or use my work
 
 ## Requirements
 
-- Python 3.8.X
-- PySimpleGUI
+- Python 3.8+
+- `tkinter` (standard library; on Arch Linux: `sudo pacman -S tk`)
 
 ## How To
 

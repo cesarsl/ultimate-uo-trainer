@@ -4,10 +4,12 @@ import sys
 import traceback
 
 try:
-    from py_stealth import methods, winapi, _protocol
+    from py_stealth import methods, _protocol
+    winapi = _protocol.winapi
 except ImportError:
     sys.path.insert(0, os.path.split(os.path.dirname(__file__))[0])
-    from py_stealth import methods, winapi, _protocol
+    from py_stealth import methods, _protocol
+    winapi = _protocol.winapi
 finally:
     from py_stealth.config import DEBUG, ERROR_FILTER
 
@@ -40,10 +42,7 @@ def main():
     except ValueError:
         error = 'CMD params must be: path_to_script [port]'
         title = 'Error'
-        if b'' == '':  # py2
-            error = error.decode()
-            title = title.decode()
-        winapi.MessageBox(0, error, title, 0)
+        _protocol._show_error(title, error)
         exit(4)
     # change output to the stealth system journal
     if not DEBUG:
