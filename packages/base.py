@@ -105,7 +105,7 @@ class BaseSkillTrainer(threading.Thread):
             self._gain = self._current - self._initial
         if self._current > self._last_logged_skill:
             delta = self._current - self._last_logged_skill
-            self._set_skill_status(f"Gained +{delta:.1f}")
+            self._set_skill_status(f"+{delta:.1f}")
             self._last_logged_skill = self._current
         self._window.Element("skill_session").Update(f"{self._gain:.1f}")
         gain_per_hr = (
