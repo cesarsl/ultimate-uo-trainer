@@ -245,14 +245,10 @@ class UltimateUOTrainer:
             self._window.Element("requirements_text").Update(
                 self._skills_info.get(str.lower(skill)).get("requirements")
             )
-            self._window.Element("skill_name").Update(
-                self._skills_info.get(str.lower(skill)).get("name")
-            )
         else:
             self._window.Element("requirements_text").Update(
                 "Select a skill before proceeding."
             )
-            self._window.Element("skill_name").Update("")
 
     def _update_info(self, skill: str) -> None:
         if skill != "Choose a skill...":

@@ -312,12 +312,6 @@ class TrainerWindow:
 
         rows = [
             (
-                "Skill",
-                "skill_name",
-                TEXTS.get("default_skill_name", ""),
-                "Value.TLabel",
-            ),
-            (
                 "Current",
                 "skill_current",
                 TEXTS.get("default_skill_current", ""),

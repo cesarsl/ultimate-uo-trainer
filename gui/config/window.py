@@ -6,7 +6,6 @@ TITLE: str = "Ultimate UO Trainer v1.0"
 SIZE: Tuple[int, int] = (760, 560)
 TEXTS: Dict[str, str] = {
     "default_requirements": "Select a skill before proceeding.",
-    "default_skill_name": "-",
     "default_skill_current": "-",
     "default_skill_real": "-",
     "default_skill_cap": "-",

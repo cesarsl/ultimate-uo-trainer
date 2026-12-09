@@ -72,7 +72,6 @@ def _make_mock_window():
             "status_bar",
             "char_name",
             "requirements_text",
-            "skill_name",
             "skill_flag",
             "skill_current",
             "skill_real",
@@ -698,7 +697,6 @@ class TrainerTests(unittest.TestCase):
 
         # Selecting a valid skill populates info and enables toggle
         app._on_skill_selected("Hiding")
-        elements["skill_name"].Update.assert_called_with("Hiding")
         elements["skill_real"].Update.assert_called_with("50.0")
         elements["skill_cap"].Update.assert_called_with("100.0")
         elements["skill_progress"].Update.assert_called_with(50.0)
@@ -706,7 +704,6 @@ class TrainerTests(unittest.TestCase):
 
         # Selecting "Choose a skill..." resets fields and disables toggle
         app._on_skill_selected("Choose a skill...")
-        elements["skill_name"].Update.assert_called_with("")
         elements["skill_current"].Update.assert_called_with("-")
         elements["skill_gain_rate"].Update.assert_called_with("0.0")
         elements["toggle"].Update.assert_called_with(disabled=True)
