@@ -149,12 +149,12 @@ class BaseSkillTrainer(threading.Thread):
         if not Connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
             return self._stop_with_status(
-                f"Disconnected — {self._session_summary()}"
+                f"Disconnected ({self._session_summary()})"
             )
         if Dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
             return self._stop_with_status(
-                f"Character is dead — {self._session_summary()}"
+                f"Character is dead ({self._session_summary()})"
             )
         if self._CHECK_LOW_HP:
             hp, max_hp = HP(), MaxHP()
@@ -163,14 +163,14 @@ class BaseSkillTrainer(threading.Thread):
                     "Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp
                 )
                 return self._stop_with_status(
-                    f"{self._skill}: low HP ({hp}/{max_hp}) — "
-                    f"{self._session_summary()}"
+                    f"{self._skill}: low HP ({hp}/{max_hp}) "
+                    f"({self._session_summary()})"
                 )
         if self._current >= self._cap:
             logger.info("%s reached cap (%.1f).", self._skill, self._cap)
             return self._stop_with_status(
-                f"{self._skill} reached cap ({self._cap:.1f}) — "
-                f"{self._session_summary()}"
+                f"{self._skill} reached cap ({self._cap:.1f}) "
+                f"({self._session_summary()})"
             )
         return True
 
@@ -211,7 +211,7 @@ class BaseSkillTrainer(threading.Thread):
     def terminate(self) -> None:
         """Signal the trainer thread to stop and update the status bar."""
         self._stop_event.set()
-        summary = f"Stopped — {self._session_summary()}"
+        summary = f"Stopped ({self._session_summary()})"
         self._window.Element("status_bar").Update(summary)
         self._log_activity(summary)
 

@@ -176,7 +176,7 @@ class TrainerTests(unittest.TestCase):
         trainer.join(timeout=1.0)
         self.assertFalse(trainer.is_alive())
         last_msg = elements["status_bar"].Update.call_args.args[0]
-        self.assertTrue(last_msg.startswith("Hiding reached cap (100.0) — +"))
+        self.assertTrue(last_msg.startswith("Hiding reached cap (100.0) (+"))
 
         self.stealth_mock.GetSkillValue.return_value = 50.0
         self.stealth_mock.Connected.return_value = False
@@ -185,7 +185,7 @@ class TrainerTests(unittest.TestCase):
         trainer.join(timeout=1.0)
         self.assertFalse(trainer.is_alive())
         last_msg = elements["status_bar"].Update.call_args.args[0]
-        self.assertTrue(last_msg.startswith("Disconnected — +"))
+        self.assertTrue(last_msg.startswith("Disconnected (+"))
 
         self.stealth_mock.Connected.return_value = True
         self.stealth_mock.Dead.return_value = True
@@ -194,7 +194,7 @@ class TrainerTests(unittest.TestCase):
         trainer.join(timeout=1.0)
         self.assertFalse(trainer.is_alive())
         last_msg = elements["status_bar"].Update.call_args.args[0]
-        self.assertTrue(last_msg.startswith("Character is dead — +"))
+        self.assertTrue(last_msg.startswith("Character is dead (+"))
 
     def test_stealth_hides_first_when_not_hidden(self):
         """Test stealth hides first when not hidden."""
@@ -788,7 +788,7 @@ class TrainerTests(unittest.TestCase):
         self.assertFalse(sword.is_alive())
         self.stealth_mock.Attack.assert_not_called()
         last_msg = elements["status_bar"].Update.call_args.args[0]
-        self.assertTrue(last_msg.startswith("Swordsmanship: low HP (20/100) — +"))
+        self.assertTrue(last_msg.startswith("Swordsmanship: low HP (20/100) (+"))
 
         # Custom target overrides auto-discovery
         self.stealth_mock.TargetToObject.reset_mock()
