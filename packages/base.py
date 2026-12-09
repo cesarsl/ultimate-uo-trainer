@@ -19,7 +19,9 @@ from stealth import (
     GetSkillCurrentValue,
     GetSkillValue,
     HP,
+    HighJournal,
     Ignore,
+    Journal,
     LhandLayer,
     Mana,
     MaxHP,
@@ -68,10 +70,38 @@ class BaseSkillTrainer(threading.Thread):
         self._window = window
         self._initial = float(GetSkillValue(self._skill))
         self._current = self._initial
+        self._last_logged_skill = self._initial
         self._gain = 0.0
         self._cap = float(GetSkillCap(self._skill))
         self._stop_event = threading.Event()
         self._time_start = dt.datetime.now()
+        self._last_journal_idx = self._safe_high_journal()
+
+    def _safe_high_journal(self) -> int:
+        try:
+            idx = HighJournal()
+            return idx if isinstance(idx, int) else -1
+        except Exception:
+            return -1
+
+    def _poll_journal(self) -> None:
+        if self._last_journal_idx < 0:
+            return
+        high = self._safe_high_journal()
+        if high <= self._last_journal_idx:
+            return
+        start_idx = max(self._last_journal_idx + 1, high - 5)
+        for idx in range(start_idx, high + 1):
+            try:
+                line = Journal(idx)
+            except Exception:
+                continue
+            if isinstance(line, str) and line.strip():
+                self._window.Element("activity_log").Update(line.strip())
+        self._last_journal_idx = high
+
+    def _log_activity(self, message: str) -> None:
+        self._window.Element("activity_log").Update(message)
 
     def _session_summary(self) -> str:
         elapsed = (dt.datetime.now() - self._time_start).total_seconds()
@@ -95,6 +125,13 @@ class BaseSkillTrainer(threading.Thread):
 
         if self._current > self._initial:
             self._gain = self._current - self._initial
+        if self._current > self._last_logged_skill:
+            self._log_activity(
+                f"{self._skill}: {self._last_logged_skill:.1f} -> "
+                f"{self._current:.1f}"
+            )
+            self._last_logged_skill = self._current
+        self._poll_journal()
         self._window.Element("skill_session").Update(f"{self._gain:.1f}")
         gain_per_hr = (
             (self._gain / elapsed) * 3600.0
@@ -103,37 +140,38 @@ class BaseSkillTrainer(threading.Thread):
         )
         self._window.Element("skill_gain_rate").Update(f"{gain_per_hr:.1f}")
 
+    def _stop_with_status(self, message: str) -> bool:
+        self._window.Element("status_bar").Update(message)
+        self._log_activity(message)
+        return False
+
     def _can_continue(self) -> bool:
         if not Connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
-            self._window.Element("status_bar").Update(
+            return self._stop_with_status(
                 f"Disconnected — {self._session_summary()}"
             )
-            return False
         if Dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
-            self._window.Element("status_bar").Update(
+            return self._stop_with_status(
                 f"Character is dead — {self._session_summary()}"
             )
-            return False
         if self._CHECK_LOW_HP:
             hp, max_hp = HP(), MaxHP()
             if max_hp > 0 and hp < max_hp * self._MIN_HP_RATIO:
                 logger.warning(
                     "Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp
                 )
-                self._window.Element("status_bar").Update(
+                return self._stop_with_status(
                     f"{self._skill}: low HP ({hp}/{max_hp}) — "
                     f"{self._session_summary()}"
                 )
-                return False
         if self._current >= self._cap:
             logger.info("%s reached cap (%.1f).", self._skill, self._cap)
-            self._window.Element("status_bar").Update(
+            return self._stop_with_status(
                 f"{self._skill} reached cap ({self._cap:.1f}) — "
                 f"{self._session_summary()}"
             )
-            return False
         return True
 
     def _wait_cooldown(self) -> bool:
@@ -154,6 +192,9 @@ class BaseSkillTrainer(threading.Thread):
     def run(self) -> None:
         """Run the skill training loop until stopped or cap is reached."""
         self._time_start = dt.datetime.now()
+        self._log_activity(
+            f"Started {self._skill} ({self._initial:.1f} / {self._cap:.1f})"
+        )
         try:
             while not self._stop_event.is_set():
                 self._update_stats()
@@ -170,9 +211,9 @@ class BaseSkillTrainer(threading.Thread):
     def terminate(self) -> None:
         """Signal the trainer thread to stop and update the status bar."""
         self._stop_event.set()
-        self._window.Element("status_bar").Update(
-            f"Stopped — {self._session_summary()}"
-        )
+        summary = f"Stopped — {self._session_summary()}"
+        self._window.Element("status_bar").Update(summary)
+        self._log_activity(summary)
 
 
 class TargetedMobileTrainer(BaseSkillTrainer):

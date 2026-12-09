@@ -222,6 +222,7 @@ class UltimateUOTrainer:
             return
         self._window.Element("skill_combo").Update(disabled=True)
         self._window.Element("pick_target").Update(disabled=True)
+        self._window.Element("activity_log").Update("", clear=True)
         self._window.Element("toggle").Update(running=True)
         self._thread = trainer_cls(self._window)
         self._thread._custom_target_id = self._custom_target_id

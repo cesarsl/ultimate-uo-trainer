@@ -61,6 +61,8 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.ClientRequestObjectTarget = MagicMock()
     stealth_mock.WaitForClientTargetResponse = MagicMock(return_value=True)
     stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
+    stealth_mock.HighJournal = MagicMock(return_value=0)
+    stealth_mock.Journal = MagicMock(return_value="")
     sys.modules["stealth"] = stealth_mock
     return stealth_mock
 
@@ -82,6 +84,7 @@ def _make_mock_window():
             "skill_combo",
             "toggle",
             "pick_target",
+            "activity_log",
         )
     }
     window = MagicMock()
@@ -122,6 +125,8 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.HP.return_value = 100
         self.stealth_mock.MaxHP.return_value = 100
+        self.stealth_mock.HighJournal.return_value = 0
+        self.stealth_mock.Journal.return_value = ""
         self.stealth_mock.CancelTarget.reset_mock()
         self.stealth_mock.WaitForTarget.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
@@ -799,6 +804,23 @@ class TrainerTests(unittest.TestCase):
         app._on_pick_target()
         time.sleep(0.05)
         self.assertEqual(app._custom_target_id, 0xCAFE)
+
+    def test_activity_log_tracks_gains_and_journal(self):
+        """Test activity log records skill gains and new journal messages."""
+        from packages.hiding import Hiding
+
+        window, elements = _make_mock_window()
+        self.stealth_mock.HighJournal.return_value = 10
+        hiding = Hiding(window)
+
+        self.stealth_mock.GetSkillValue.return_value = 50.5
+        self.stealth_mock.HighJournal.return_value = 11
+        self.stealth_mock.Journal.return_value = "You have hidden yourself well."
+        hiding._update_stats()
+
+        logged = [c.args[0] for c in elements["activity_log"].Update.call_args_list]
+        self.assertIn("Hiding: 50.0 -> 50.5", logged)
+        self.assertIn("You have hidden yourself well.", logged)
 
 
 if __name__ == "__main__":
