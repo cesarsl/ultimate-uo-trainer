@@ -10,12 +10,34 @@ from gui.config.window import IMAGES, SIZE, TITLE
 from gui.model import TrainerWindow
 from packages.anatomy import Anatomy
 from packages.animal_lore import AnimalLore
+from packages.arms_lore import ArmsLore
+from packages.begging import Begging
+from packages.bushido import Bushido
+from packages.camping import Camping
+from packages.chivalry import Chivalry
 from packages.detecting_hidden import DetectingHidden
+from packages.discordance import Discordance
 from packages.evaluating_intelligence import EvaluatingIntelligence
+from packages.forensic_evaluation import ForensicEvaluation
+from packages.healing import Healing
+from packages.herding import Herding
 from packages.hiding import Hiding
+from packages.item_identification import ItemIdentification
+from packages.magery import Magery
 from packages.meditation import Meditation
+from packages.musicianship import Musicianship
+from packages.mysticism import Mysticism
+from packages.necromancy import Necromancy
+from packages.ninjitsu import Ninjitsu
+from packages.peacemaking import Peacemaking
+from packages.provocation import Provocation
+from packages.snooping import Snooping
+from packages.spellweaving import Spellweaving
 from packages.spirit_speak import SpiritSpeak
 from packages.stealth_skill import StealthSkill
+from packages.taste_identification import TasteIdentification
+from packages.tracking import Tracking
+from packages.veterinary import Veterinary
 from stealth import CharName, GetSkillCap, GetSkillCurrentValue, GetSkillValue
 
 # Constants
@@ -24,12 +46,34 @@ ASSETS_SKILLS = Path(__file__).resolve().parent.parent / "assets" / "metadata" /
 SKILL_TRAINERS = {
     "Anatomy": Anatomy,
     "Animal Lore": AnimalLore,
+    "Arms Lore": ArmsLore,
+    "Begging": Begging,
+    "Bushido": Bushido,
+    "Camping": Camping,
+    "Chivalry": Chivalry,
     "Detecting Hidden": DetectingHidden,
+    "Discordance": Discordance,
     "Evaluating Intelligence": EvaluatingIntelligence,
+    "Forensic Evaluation": ForensicEvaluation,
+    "Healing": Healing,
+    "Herding": Herding,
     "Hiding": Hiding,
+    "Item Identification": ItemIdentification,
+    "Magery": Magery,
     "Meditation": Meditation,
+    "Musicianship": Musicianship,
+    "Mysticism": Mysticism,
+    "Necromancy": Necromancy,
+    "Ninjitsu": Ninjitsu,
+    "Peacemaking": Peacemaking,
+    "Provocation": Provocation,
+    "Snooping": Snooping,
+    "Spellweaving": Spellweaving,
     "Spirit Speak": SpiritSpeak,
     "Stealth": StealthSkill,
+    "Taste Identification": TasteIdentification,
+    "Tracking": Tracking,
+    "Veterinary": Veterinary,
 }
 
 # Main App
@@ -128,6 +172,7 @@ class UltimateUOTrainer:
             self._window.Element("skill_real").Update("-")
             self._window.Element("skill_cap").Update("-")
             self._window.Element("skill_session").Update("0.0")
+            self._window.Element("skill_gain_rate").Update("0.0")
             self._window.Element("skill_progress").Update(0.0)
 
 

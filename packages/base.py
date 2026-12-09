@@ -3,17 +3,25 @@ import threading
 
 from logger import logger
 from stealth import (
+    Backpack,
     CancelTarget,
+    Cast,
     Connected,
     Dead,
     FindItem,
     FindNotoriety,
+    FindType,
     GetDistance,
     GetName,
     GetSkillCap,
     GetSkillCurrentValue,
     GetSkillValue,
     Ignore,
+    LhandLayer,
+    Mana,
+    MaxMana,
+    ObjAtLayer,
+    RhandLayer,
     Self,
     SetFindDistance,
     TargetToObject,
@@ -47,10 +55,12 @@ class BaseSkillTrainer(threading.Thread):
     def _update_stats(self) -> None:
         self._current = float(GetSkillValue(self._skill))
         self._cap = float(GetSkillCap(self._skill))
-        elapsed = int((dt.datetime.now() - self._time_start).total_seconds())
+        elapsed = max(0.0, (dt.datetime.now() - self._time_start).total_seconds())
 
-        self._window.Element("status_bar").Update(f"Running for {elapsed} seconds")
-        self._window.Element("skill_current").Update(f"{float(GetSkillCurrentValue(self._skill)):.1f}")
+        self._window.Element("status_bar").Update(f"Running for {int(elapsed)} seconds")
+        self._window.Element("skill_current").Update(
+            f"{float(GetSkillCurrentValue(self._skill)):.1f}"
+        )
         self._window.Element("skill_real").Update(f"{self._current:.1f}")
         self._window.Element("skill_cap").Update(f"{self._cap:.1f}")
         pct = min(100.0, (self._current / self._cap) * 100.0) if self._cap > 0 else 0.0
@@ -59,6 +69,8 @@ class BaseSkillTrainer(threading.Thread):
         if self._current > self._initial:
             self._gain = self._current - self._initial
         self._window.Element("skill_session").Update(f"{self._gain:.1f}")
+        gain_per_hr = (self._gain / elapsed) * 3600.0 if elapsed >= 1.0 and self._gain > 0 else 0.0
+        self._window.Element("skill_gain_rate").Update(f"{gain_per_hr:.1f}")
 
     def _can_continue(self) -> bool:
         if not Connected():
@@ -124,7 +136,12 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         wait_time: float = 1.5,
         poll_interval: float = 0.5,
     ) -> None:
-        super().__init__(window, skill_name=skill_name, wait_time=wait_time, poll_interval=poll_interval)
+        super().__init__(
+            window,
+            skill_name=skill_name,
+            wait_time=wait_time,
+            poll_interval=poll_interval,
+        )
         self._target_id = 0
 
     def _find_nearby_target(self) -> int:
@@ -167,3 +184,100 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         UseSkill(self._skill)
         if WaitForTarget(2000):
             TargetToObject(target_id)
+
+
+class TargetedItemTrainer(BaseSkillTrainer):
+    """Base trainer for skills that target an equipped or backpack item."""
+
+    def __init__(
+        self,
+        window,
+        skill_name: str,
+        wait_time: float = 1.5,
+        poll_interval: float = 0.5,
+    ) -> None:
+        super().__init__(
+            window,
+            skill_name=skill_name,
+            wait_time=wait_time,
+            poll_interval=poll_interval,
+        )
+        self._target_id = 0
+
+    def _find_target_item(self) -> int:
+        for layer in (RhandLayer(), LhandLayer()):
+            item_id = ObjAtLayer(layer)
+            if item_id:
+                return item_id
+        found = FindType(0xFFFF, Backpack())
+        return found or FindItem()
+
+    def perform_skill(self) -> None:
+        if not self._target_id:
+            self._target_id = self._find_target_item()
+            if self._target_id:
+                logger.info(
+                    "%s target item: %s (0x%X)",
+                    self._skill,
+                    GetName(self._target_id),
+                    self._target_id,
+                )
+        if not self._target_id:
+            logger.warning("%s: no item found in hands or backpack.", self._skill)
+            self._window.Element("status_bar").Update(
+                f"{self._skill}: no item found in hands/backpack"
+            )
+            return
+        CancelTarget()
+        UseSkill(self._skill)
+        if WaitForTarget(2000):
+            TargetToObject(self._target_id)
+
+
+class SpellCasterTrainer(BaseSkillTrainer):
+    """Base trainer for spellcasting skills with automatic Meditation on low mana."""
+
+    # Subclasses override with tuples of (max_skill, spell_name, mana_cost, needs_self_target)
+    _SPELLS = ()
+
+    def __init__(
+        self,
+        window,
+        skill_name: str,
+        wait_time: float = 3.5,
+        poll_interval: float = 0.5,
+    ) -> None:
+        super().__init__(
+            window,
+            skill_name=skill_name,
+            wait_time=wait_time,
+            poll_interval=poll_interval,
+        )
+
+    def _select_spell(self):
+        for max_skill, spell_name, mana_cost, needs_target in self._SPELLS:
+            if self._current < max_skill:
+                return spell_name, mana_cost, needs_target
+        return self._SPELLS[-1][1:]
+
+    def perform_skill(self) -> None:
+        spell_name, mana_cost, needs_target = self._select_spell()
+        current_mana = Mana()
+        if current_mana < mana_cost:
+            logger.info(
+                "%s: low mana (%d/%d) for %s, meditating.",
+                self._skill,
+                current_mana,
+                MaxMana(),
+                spell_name,
+            )
+            self._window.Element("status_bar").Update(
+                f"{self._skill}: meditating ({current_mana}/{MaxMana()} mana)"
+            )
+            UseSkill("Meditation")
+            return
+
+        CancelTarget()
+        Cast(spell_name)
+        if needs_target and WaitForTarget(3000):
+            TargetToObject(Self())

@@ -200,5 +200,7 @@ BOOLEANS = [
     1060400,
 ]
 
-with open("../assets/metadata/cliloc.json", "r", encoding="utf-8") as fpointer:
+from pathlib import Path
+
+with open(Path(__file__).resolve().parent / "cliloc.json", "r", encoding="utf-8") as fpointer:
     CLILOC.update(json.load(fpointer))

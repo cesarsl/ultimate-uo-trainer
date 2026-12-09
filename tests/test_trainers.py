@@ -29,6 +29,24 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.Ignore = MagicMock()
     stealth_mock.Self = MagicMock(return_value=0x99999)
     stealth_mock.SetFindDistance = MagicMock()
+    stealth_mock.Backpack = MagicMock(return_value=0xAAAA)
+    stealth_mock.FindType = MagicMock(return_value=0x55555)
+    stealth_mock.ObjAtLayer = MagicMock(return_value=0x77777)
+    stealth_mock.RhandLayer = MagicMock(return_value=1)
+    stealth_mock.LhandLayer = MagicMock(return_value=2)
+    stealth_mock.Cast = MagicMock()
+    stealth_mock.Mana = MagicMock(return_value=50)
+    stealth_mock.MaxMana = MagicMock(return_value=100)
+    stealth_mock.UseObject = MagicMock()
+    stealth_mock.FindTypesArrayEx = MagicMock(return_value=0x88888)
+    stealth_mock.FindTypeEx = MagicMock(return_value=0x66666)
+    stealth_mock.GetType = MagicMock(return_value=0x13B9)
+    stealth_mock.GetTooltipRec = MagicMock(return_value=[])
+    stealth_mock.BpackLayer = MagicMock(return_value=21)
+    stealth_mock.ObjAtLayerEx = MagicMock(return_value=0xBBBB)
+    stealth_mock.GetGumpsCount = MagicMock(return_value=0)
+    stealth_mock.NumGumpButton = MagicMock()
+    stealth_mock.GetFindedList = MagicMock(return_value=[0x12345, 0x23456])
     sys.modules["stealth"] = stealth_mock
     return stealth_mock
 
@@ -42,6 +60,7 @@ def _make_mock_window():
             "skill_real",
             "skill_cap",
             "skill_session",
+            "skill_gain_rate",
             "skill_progress",
             "skill_combo",
             "toggle",
@@ -70,8 +89,14 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.Hidden.return_value = False
         self.stealth_mock.FindNotoriety.return_value = 0x12345
         self.stealth_mock.FindItem.return_value = 0x12345
+        self.stealth_mock.FindType.return_value = 0x55555
+        self.stealth_mock.FindTypesArrayEx.return_value = 0x88888
+        self.stealth_mock.ObjAtLayer.return_value = 0x77777
+        self.stealth_mock.Mana.return_value = 50
         self.stealth_mock.GetDistance.return_value = 3
         self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.Cast.reset_mock()
+        self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.CancelTarget.reset_mock()
         self.stealth_mock.WaitForTarget.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
@@ -231,6 +256,242 @@ class TrainerTests(unittest.TestCase):
         dh.perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Detecting Hidden")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
+
+    def test_item_trainers_and_gain_rate(self):
+        from packages.arms_lore import ArmsLore
+        from packages.item_identification import ItemIdentification
+
+        window, elements = _make_mock_window()
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        arms = ArmsLore(window)
+        arms.perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Arms Lore")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x77777)
+
+        # Fallback to backpack when hands are empty
+        self.stealth_mock.ObjAtLayer.return_value = 0
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        item_id = ItemIdentification(window)
+        item_id.perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Item Identification")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x55555)
+
+        # Gain/hr update
+        arms._update_stats()
+        elements["skill_gain_rate"].Update.assert_called_with("0.0")
+
+    def test_magery_and_musicianship_trainers(self):
+        from packages.magery import Magery
+        from packages.musicianship import Musicianship
+
+        window, elements = _make_mock_window()
+
+        # Magery casts Greater Heal at 50.0 when mana is sufficient
+        magery = Magery(window)
+        magery.perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Greater Heal")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
+
+        # Magery meditates when mana is too low
+        self.stealth_mock.Cast.reset_mock()
+        self.stealth_mock.Mana.return_value = 2
+        magery.perform_skill()
+        self.stealth_mock.Cast.assert_not_called()
+        self.stealth_mock.UseSkill.assert_called_once_with("Meditation")
+
+        # Musicianship uses found instrument
+        musician = Musicianship(window)
+        musician.perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0x88888)
+
+        # Musicianship warns when no instrument found
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.FindTypesArrayEx.return_value = 0
+        self.stealth_mock.FindItem.return_value = 0
+        musician._instrument_id = 0
+        musician.perform_skill()
+        self.stealth_mock.UseObject.assert_not_called()
+        elements["status_bar"].Update.assert_called_with(
+            "Musicianship: no instrument found in backpack"
+        )
+
+    def test_chivalry_necromancy_peacemaking_and_healing(self):
+        from packages.chivalry import Chivalry
+        from packages.healing import Healing
+        from packages.necromancy import Necromancy
+        from packages.peacemaking import Peacemaking
+
+        window, elements = _make_mock_window()
+
+        # Chivalry at 50.0 -> Divine Fury
+        chiv = Chivalry(window)
+        chiv.perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Divine Fury")
+
+        # Necromancy at 50.0 -> Horrific Beast
+        self.stealth_mock.Cast.reset_mock()
+        necro = Necromancy(window)
+        necro.perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Horrific Beast")
+
+        # Peacemaking -> UseSkill + target self
+        self.stealth_mock.TargetToObject.reset_mock()
+        peace = Peacemaking(window)
+        peace.perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Peacemaking")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
+
+        # Healing -> UseObject bandage + target self
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        heal = Healing(window)
+        heal.perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0x55555)
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
+
+        # Healing warns when no bandages found
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.FindType.return_value = 0
+        self.stealth_mock.FindItem.return_value = 0
+        heal.perform_skill()
+        self.stealth_mock.UseObject.assert_not_called()
+        elements["status_bar"].Update.assert_called_with(
+            "Healing: no bandages found in backpack"
+        )
+
+    def test_bushido_ninjitsu_items_and_manaapple(self):
+        from packages.bushido import Bushido
+        from packages.items import Item
+        from packages.manaapple import ManaApple
+        from packages.ninjitsu import Ninjitsu
+
+        window, _ = _make_mock_window()
+
+        self.stealth_mock.Cast.reset_mock()
+        Bushido(window).perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Confidence")
+
+        self.stealth_mock.Cast.reset_mock()
+        Ninjitsu(window).perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Mirror Image")
+
+        # Item handles unknown cliloc IDs and durability cleanly
+        self.stealth_mock.GetTooltipRec.return_value = [
+            {"Cliloc_ID": 99999999, "Params": []},
+            {"Cliloc_ID": 1060639, "Params": ["45", "50"]},
+            {"Cliloc_ID": 1072789, "Params": ["7"]},
+        ]
+        item = Item("0x1234")
+        self.assertEqual(item.durability, {"current": 45, "total": 50})
+        self.assertEqual(item.weight, 7)
+
+        # ManaApple uses found apple and stops cleanly
+        self.stealth_mock.UseObject.reset_mock()
+        apple = ManaApple(cooldown=0.05)
+        apple.start()
+        time.sleep(0.03)
+        apple.terminate()
+        apple.join(timeout=1.0)
+        self.assertFalse(apple.is_alive())
+        self.stealth_mock.UseObject.assert_called_with(0x66666)
+
+    def test_spellweaving_mysticism_taste_forensic_and_begging(self):
+        from packages.begging import Begging
+        from packages.forensic_evaluation import ForensicEvaluation
+        from packages.mysticism import Mysticism
+        from packages.spellweaving import Spellweaving
+        from packages.taste_identification import TasteIdentification
+
+        window, _ = _make_mock_window()
+
+        self.stealth_mock.Cast.reset_mock()
+        Spellweaving(window).perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Reaper Form")
+
+        self.stealth_mock.Cast.reset_mock()
+        Mysticism(window).perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Stone Form")
+
+        self.stealth_mock.UseSkill.reset_mock()
+        TasteIdentification(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Taste Identification")
+
+        for cls, skill_name in (
+            (ForensicEvaluation, "Forensic Evaluation"),
+            (Begging, "Begging"),
+        ):
+            self.stealth_mock.UseSkill.reset_mock()
+            cls(window).perform_skill()
+            self.stealth_mock.UseSkill.assert_called_once_with(skill_name)
+
+    def test_discordance_herding_snooping_and_tracking(self):
+        from packages.discordance import Discordance
+        from packages.herding import Herding
+        from packages.snooping import Snooping
+        from packages.tracking import Tracking
+
+        window, _ = _make_mock_window()
+
+        self.stealth_mock.UseSkill.reset_mock()
+        Discordance(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Discordance")
+
+        # Herding uses crook and targets animal then self
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        self.stealth_mock.GetType.return_value = 0x0E81
+        Herding(window).perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0x77777)
+        self.assertEqual(
+            [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
+            [0x12345, 0x99999],
+        )
+
+        # Snooping opens target's backpack
+        self.stealth_mock.UseObject.reset_mock()
+        Snooping(window).perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0xBBBB)
+
+        # Tracking uses skill and clicks gump button if gump opens
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
+        try:
+            t = Tracking(window)
+            t._stop_event.set()
+            t.perform_skill()
+        finally:
+            self.stealth_mock.GetGumpsCount.side_effect = None
+        self.stealth_mock.UseSkill.assert_called_once_with("Tracking")
+        self.stealth_mock.NumGumpButton.assert_called_once_with(0, 1)
+
+    def test_camping_veterinary_and_provocation(self):
+        from packages.camping import Camping
+        from packages.provocation import Provocation
+        from packages.veterinary import Veterinary
+
+        window, _ = _make_mock_window()
+
+        self.stealth_mock.UseObject.reset_mock()
+        Camping(window).perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0x55555)
+
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        Veterinary(window).perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0x55555)
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        Provocation(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Provocation")
+        self.assertEqual(
+            [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
+            [0x12345, 0x23456],
+        )
 
 
 if __name__ == "__main__":

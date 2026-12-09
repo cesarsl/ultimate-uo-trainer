@@ -252,6 +252,7 @@ class TrainerWindow:
             ("Real", "skill_real", TEXTS.get("default_skill_real", ""), "Value.TLabel"),
             ("Cap", "skill_cap", TEXTS.get("default_skill_cap", ""), "Value.TLabel"),
             ("Session Gain", "skill_session", TEXTS.get("default_skill_session", ""), "Gold.TLabel"),
+            ("Gain / hr", "skill_gain_rate", TEXTS.get("default_skill_gain_rate", ""), "Gold.TLabel"),
         ]
         for idx, (label_text, key, default_val, val_style) in enumerate(rows):
             ttk.Label(stats_grid, text=label_text, style="Muted.TLabel").grid(

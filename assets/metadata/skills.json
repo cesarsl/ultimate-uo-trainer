@@ -27,12 +27,12 @@
     "arms lore": {
         "flag": "../assets/img/flag_arms_lore.png",
         "name": "Arms Lore",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A weapon or armor in hands or backpack\n* Your time"
     },
     "begging": {
         "flag": "../assets/img/flag_begging.png",
         "name": "Begging",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A nearby NPC\n* Your time"
     },
     "blacksmithy": {
         "flag": "../assets/img/flag_blacksmithy.png",
@@ -47,12 +47,12 @@
     "bushido": {
         "flag": "../assets/img/flag_bushido.png",
         "name": "Bushido",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Book of Bushido\n* Auto-meditates when mana is low"
     },
     "camping": {
         "flag": "../assets/img/flag_camping.png",
         "name": "Camping",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Kindling in your backpack\n* Your time"
     },
     "carpentry": {
         "flag": "../assets/img/flag_carpentry.png",
@@ -67,7 +67,7 @@
     "chivalry": {
         "flag": "../assets/img/flag_chivalry.png",
         "name": "Chivalry",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Book of Chivalry & Tithing Points\n* Auto-meditates when mana is low"
     },
     "cooking": {
         "flag": "../assets/img/flag_cooking.png",
@@ -82,7 +82,7 @@
     "discordance": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Discordance",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Musical instrument in backpack\n* A nearby NPC or animal"
     },
     "evaluating intelligence": {
         "flag": "../assets/img/flag_evaluating_intelligence.png",
@@ -107,17 +107,17 @@
     "forensic evaluation": {
         "flag": "../assets/img/flag_forensic_evaluation.png",
         "name": "Forensic Evaluation",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A nearby player, NPC, or corpse\n* Your time"
     },
     "healing": {
         "flag": "../assets/img/flag_healing.png",
         "name": "Healing",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Bandages in your backpack\n* Your time"
     },
     "herding": {
         "flag": "../assets/img/flag_herding.png",
         "name": "Herding",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Shepherd's Crook in hands or backpack\n* A nearby animal"
     },
     "hiding": {
         "flag": "../assets/img/flag_hiding.png",
@@ -137,7 +137,7 @@
     "item identification": {
         "flag": "../assets/img/flag_item_identification.png",
         "name": "Item Identification",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* An item in hands or backpack\n* Your time"
     },
     "lockpicking": {
         "flag": "../assets/img/flag_lockpicking.png",
@@ -157,7 +157,7 @@
     "magery": {
         "flag": "../assets/img/flag_magery.png",
         "name": "Magery",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Spellbook & reagents (or 100% Lower Reagent Cost)\n* Auto-meditates when mana is low"
     },
     "meditation": {
         "flag": "../assets/img/flag_meditation.png",
@@ -172,22 +172,22 @@
     "musicianship": {
         "flag": "../assets/img/flag_musicianship.png",
         "name": "Musicianship",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Any musical instrument in your backpack\n* Your time"
     },
     "mysticism": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Mysticism",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Mysticism Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
     },
     "necromancy": {
         "flag": "../assets/img/flag_necromancy.png",
         "name": "Necromancy",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Necromancer Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
     },
     "ninjitsu": {
         "flag": "../assets/img/flag_ninjitsu.png",
         "name": "Ninjitsu",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Book of Ninjitsu\n* Auto-meditates when mana is low"
     },
     "parrying": {
         "flag": "../assets/img/flag_parrying.png",
@@ -197,7 +197,7 @@
     "peacemaking": {
         "flag": "../assets/img/flag_peacemaking.png",
         "name": "Peacemaking",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A musical instrument in your backpack\n* Your time"
     },
     "poisoning": {
         "flag": "../assets/img/flag_poisoning.png",
@@ -207,7 +207,7 @@
     "provocation": {
         "flag": "../assets/img/flag_provocation.png",
         "name": "Provocation",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Musical instrument in backpack\n* Two nearby NPCs or animals"
     },
     "remove trap": {
         "flag": "../assets/img/flag_remove_trap.png",
@@ -222,12 +222,12 @@
     "snooping": {
         "flag": "../assets/img/flag_snooping.png",
         "name": "Snooping",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A nearby NPC or player within 2 tiles"
     },
     "spellweaving": {
         "flag": "../assets/img/flag_spellweaving.png",
         "name": "Spellweaving",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Spellweaving Spellbook\n* Auto-meditates when mana is low"
     },
     "spirit speak": {
         "flag": "../assets/img/flag_spirit_speak.png",
@@ -262,7 +262,7 @@
     "taste identification": {
         "flag": "../assets/img/flag_taste_identification.png",
         "name": "Taste Identification",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Food, potion, or item in hands or backpack\n* Your time"
     },
     "throwing": {
         "flag": "../assets/img/flag_blank.png",
@@ -277,12 +277,12 @@
     "tracking": {
         "flag": "../assets/img/flag_tracking.png",
         "name": "Tracking",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Your time"
     },
     "veterinary": {
         "flag": "../assets/img/flag_veterinary.png",
         "name": "Veterinary",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Bandages in your backpack\n* A nearby pet or animal"
     },
     "wrestling": {
         "flag": "../assets/img/flag_wrestling.png",
