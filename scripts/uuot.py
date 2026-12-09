@@ -15,6 +15,7 @@ from packages.anatomy import Anatomy
 from packages.animal_lore import AnimalLore
 from packages.animal_taming import AnimalTaming
 from packages.arms_lore import ArmsLore
+from packages.base import TargetedItemTrainer, TargetedMobileTrainer
 from packages.begging import Begging
 from packages.bushido import Bushido
 from packages.camping import Camping
@@ -189,9 +190,14 @@ class UltimateUOTrainer:
         self._custom_target_id = 0
         self._update_requirements(choice)
         self._update_info(choice)
-        disabled = choice not in SKILL_TRAINERS
-        self._window.Element("toggle").Update(disabled=disabled)
-        self._window.Element("pick_target").Update(disabled=disabled)
+        trainer_cls = SKILL_TRAINERS.get(choice)
+        uses_target = trainer_cls is not None and issubclass(
+            trainer_cls, (TargetedMobileTrainer, TargetedItemTrainer)
+        )
+        self._window.Element("toggle").Update(disabled=trainer_cls is None)
+        self._window.Element("pick_target").Update(
+            visible=uses_target, disabled=not uses_target
+        )
 
     def _on_pick_target(self) -> None:
         self._window.Element("status_bar").Update("Click a target in-game...")

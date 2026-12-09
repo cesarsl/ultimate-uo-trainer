@@ -299,7 +299,6 @@ class TrainerWindow:
             style="Secondary.TButton",
             state=tk.DISABLED,
         )
-        pick_btn.pack(fill=tk.X, pady=(12, 0))
         self._widgets["pick_target"] = pick_btn
 
         # Right: Training Information
@@ -469,6 +468,12 @@ class TrainerWindow:
                 style="Stop.TButton" if running else "Start.TButton",
                 state=tk.NORMAL,
             )
+
+        if "visible" in kwargs and key == "pick_target":
+            if kwargs["visible"]:
+                widget.pack(fill=tk.X, pady=(12, 0))
+            else:
+                widget.pack_forget()
 
         if "disabled" in kwargs:
             if key == "skill_combo":

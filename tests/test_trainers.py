@@ -715,6 +715,15 @@ class TrainerTests(unittest.TestCase):
         elements["skill_cap"].Update.assert_called_with("100.0")
         elements["skill_progress"].Update.assert_called_with(50.0)
         elements["toggle"].Update.assert_called_with(disabled=False)
+        elements["pick_target"].Update.assert_called_with(
+            visible=False, disabled=True
+        )
+
+        # Selecting a targeted skill shows Pick Target
+        app._on_skill_selected("Anatomy")
+        elements["pick_target"].Update.assert_called_with(
+            visible=True, disabled=False
+        )
 
         # Selecting "Choose a skill..." resets fields and disables toggle
         app._on_skill_selected("Choose a skill...")
