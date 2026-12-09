@@ -2934,7 +2934,7 @@ def GameServerIPString():
     return _game_server_ip_string()
 
 
-_easyuo_sub_key = 'Software\EasyUO'
+_easyuo_sub_key = r'Software\EasyUO'
 
 def SetEasyUO(num, Regvalue):
     if b'' == '':  # py2

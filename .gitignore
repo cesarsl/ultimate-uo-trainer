@@ -1,3 +1,5 @@
 *.ini
 .vscode/
 DllConfig.xml
+__pycache__/
+*.py[cod]

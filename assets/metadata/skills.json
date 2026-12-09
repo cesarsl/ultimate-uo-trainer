@@ -1,17 +1,292 @@
 {
+    "alchemy": {
+        "flag": "../assets/img/flag_alchemy.png",
+        "name": "Alchemy",
+        "requirements": "Coming soon."
+    },
     "anatomy": {
         "flag": "../assets/img/flag_anatomy.png",
         "name": "Anatomy",
         "requirements": "* You\n* Another player and/or NPC\n* Your time"
+    },
+    "animal lore": {
+        "flag": "../assets/img/flag_animal_lore.png",
+        "name": "Animal Lore",
+        "requirements": "* You\n* A nearby animal or tameable NPC\n* Your time"
+    },
+    "animal taming": {
+        "flag": "../assets/img/flag_animal_taming.png",
+        "name": "Animal Taming",
+        "requirements": "Coming soon."
+    },
+    "archery": {
+        "flag": "../assets/img/flag_archery.png",
+        "name": "Archery",
+        "requirements": "Coming soon."
+    },
+    "arms lore": {
+        "flag": "../assets/img/flag_arms_lore.png",
+        "name": "Arms Lore",
+        "requirements": "Coming soon."
+    },
+    "begging": {
+        "flag": "../assets/img/flag_begging.png",
+        "name": "Begging",
+        "requirements": "Coming soon."
+    },
+    "blacksmithy": {
+        "flag": "../assets/img/flag_blacksmithy.png",
+        "name": "Blacksmithy",
+        "requirements": "Coming soon."
+    },
+    "bowcraft/fletching": {
+        "flag": "../assets/img/flag_bowcraft_fletching.png",
+        "name": "Bowcraft/Fletching",
+        "requirements": "Coming soon."
+    },
+    "bushido": {
+        "flag": "../assets/img/flag_bushido.png",
+        "name": "Bushido",
+        "requirements": "Coming soon."
+    },
+    "camping": {
+        "flag": "../assets/img/flag_camping.png",
+        "name": "Camping",
+        "requirements": "Coming soon."
+    },
+    "carpentry": {
+        "flag": "../assets/img/flag_carpentry.png",
+        "name": "Carpentry",
+        "requirements": "Coming soon."
+    },
+    "cartography": {
+        "flag": "../assets/img/flag_cartography.png",
+        "name": "Cartography",
+        "requirements": "Coming soon."
+    },
+    "chivalry": {
+        "flag": "../assets/img/flag_chivalry.png",
+        "name": "Chivalry",
+        "requirements": "Coming soon."
+    },
+    "cooking": {
+        "flag": "../assets/img/flag_cooking.png",
+        "name": "Cooking",
+        "requirements": "Coming soon."
+    },
+    "detecting hidden": {
+        "flag": "../assets/img/flag_detecting_hidden.png",
+        "name": "Detecting Hidden",
+        "requirements": "* You\n* Your time"
+    },
+    "discordance": {
+        "flag": "../assets/img/flag_blank.png",
+        "name": "Discordance",
+        "requirements": "Coming soon."
+    },
+    "evaluating intelligence": {
+        "flag": "../assets/img/flag_evaluating_intelligence.png",
+        "name": "Evaluating Intelligence",
+        "requirements": "* You\n* Another player and/or NPC\n* Your time"
+    },
+    "fencing": {
+        "flag": "../assets/img/flag_fencing.png",
+        "name": "Fencing",
+        "requirements": "Coming soon."
+    },
+    "fishing": {
+        "flag": "../assets/img/flag_fishing.png",
+        "name": "Fishing",
+        "requirements": "Coming soon."
+    },
+    "focus": {
+        "flag": "../assets/img/flag_focus.png",
+        "name": "Focus",
+        "requirements": "Coming soon."
+    },
+    "forensic evaluation": {
+        "flag": "../assets/img/flag_forensic_evaluation.png",
+        "name": "Forensic Evaluation",
+        "requirements": "Coming soon."
+    },
+    "healing": {
+        "flag": "../assets/img/flag_healing.png",
+        "name": "Healing",
+        "requirements": "Coming soon."
+    },
+    "herding": {
+        "flag": "../assets/img/flag_herding.png",
+        "name": "Herding",
+        "requirements": "Coming soon."
     },
     "hiding": {
         "flag": "../assets/img/flag_hiding.png",
         "name": "Hiding",
         "requirements": "* You\n* A safe place\n* NPC or Players around\n* Doesn't work inside your house"
     },
+    "imbuing": {
+        "flag": "../assets/img/flag_blank.png",
+        "name": "Imbuing",
+        "requirements": "Coming soon."
+    },
+    "inscription": {
+        "flag": "../assets/img/flag_inscription.png",
+        "name": "Inscription",
+        "requirements": "Coming soon."
+    },
+    "item identification": {
+        "flag": "../assets/img/flag_item_identification.png",
+        "name": "Item Identification",
+        "requirements": "Coming soon."
+    },
+    "lockpicking": {
+        "flag": "../assets/img/flag_lockpicking.png",
+        "name": "Lockpicking",
+        "requirements": "Coming soon."
+    },
+    "lumberjacking": {
+        "flag": "../assets/img/flag_lumberjacking.png",
+        "name": "Lumberjacking",
+        "requirements": "Coming soon."
+    },
+    "mace fighting": {
+        "flag": "../assets/img/flag_mace_fighting.png",
+        "name": "Mace Fighting",
+        "requirements": "Coming soon."
+    },
+    "magery": {
+        "flag": "../assets/img/flag_magery.png",
+        "name": "Magery",
+        "requirements": "Coming soon."
+    },
+    "meditation": {
+        "flag": "../assets/img/flag_meditation.png",
+        "name": "Meditation",
+        "requirements": "* You\n* Non-medable armor slows/blocks passive & active meditation\n* Your time"
+    },
+    "mining": {
+        "flag": "../assets/img/flag_mining.png",
+        "name": "Mining",
+        "requirements": "Coming soon."
+    },
+    "musicianship": {
+        "flag": "../assets/img/flag_musicianship.png",
+        "name": "Musicianship",
+        "requirements": "Coming soon."
+    },
+    "mysticism": {
+        "flag": "../assets/img/flag_blank.png",
+        "name": "Mysticism",
+        "requirements": "Coming soon."
+    },
+    "necromancy": {
+        "flag": "../assets/img/flag_necromancy.png",
+        "name": "Necromancy",
+        "requirements": "Coming soon."
+    },
+    "ninjitsu": {
+        "flag": "../assets/img/flag_ninjitsu.png",
+        "name": "Ninjitsu",
+        "requirements": "Coming soon."
+    },
+    "parrying": {
+        "flag": "../assets/img/flag_parrying.png",
+        "name": "Parrying",
+        "requirements": "Coming soon."
+    },
+    "peacemaking": {
+        "flag": "../assets/img/flag_peacemaking.png",
+        "name": "Peacemaking",
+        "requirements": "Coming soon."
+    },
+    "poisoning": {
+        "flag": "../assets/img/flag_poisoning.png",
+        "name": "Poisoning",
+        "requirements": "Coming soon."
+    },
+    "provocation": {
+        "flag": "../assets/img/flag_provocation.png",
+        "name": "Provocation",
+        "requirements": "Coming soon."
+    },
+    "remove trap": {
+        "flag": "../assets/img/flag_remove_trap.png",
+        "name": "Remove Trap",
+        "requirements": "Coming soon."
+    },
+    "resisting spells": {
+        "flag": "../assets/img/flag_resisting_spells.png",
+        "name": "Resisting Spells",
+        "requirements": "Coming soon."
+    },
+    "snooping": {
+        "flag": "../assets/img/flag_snooping.png",
+        "name": "Snooping",
+        "requirements": "Coming soon."
+    },
+    "spellweaving": {
+        "flag": "../assets/img/flag_spellweaving.png",
+        "name": "Spellweaving",
+        "requirements": "Coming soon."
+    },
+    "spirit speak": {
+        "flag": "../assets/img/flag_spirit_speak.png",
+        "name": "Spirit Speak",
+        "requirements": "* You\n* Your time"
+    },
+    "stealing": {
+        "flag": "../assets/img/flag_stealing.png",
+        "name": "Stealing",
+        "requirements": "Coming soon."
+    },
     "stealth": {
         "flag": "../assets/img/flag_stealth.png",
         "name": "Stealth",
-        "requirements": "* You\n* Safe Moongate in Trammel"
+        "requirements": "* You\n* Hiding >= 30.0\n* Safe Moongate in Trammel"
+    },
+    "swordsmanship": {
+        "flag": "../assets/img/flag_swordsmanship.png",
+        "name": "Swordsmanship",
+        "requirements": "Coming soon."
+    },
+    "tactics": {
+        "flag": "../assets/img/flag_tactics.png",
+        "name": "Tactics",
+        "requirements": "Coming soon."
+    },
+    "tailoring": {
+        "flag": "../assets/img/flag_tailoring.png",
+        "name": "Tailoring",
+        "requirements": "Coming soon."
+    },
+    "taste identification": {
+        "flag": "../assets/img/flag_taste_identification.png",
+        "name": "Taste Identification",
+        "requirements": "Coming soon."
+    },
+    "throwing": {
+        "flag": "../assets/img/flag_blank.png",
+        "name": "Throwing",
+        "requirements": "Coming soon."
+    },
+    "tinkering": {
+        "flag": "../assets/img/flag_tinkering.png",
+        "name": "Tinkering",
+        "requirements": "Coming soon."
+    },
+    "tracking": {
+        "flag": "../assets/img/flag_tracking.png",
+        "name": "Tracking",
+        "requirements": "Coming soon."
+    },
+    "veterinary": {
+        "flag": "../assets/img/flag_veterinary.png",
+        "name": "Veterinary",
+        "requirements": "Coming soon."
+    },
+    "wrestling": {
+        "flag": "../assets/img/flag_wrestling.png",
+        "name": "Wrestling",
+        "requirements": "Coming soon."
     }
 }
