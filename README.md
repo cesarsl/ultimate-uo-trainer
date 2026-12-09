@@ -21,10 +21,11 @@ Spellcasting and crafting trainers automatically switch spells/recipes by skill 
 
 ## How To
 
-1. Connect to your shard and character in Stealth.
-2. On Linux (`UOStealth`), ensure `Script Engine=Python` is set in `Stealth.ini` and load `scripts/uuot.py`.
-3. Hit `Start New Script` (play button).
-4. Select a skill in the Trainer window and click **Start**.
+1. Connect to your shard and character in Stealth (`Stealth.exe` on Windows or `UOStealth` on Linux).
+2. Ensure `Script Engine=Python` is set in `Stealth.ini`.
+3. Point Stealth to `scripts/uuot.py`—either select it in the Scripts tab, symlink/copy it into Stealth's `Scripts/` directory, or set `LastScriptFullPath=/path/to/ultimate-uo-trainer/scripts/uuot.py` under your profile in Stealth's `Profiles.ini`.
+4. Hit `Start New Script` (play button).
+5. Select a skill in the Trainer window and click **Start**.
 
 ## Running Tests
 
