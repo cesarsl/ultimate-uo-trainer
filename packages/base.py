@@ -34,6 +34,18 @@ from stealth import (
 )
 
 
+def _format_duration(seconds: float) -> str:
+    """Format elapsed seconds as a compact human-readable duration."""
+    total = max(0, int(seconds))
+    hours, rem = divmod(total, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}m {secs:02d}s"
+    if minutes:
+        return f"{minutes}m {secs:02d}s"
+    return f"{secs}s"
+
+
 class BaseSkillTrainer(threading.Thread):
     """Base thread for training a UO skill with periodic UI updates."""
 
@@ -61,12 +73,18 @@ class BaseSkillTrainer(threading.Thread):
         self._stop_event = threading.Event()
         self._time_start = dt.datetime.now()
 
+    def _session_summary(self) -> str:
+        elapsed = (dt.datetime.now() - self._time_start).total_seconds()
+        return f"+{self._gain:.1f} in {_format_duration(elapsed)}"
+
     def _update_stats(self) -> None:
         self._current = float(GetSkillValue(self._skill))
         self._cap = float(GetSkillCap(self._skill))
         elapsed = max(0.0, (dt.datetime.now() - self._time_start).total_seconds())
 
-        self._window.Element("status_bar").Update(f"Running for {int(elapsed)} seconds")
+        self._window.Element("status_bar").Update(
+            f"Running ({_format_duration(elapsed)})"
+        )
         self._window.Element("skill_current").Update(
             f"{float(GetSkillCurrentValue(self._skill)):.1f}"
         )
@@ -88,11 +106,15 @@ class BaseSkillTrainer(threading.Thread):
     def _can_continue(self) -> bool:
         if not Connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
-            self._window.Element("status_bar").Update("Disconnected")
+            self._window.Element("status_bar").Update(
+                f"Disconnected — {self._session_summary()}"
+            )
             return False
         if Dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
-            self._window.Element("status_bar").Update("Character is dead")
+            self._window.Element("status_bar").Update(
+                f"Character is dead — {self._session_summary()}"
+            )
             return False
         if self._CHECK_LOW_HP:
             hp, max_hp = HP(), MaxHP()
@@ -101,13 +123,15 @@ class BaseSkillTrainer(threading.Thread):
                     "Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp
                 )
                 self._window.Element("status_bar").Update(
-                    f"{self._skill}: low HP ({hp}/{max_hp}), stopped"
+                    f"{self._skill}: low HP ({hp}/{max_hp}) — "
+                    f"{self._session_summary()}"
                 )
                 return False
         if self._current >= self._cap:
             logger.info("%s reached cap (%.1f).", self._skill, self._cap)
             self._window.Element("status_bar").Update(
-                f"{self._skill} reached cap ({self._cap:.1f})"
+                f"{self._skill} reached cap ({self._cap:.1f}) — "
+                f"{self._session_summary()}"
             )
             return False
         return True
@@ -146,7 +170,9 @@ class BaseSkillTrainer(threading.Thread):
     def terminate(self) -> None:
         """Signal the trainer thread to stop and update the status bar."""
         self._stop_event.set()
-        self._window.Element("status_bar").Update("Stopped")
+        self._window.Element("status_bar").Update(
+            f"Stopped — {self._session_summary()}"
+        )
 
 
 class TargetedMobileTrainer(BaseSkillTrainer):
