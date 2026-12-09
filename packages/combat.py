@@ -10,6 +10,7 @@ class CombatTrainer(TargetedMobileTrainer):
 
     _SEARCH_DISTANCE = 8
     _NOTORIETIES = (4, 3, 5, 6)
+    _CHECK_LOW_HP = True
 
     def __init__(self, window, skill_name: str) -> None:
         super().__init__(window, skill_name=skill_name, wait_time=2.0)

@@ -18,9 +18,11 @@ from stealth import (
     GetSkillCap,
     GetSkillCurrentValue,
     GetSkillValue,
+    HP,
     Ignore,
     LhandLayer,
     Mana,
+    MaxHP,
     MaxMana,
     ObjAtLayer,
     RhandLayer,
@@ -35,17 +37,22 @@ from stealth import (
 class BaseSkillTrainer(threading.Thread):
     """Base thread for training a UO skill with periodic UI updates."""
 
+    _CHECK_LOW_HP = False
+    _MIN_HP_RATIO = 0.4
+
     def __init__(
         self,
         window,
         skill_name: str,
         wait_time: float = 11.0,
         poll_interval: float = 0.5,
+        target_id: int = 0,
     ) -> None:
         super().__init__(daemon=True)
         self._skill = skill_name
         self._wait_time = wait_time
         self._poll_interval = poll_interval
+        self._custom_target_id = target_id
         self._window = window
         self._initial = float(GetSkillValue(self._skill))
         self._current = self._initial
@@ -87,6 +94,16 @@ class BaseSkillTrainer(threading.Thread):
             logger.warning("Stopping %s: character is dead.", self._skill)
             self._window.Element("status_bar").Update("Character is dead")
             return False
+        if self._CHECK_LOW_HP:
+            hp, max_hp = HP(), MaxHP()
+            if max_hp > 0 and hp < max_hp * self._MIN_HP_RATIO:
+                logger.warning(
+                    "Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp
+                )
+                self._window.Element("status_bar").Update(
+                    f"{self._skill}: low HP ({hp}/{max_hp}), stopped"
+                )
+                return False
         if self._current >= self._cap:
             logger.info("%s reached cap (%.1f).", self._skill, self._cap)
             self._window.Element("status_bar").Update(
@@ -123,6 +140,7 @@ class BaseSkillTrainer(threading.Thread):
                     break
         finally:
             self._window.Element("skill_combo").Update(disabled=False)
+            self._window.Element("pick_target").Update(disabled=False)
             self._window.Element("toggle").Update(running=False)
 
     def terminate(self) -> None:
@@ -169,6 +187,8 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         return 0
 
     def _get_target(self) -> int:
+        if self._custom_target_id:
+            return self._custom_target_id
         if self._target_id:
             dist = GetDistance(self._target_id)
             if 0 <= dist <= self._SEARCH_DISTANCE:
@@ -223,7 +243,9 @@ class TargetedItemTrainer(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Target an equipped or backpack item and apply the skill."""
-        if not self._target_id:
+        if self._custom_target_id:
+            self._target_id = self._custom_target_id
+        elif not self._target_id:
             self._target_id = self._find_target_item()
             if self._target_id:
                 logger.info(

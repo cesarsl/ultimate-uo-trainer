@@ -225,6 +225,23 @@ class TrainerWindow:
             foreground=[("disabled", _PALETTE["disabled_fg"])],
         )
         style.configure(
+            "Secondary.TButton",
+            background=_PALETTE["disabled_bg"],
+            foreground=_PALETTE["fg"],
+            bordercolor=_PALETTE["border"],
+            borderwidth=1,
+            padding=(12, 9),
+            font=bold_font,
+        )
+        style.map(
+            "Secondary.TButton",
+            background=[
+                ("disabled", _PALETTE["disabled_bg"]),
+                ("active", _PALETTE["status_bg"]),
+            ],
+            foreground=[("disabled", _PALETTE["disabled_fg"])],
+        )
+        style.configure(
             "Gold.Horizontal.TProgressbar",
             troughcolor=_PALETTE["status_bg"],
             background=_PALETTE["accent"],
@@ -354,12 +371,26 @@ class TrainerWindow:
         progress.pack(fill=tk.X, pady=(10, 0))
         self._widgets["skill_progress"] = progress
 
-        # Action button
+        # Action buttons
+        btn_row = ttk.Frame(container)
+        btn_row.pack(fill=tk.X)
+        btn_row.columnconfigure(0, weight=3)
+        btn_row.columnconfigure(1, weight=1)
+
         toggle_btn = ttk.Button(
-            container, text="Start", style="Start.TButton", state=tk.DISABLED
+            btn_row, text="Start", style="Start.TButton", state=tk.DISABLED
         )
-        toggle_btn.pack(fill=tk.X)
+        toggle_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
         self._widgets["toggle"] = toggle_btn
+
+        pick_btn = ttk.Button(
+            btn_row,
+            text="Pick Target",
+            style="Secondary.TButton",
+            state=tk.DISABLED,
+        )
+        pick_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
+        self._widgets["pick_target"] = pick_btn
 
         # Status footer (split cells)
         footer = tk.Frame(self.root, bg=_PALETTE["bg"], padx=16, pady=8)
@@ -478,6 +509,10 @@ class TrainerWindow:
     def bind_toggle(self, callback: Callable[[], None]) -> None:
         """Bind a callback for the Start/Stop toggle button."""
         self._widgets["toggle"].configure(command=callback)
+
+    def bind_pick_target(self, callback: Callable[[], None]) -> None:
+        """Bind a callback for the Pick Target button."""
+        self._widgets["pick_target"].configure(command=callback)
 
     def bind_close(self, callback: Callable[[], None]) -> None:
         """Bind a cleanup callback for the window close event."""

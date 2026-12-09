@@ -2,6 +2,7 @@
 
 import json
 import sys
+import threading
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -70,7 +71,16 @@ from packages.stealth_skill import StealthSkill
 from packages.taste_identification import TasteIdentification
 from packages.tracking import Tracking
 from packages.veterinary import Veterinary
-from stealth import CharName, GetSkillCap, GetSkillCurrentValue, GetSkillValue
+from stealth import (
+    CharName,
+    ClientRequestObjectTarget,
+    ClientTargetResponse,
+    GetName,
+    GetSkillCap,
+    GetSkillCurrentValue,
+    GetSkillValue,
+    WaitForClientTargetResponse,
+)
 
 # Constants
 
@@ -158,9 +168,11 @@ class UltimateUOTrainer:
         self._window.Element("status_bar").Update("Ready")
         self._window.Element("char_name").Update(CharName())
         self._thread = None
+        self._custom_target_id = 0
 
         self._window.bind_skill_selected(self._on_skill_selected)
         self._window.bind_toggle(self._on_toggle)
+        self._window.bind_pick_target(self._on_pick_target)
         self._window.bind_close(self._on_close)
 
     def start(self) -> None:
@@ -168,9 +180,31 @@ class UltimateUOTrainer:
         self._window.mainloop()
 
     def _on_skill_selected(self, choice: str) -> None:
+        self._custom_target_id = 0
         self._update_requirements(choice)
         self._update_info(choice)
-        self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
+        disabled = choice not in SKILL_TRAINERS
+        self._window.Element("toggle").Update(disabled=disabled)
+        self._window.Element("pick_target").Update(disabled=disabled)
+
+    def _on_pick_target(self) -> None:
+        self._window.Element("status_bar").Update("Click a target in-game...")
+
+        def _wait_target() -> None:
+            ClientRequestObjectTarget()
+            if WaitForClientTargetResponse(15000):
+                resp = ClientTargetResponse() or {}
+                target_id = int(resp.get("ID", 0))
+                if target_id:
+                    self._custom_target_id = target_id
+                    name = GetName(target_id) or "Target"
+                    self._window.Element("status_bar").Update(
+                        f"Target locked: {name} (0x{target_id:X})"
+                    )
+                    return
+            self._window.Element("status_bar").Update("Target selection cancelled.")
+
+        threading.Thread(target=_wait_target, daemon=True).start()
 
     def _on_toggle(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -187,12 +221,15 @@ class UltimateUOTrainer:
             )
             return
         self._window.Element("skill_combo").Update(disabled=True)
+        self._window.Element("pick_target").Update(disabled=True)
         self._window.Element("toggle").Update(running=True)
         self._thread = trainer_cls(self._window)
+        self._thread._custom_target_id = self._custom_target_id
         self._thread.start()
 
     def _on_stop(self) -> None:
         self._window.Element("skill_combo").Update(disabled=False)
+        self._window.Element("pick_target").Update(disabled=False)
         self._window.Element("toggle").Update(running=False)
         if self._thread is not None:
             self._thread.terminate()

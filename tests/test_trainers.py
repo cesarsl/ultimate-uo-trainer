@@ -56,6 +56,11 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.GetX = MagicMock(return_value=100)
     stealth_mock.GetY = MagicMock(return_value=200)
     stealth_mock.GetZ = MagicMock(return_value=0)
+    stealth_mock.HP = MagicMock(return_value=100)
+    stealth_mock.MaxHP = MagicMock(return_value=100)
+    stealth_mock.ClientRequestObjectTarget = MagicMock()
+    stealth_mock.WaitForClientTargetResponse = MagicMock(return_value=True)
+    stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
     sys.modules["stealth"] = stealth_mock
     return stealth_mock
 
@@ -77,6 +82,7 @@ def _make_mock_window():
             "skill_progress",
             "skill_combo",
             "toggle",
+            "pick_target",
         )
     }
     window = MagicMock()
@@ -115,6 +121,8 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.Cast.reset_mock()
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.NumGumpButton.reset_mock()
+        self.stealth_mock.HP.return_value = 100
+        self.stealth_mock.MaxHP.return_value = 100
         self.stealth_mock.CancelTarget.reset_mock()
         self.stealth_mock.WaitForTarget.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
@@ -747,6 +755,51 @@ class TrainerTests(unittest.TestCase):
             self.assertEqual(
                 long_lines, [], f"{path}: lines >88 chars: {long_lines}"
             )
+            trailing_ws = [
+                idx + 1
+                for idx, line in enumerate(src.splitlines())
+                if line != line.rstrip()
+            ]
+            self.assertEqual(
+                trailing_ws, [], f"{path}: trailing whitespace on {trailing_ws}"
+            )
+
+    def test_low_hp_guard_and_custom_target(self):
+        """Test low HP safety stop and custom target override."""
+        from unittest.mock import patch
+        from packages.anatomy import Anatomy
+        from packages.combat import Swordsmanship
+        import uuot
+
+        window, elements = _make_mock_window()
+
+        # Low HP stops CombatTrainer before attacking
+        self.stealth_mock.HP.return_value = 20
+        self.stealth_mock.MaxHP.return_value = 100
+        self.stealth_mock.Attack.reset_mock()
+        sword = Swordsmanship(window)
+        sword.start()
+        sword.join(timeout=1.0)
+        self.assertFalse(sword.is_alive())
+        self.stealth_mock.Attack.assert_not_called()
+        elements["status_bar"].Update.assert_any_call(
+            "Swordsmanship: low HP (20/100), stopped"
+        )
+
+        # Custom target overrides auto-discovery
+        self.stealth_mock.TargetToObject.reset_mock()
+        anatomy = Anatomy(window)
+        anatomy._custom_target_id = 0xCAFE
+        anatomy.perform_skill()
+        self.stealth_mock.TargetToObject.assert_called_once_with(0xCAFE)
+
+        # Pick Target locks target on controller
+        window.get_skill_choice.return_value = "Anatomy"
+        with patch.object(uuot, "TrainerWindow", return_value=window):
+            app = uuot.UltimateUOTrainer()
+        app._on_pick_target()
+        time.sleep(0.05)
+        self.assertEqual(app._custom_target_id, 0xCAFE)
 
 
 if __name__ == "__main__":
