@@ -2,6 +2,8 @@
 
 This is a side project that I do for fun. Feel free to collaborate or use my work, provided you cite it.
 
+![Ultimate UO Trainer](assets/img/screenshot.png)
+
 ## Requirements
 
 - Python 3.8+
