@@ -351,7 +351,7 @@ class TrainerWindow:
                 "Gold.TLabel",
             ),
             (
-                "Stats (S/D/I)",
+                "Str / Dex / Int",
                 "char_stats",
                 TEXTS.get("default_char_stats", ""),
                 "Value.TLabel",
