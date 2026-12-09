@@ -293,6 +293,15 @@ class TrainerWindow:
         self._vars["requirements_text"] = req_var
         self._widgets["requirements_text"] = req_label
 
+        pick_btn = ttk.Button(
+            req_frame,
+            text="Pick Target",
+            style="Secondary.TButton",
+            state=tk.DISABLED,
+        )
+        pick_btn.pack(fill=tk.X, pady=(12, 0))
+        self._widgets["pick_target"] = pick_btn
+
         # Right: Training Information
         stats_frame = ttk.LabelFrame(
             middle, text="Training Information", padding=14
@@ -365,26 +374,12 @@ class TrainerWindow:
         progress.pack(fill=tk.X, pady=(10, 0))
         self._widgets["skill_progress"] = progress
 
-        # Action buttons
-        btn_row = ttk.Frame(container)
-        btn_row.pack(fill=tk.X)
-        btn_row.columnconfigure(0, weight=3)
-        btn_row.columnconfigure(1, weight=1)
-
+        # Action button
         toggle_btn = ttk.Button(
-            btn_row, text="Start", style="Start.TButton", state=tk.DISABLED
+            container, text="Start", style="Start.TButton", state=tk.DISABLED
         )
-        toggle_btn.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        toggle_btn.pack(fill=tk.X)
         self._widgets["toggle"] = toggle_btn
-
-        pick_btn = ttk.Button(
-            btn_row,
-            text="Pick Target",
-            style="Secondary.TButton",
-            state=tk.DISABLED,
-        )
-        pick_btn.grid(row=0, column=1, sticky="ew", padx=(6, 0))
-        self._widgets["pick_target"] = pick_btn
 
         # Status footer (split cells)
         footer = tk.Frame(self.root, bg=_PALETTE["bg"], padx=16, pady=8)
