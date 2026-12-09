@@ -222,7 +222,6 @@ class UltimateUOTrainer:
             return
         self._window.Element("skill_combo").Update(disabled=True)
         self._window.Element("pick_target").Update(disabled=True)
-        self._window.Element("activity_log").Update("", clear=True)
         self._window.Element("toggle").Update(running=True)
         self._thread = trainer_cls(self._window)
         self._thread._custom_target_id = self._custom_target_id
@@ -263,6 +262,7 @@ class UltimateUOTrainer:
             self._window.Element("skill_current").Update(f"{current_val:.1f}")
             self._window.Element("skill_real").Update(f"{real:.1f}")
             self._window.Element("skill_cap").Update(f"{cap:.1f}")
+            self._window.Element("skill_status").Update("Ready")
             self._window.Element("skill_progress").Update(pct)
         else:
             self._window.Element("skill_flag").Update(
@@ -273,6 +273,7 @@ class UltimateUOTrainer:
             self._window.Element("skill_cap").Update("-")
             self._window.Element("skill_session").Update("0.0")
             self._window.Element("skill_gain_rate").Update("0.0")
+            self._window.Element("skill_status").Update("Idle")
             self._window.Element("skill_progress").Update(0.0)
 
 

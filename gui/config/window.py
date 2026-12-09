@@ -11,6 +11,7 @@ TEXTS: Dict[str, str] = {
     "default_skill_cap": "-",
     "default_skill_session": "0.0",
     "default_skill_gain_rate": "0.0",
+    "default_skill_status": "Idle",
 }
 IMAGES: Dict[str, str] = {
     "default_flag": "../assets/img/flag_blank.png",

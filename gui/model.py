@@ -1,6 +1,5 @@
 """Tkinter/ttk GUI model for Ultimate UO Trainer."""
 
-import datetime as dt
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
@@ -351,6 +350,12 @@ class TrainerWindow:
                 TEXTS.get("default_skill_gain_rate", ""),
                 "Gold.TLabel",
             ),
+            (
+                "Status",
+                "skill_status",
+                TEXTS.get("default_skill_status", ""),
+                "Value.TLabel",
+            ),
         ]
         for idx, (label_text, key, default_val, val_style) in enumerate(rows):
             ttk.Label(stats_grid, text=label_text, style="Muted.TLabel").grid(
@@ -374,24 +379,6 @@ class TrainerWindow:
         )
         progress.pack(fill=tk.X, pady=(10, 0))
         self._widgets["skill_progress"] = progress
-
-        # Activity log
-        log_frame = ttk.LabelFrame(container, text="Activity", padding=(10, 6))
-        log_frame.pack(fill=tk.X, pady=(0, 12))
-        log_text = tk.Text(
-            log_frame,
-            height=4,
-            bg=_PALETTE["surface"],
-            fg=_PALETTE["muted"],
-            relief=tk.FLAT,
-            borderwidth=0,
-            highlightthickness=0,
-            wrap=tk.WORD,
-            state=tk.DISABLED,
-            font=("TkDefaultFont", 9),
-        )
-        log_text.pack(fill=tk.X)
-        self._widgets["activity_log"] = log_text
 
         # Action button
         toggle_btn = ttk.Button(
@@ -495,19 +482,6 @@ class TrainerWindow:
 
         if key == "skill_progress" and value is not None:
             widget.configure(value=float(value))
-
-        if key == "activity_log":
-            widget.configure(state=tk.NORMAL)
-            if kwargs.get("clear"):
-                widget.delete("1.0", tk.END)
-            if value:
-                stamp = dt.datetime.now().strftime("%H:%M:%S")
-                widget.insert(tk.END, f"[{stamp}] {value}\n")
-                lines = int(widget.index("end-1c").split(".")[0])
-                if lines > 50:
-                    widget.delete("1.0", f"{lines - 50}.0")
-                widget.see(tk.END)
-            widget.configure(state=tk.DISABLED)
 
         if value is not None and key in self._vars:
             self._vars[key].set(str(value))

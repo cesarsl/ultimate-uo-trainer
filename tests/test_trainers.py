@@ -84,7 +84,7 @@ def _make_mock_window():
             "skill_combo",
             "toggle",
             "pick_target",
-            "activity_log",
+            "skill_status",
         )
     }
     window = MagicMock()
@@ -805,22 +805,21 @@ class TrainerTests(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(app._custom_target_id, 0xCAFE)
 
-    def test_activity_log_tracks_gains_and_journal(self):
-        """Test activity log records skill gains and new journal messages."""
+    def test_skill_status_tracks_gains_and_stops(self):
+        """Test skill_status element records gains and stop reasons."""
         from packages.hiding import Hiding
 
         window, elements = _make_mock_window()
-        self.stealth_mock.HighJournal.return_value = 10
         hiding = Hiding(window)
 
         self.stealth_mock.GetSkillValue.return_value = 50.5
-        self.stealth_mock.HighJournal.return_value = 11
-        self.stealth_mock.Journal.return_value = "You have hidden yourself well."
         hiding._update_stats()
+        elements["skill_status"].Update.assert_called_with(
+            "+0.5 (50.0 -> 50.5)"
+        )
 
-        logged = [c.args[0] for c in elements["activity_log"].Update.call_args_list]
-        self.assertIn("Hiding: 50.0 -> 50.5", logged)
-        self.assertIn("You have hidden yourself well.", logged)
+        hiding.terminate()
+        elements["skill_status"].Update.assert_called_with("Stopped")
 
 
 if __name__ == "__main__":

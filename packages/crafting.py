@@ -82,6 +82,7 @@ class CraftingTrainer(BaseSkillTrainer):
             self._window.Element("status_bar").Update(
                 f"{self._skill}: crafting {recipe_name}"
             )
+            self._set_skill_status(f"Crafting {recipe_name}")
             NumGumpButton(gump_idx, cat_btn)
             self._stop_event.wait(0.3)
             gump_idx = max(0, GetGumpsCount() - 1)
