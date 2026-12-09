@@ -62,6 +62,10 @@ def _make_mock_window():
         key: MagicMock()
         for key in (
             "status_bar",
+            "char_name",
+            "requirements_text",
+            "skill_name",
+            "skill_flag",
             "skill_current",
             "skill_real",
             "skill_cap",
@@ -642,6 +646,51 @@ class TrainerTests(unittest.TestCase):
             self.stealth_mock.GetGumpsCount.side_effect = None
         self.stealth_mock.UseSkill.assert_called_once_with("Imbuing")
         self.stealth_mock.NumGumpButton.assert_called_once_with(0, 2)
+
+    def test_controller_lifecycle_and_selection(self):
+        from unittest.mock import patch
+        import uuot
+
+        mock_window, elements = _make_mock_window()
+        mock_window.get_skill_choice.return_value = "Hiding"
+
+        with patch.object(uuot, "TrainerWindow", return_value=mock_window):
+            app = uuot.UltimateUOTrainer()
+
+        elements["status_bar"].Update.assert_called_with("Ready")
+        elements["char_name"].Update.assert_called_with("TestChar")
+
+        # Selecting a valid skill populates info and enables toggle
+        app._on_skill_selected("Hiding")
+        elements["skill_name"].Update.assert_called_with("Hiding")
+        elements["skill_real"].Update.assert_called_with("50.0")
+        elements["skill_cap"].Update.assert_called_with("100.0")
+        elements["skill_progress"].Update.assert_called_with(50.0)
+        elements["toggle"].Update.assert_called_with(disabled=False)
+
+        # Selecting "Choose a skill..." resets fields and disables toggle
+        app._on_skill_selected("Choose a skill...")
+        elements["skill_name"].Update.assert_called_with("")
+        elements["skill_current"].Update.assert_called_with("-")
+        elements["skill_gain_rate"].Update.assert_called_with("0.0")
+        elements["toggle"].Update.assert_called_with(disabled=True)
+
+        # Toggle starts and stops the trainer thread
+        app._on_toggle()
+        self.assertIsNotNone(app._thread)
+        elements["skill_combo"].Update.assert_called_with(disabled=True)
+        elements["toggle"].Update.assert_called_with(running=True)
+
+        app._on_toggle()
+        self.assertIsNone(app._thread)
+        elements["skill_combo"].Update.assert_called_with(disabled=False)
+        elements["toggle"].Update.assert_called_with(running=False)
+
+        # Closing terminates an active thread
+        app._on_toggle()
+        self.assertIsNotNone(app._thread)
+        app._on_close()
+        self.assertIsNone(app._thread)
 
 
 if __name__ == "__main__":
