@@ -356,6 +356,12 @@ class TrainerWindow:
                 TEXTS.get("default_skill_status", ""),
                 "Value.TLabel",
             ),
+            (
+                "Stats (S/D/I)",
+                "char_stats",
+                TEXTS.get("default_char_stats", ""),
+                "Value.TLabel",
+            ),
         ]
         for idx, (label_text, key, default_val, val_style) in enumerate(rows):
             ttk.Label(stats_grid, text=label_text, style="Muted.TLabel").grid(

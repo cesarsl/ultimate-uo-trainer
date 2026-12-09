@@ -75,10 +75,13 @@ from stealth import (
     CharName,
     ClientRequestObjectTarget,
     ClientTargetResponse,
+    Dex,
     GetName,
     GetSkillCap,
     GetSkillCurrentValue,
     GetSkillValue,
+    Int,
+    Str,
     WaitForClientTargetResponse,
 )
 
@@ -167,6 +170,9 @@ class UltimateUOTrainer:
         self._window.Element("skill_combo").Update(values=self._combo_list)
         self._window.Element("status_bar").Update("Ready")
         self._window.Element("char_name").Update(CharName())
+        self._window.Element("char_stats").Update(
+            f"{int(Str())} / {int(Dex())} / {int(Int())}"
+        )
         self._thread = None
         self._custom_target_id = 0
 

@@ -10,6 +10,7 @@ from stealth import (
     Cast,
     Connected,
     Dead,
+    Dex,
     FindItem,
     FindNotoriety,
     FindType,
@@ -20,6 +21,7 @@ from stealth import (
     GetSkillValue,
     HP,
     Ignore,
+    Int,
     LhandLayer,
     Mana,
     MaxHP,
@@ -28,6 +30,7 @@ from stealth import (
     RhandLayer,
     Self,
     SetFindDistance,
+    Str,
     TargetToObject,
     UseSkill,
     WaitForTarget,
@@ -73,6 +76,7 @@ class BaseSkillTrainer(threading.Thread):
         self._cap = float(GetSkillCap(self._skill))
         self._stop_event = threading.Event()
         self._time_start = dt.datetime.now()
+        self._initial_stats = (int(Str()), int(Dex()), int(Int()))
 
     def _set_skill_status(self, status: str) -> None:
         self._window.Element("skill_status").Update(status)
@@ -113,6 +117,14 @@ class BaseSkillTrainer(threading.Thread):
             else 0.0
         )
         self._window.Element("skill_gain_rate").Update(f"{gain_per_hr:.1f}")
+        s_val, d_val, i_val = int(Str()), int(Dex()), int(Int())
+        ds = max(0, s_val - self._initial_stats[0])
+        dd = max(0, d_val - self._initial_stats[1])
+        di = max(0, i_val - self._initial_stats[2])
+        stats_text = f"{s_val} / {d_val} / {i_val}"
+        if ds or dd or di:
+            stats_text += f" (+{ds}/+{dd}/+{di})"
+        self._window.Element("char_stats").Update(stats_text)
 
     def _stop_with_status(self, message: str, skill_status: str) -> bool:
         self._window.Element("status_bar").Update(message)

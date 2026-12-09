@@ -58,6 +58,9 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.GetZ = MagicMock(return_value=0)
     stealth_mock.HP = MagicMock(return_value=100)
     stealth_mock.MaxHP = MagicMock(return_value=100)
+    stealth_mock.Str = MagicMock(return_value=100)
+    stealth_mock.Dex = MagicMock(return_value=80)
+    stealth_mock.Int = MagicMock(return_value=45)
     stealth_mock.ClientRequestObjectTarget = MagicMock()
     stealth_mock.WaitForClientTargetResponse = MagicMock(return_value=True)
     stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
@@ -85,6 +88,7 @@ def _make_mock_window():
             "toggle",
             "pick_target",
             "skill_status",
+            "char_stats",
         )
     }
     window = MagicMock()
@@ -125,6 +129,9 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.HP.return_value = 100
         self.stealth_mock.MaxHP.return_value = 100
+        self.stealth_mock.Str.return_value = 100
+        self.stealth_mock.Dex.return_value = 80
+        self.stealth_mock.Int.return_value = 45
         self.stealth_mock.HighJournal.return_value = 0
         self.stealth_mock.Journal.return_value = ""
         self.stealth_mock.CancelTarget.reset_mock()
@@ -813,9 +820,13 @@ class TrainerTests(unittest.TestCase):
         hiding = Hiding(window)
 
         self.stealth_mock.GetSkillValue.return_value = 50.5
+        self.stealth_mock.Str.return_value = 102
         hiding._update_stats()
         elements["skill_status"].Update.assert_called_with(
             "+0.5 (50.0 -> 50.5)"
+        )
+        elements["char_stats"].Update.assert_called_with(
+            "102 / 80 / 45 (+2/+0/+0)"
         )
 
         hiding.terminate()
