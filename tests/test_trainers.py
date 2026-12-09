@@ -822,9 +822,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.GetSkillValue.return_value = 50.5
         self.stealth_mock.Str.return_value = 102
         hiding._update_stats()
-        elements["skill_status"].Update.assert_called_with(
-            "+0.5 (50.0 -> 50.5)"
-        )
+        elements["skill_status"].Update.assert_called_with("Gained +0.5")
         elements["char_stats"].Update.assert_called_with(
             "102 / 80 / 45 (+2/+0/+0)"
         )
