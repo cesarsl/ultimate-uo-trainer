@@ -103,6 +103,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.Cast.reset_mock()
         self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.CancelTarget.reset_mock()
         self.stealth_mock.WaitForTarget.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
@@ -121,8 +122,7 @@ class TrainerTests(unittest.TestCase):
             self.assertIn("flag", info, f"Missing flag for {key}")
             flag_path = (ROOT_DIR / "scripts" / info["flag"]).resolve()
             self.assertTrue(flag_path.is_file(), f"Missing flag image: {flag_path}")
-        for trainer_skill in uuot.SKILL_TRAINERS:
-            self.assertIn(trainer_skill, skill_names)
+        self.assertEqual(skill_names, set(uuot.SKILL_TRAINERS.keys()))
 
     def test_hiding_stops_on_terminate_and_resets_buttons(self):
         from packages.hiding import Hiding
@@ -587,6 +587,61 @@ class TrainerTests(unittest.TestCase):
             cls(window).perform_skill()
             self.stealth_mock.UseObject.assert_called_once_with(0x88888)
             self.stealth_mock.TargetToXYZ.assert_called_once_with(expected_x, 200, 0)
+
+    def test_crafting_trainers(self):
+        from packages.crafting import (
+            Alchemy,
+            Blacksmithy,
+            BowcraftFletching,
+            Carpentry,
+            Cartography,
+            Cooking,
+            Imbuing,
+            Inscription,
+            Tailoring,
+            Tinkering,
+        )
+
+        window, _ = _make_mock_window()
+
+        for cls in (
+            Alchemy,
+            Blacksmithy,
+            BowcraftFletching,
+            Carpentry,
+            Cartography,
+            Cooking,
+            Inscription,
+            Tailoring,
+            Tinkering,
+        ):
+            self.stealth_mock.UseObject.reset_mock()
+            self.stealth_mock.NumGumpButton.reset_mock()
+            self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1, 1]
+            try:
+                t = cls(window)
+                t._stop_event.set()
+                t.perform_skill()
+                # Second call in same bracket uses Make Last (21)
+                self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
+                t.perform_skill()
+            finally:
+                self.stealth_mock.GetGumpsCount.side_effect = None
+            self.stealth_mock.UseObject.assert_called_with(0x88888)
+            # First craft selected category + item, second craft clicked Make Last (21)
+            self.assertEqual(self.stealth_mock.NumGumpButton.call_args_list[-1].args, (0, 21))
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.NumGumpButton.reset_mock()
+        self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
+        try:
+            imb = Imbuing(window)
+            imb._stop_event.set()
+            imb.perform_skill()
+        finally:
+            self.stealth_mock.GetGumpsCount.side_effect = None
+        self.stealth_mock.UseSkill.assert_called_once_with("Imbuing")
+        self.stealth_mock.NumGumpButton.assert_called_once_with(0, 2)
 
 
 if __name__ == "__main__":

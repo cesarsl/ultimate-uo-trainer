@@ -109,8 +109,8 @@ class TrainerWindow:
         )
         style.configure("TLabel", background=_PALETTE["surface"], foreground=_PALETTE["fg"])
         style.configure("Muted.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["muted"], font=bold_font)
-        style.configure("Value.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["fg"], font=bold_font)
-        style.configure("Gold.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["gold"], font=bold_font)
+        style.configure("Value.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["fg"], font=base_font)
+        style.configure("Gold.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["gold"], font=base_font)
         style.configure("Header.TLabel", background=_PALETTE["bg"], foreground=_PALETTE["muted"], font=bold_font)
         style.configure(
             "Status.TFrame",

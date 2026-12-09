@@ -26,6 +26,18 @@ from packages.combat import (
     Throwing,
     Wrestling,
 )
+from packages.crafting import (
+    Alchemy,
+    Blacksmithy,
+    BowcraftFletching,
+    Carpentry,
+    Cartography,
+    Cooking,
+    Imbuing,
+    Inscription,
+    Tailoring,
+    Tinkering,
+)
 from packages.detecting_hidden import DetectingHidden
 from packages.discordance import Discordance
 from packages.evaluating_intelligence import EvaluatingIntelligence
@@ -62,15 +74,21 @@ from stealth import CharName, GetSkillCap, GetSkillCurrentValue, GetSkillValue
 
 ASSETS_SKILLS = Path(__file__).resolve().parent.parent / "assets" / "metadata" / "skills.json"
 SKILL_TRAINERS = {
+    "Alchemy": Alchemy,
     "Anatomy": Anatomy,
     "Animal Lore": AnimalLore,
     "Animal Taming": AnimalTaming,
     "Archery": Archery,
     "Arms Lore": ArmsLore,
     "Begging": Begging,
+    "Blacksmithy": Blacksmithy,
+    "Bowcraft/Fletching": BowcraftFletching,
     "Bushido": Bushido,
     "Camping": Camping,
+    "Carpentry": Carpentry,
+    "Cartography": Cartography,
     "Chivalry": Chivalry,
+    "Cooking": Cooking,
     "Detecting Hidden": DetectingHidden,
     "Discordance": Discordance,
     "Evaluating Intelligence": EvaluatingIntelligence,
@@ -81,6 +99,8 @@ SKILL_TRAINERS = {
     "Healing": Healing,
     "Herding": Herding,
     "Hiding": Hiding,
+    "Imbuing": Imbuing,
+    "Inscription": Inscription,
     "Item Identification": ItemIdentification,
     "Lockpicking": Lockpicking,
     "Lumberjacking": Lumberjacking,
@@ -105,8 +125,10 @@ SKILL_TRAINERS = {
     "Stealth": StealthSkill,
     "Swordsmanship": Swordsmanship,
     "Tactics": Tactics,
+    "Tailoring": Tailoring,
     "Taste Identification": TasteIdentification,
     "Throwing": Throwing,
+    "Tinkering": Tinkering,
     "Tracking": Tracking,
     "Veterinary": Veterinary,
     "Wrestling": Wrestling,

@@ -2,7 +2,7 @@
     "alchemy": {
         "flag": "../assets/img/flag_alchemy.png",
         "name": "Alchemy",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Mortar and Pestle, empty bottles, and reagents\n* Craft one potion once so Make Last is set\n\nSkill brackets:\n  0 - 45: Agility\n  45 - 65: Greater Agility\n  65 - 85: Greater Heal\n  85 - Cap: Deadly Poison"
     },
     "anatomy": {
         "flag": "../assets/img/flag_anatomy.png",
@@ -37,17 +37,17 @@
     "blacksmithy": {
         "flag": "../assets/img/flag_blacksmithy.png",
         "name": "Blacksmithy",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Smith Hammer/Tongs & ingots near a forge/anvil\n* Craft one item once so Make Last is set\n\nSkill brackets:\n  0 - 45: Dagger\n  45 - 60: Mace\n  60 - 75: Katana\n  75 - 95: Platemail Gorget\n  95 - Cap: Platemail Gloves"
     },
     "bowcraft/fletching": {
         "flag": "../assets/img/flag_bowcraft_fletching.png",
         "name": "Bowcraft/Fletching",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Fletcher Tools & boards/logs in backpack\n* Craft one item once so Make Last is set\n\nSkill brackets:\n  0 - 50: Kindling / Shaft\n  50 - 70: Bow\n  70 - 90: Crossbow\n  90 - Cap: Heavy Crossbow"
     },
     "bushido": {
         "flag": "../assets/img/flag_bushido.png",
         "name": "Bushido",
-        "requirements": "* You\n* Book of Bushido\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Book of Bushido\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 60: Confidence\n  60 - 75: Counter Attack\n  75 - 105: Evasion\n  105 - Cap: Momentum Strike"
     },
     "camping": {
         "flag": "../assets/img/flag_camping.png",
@@ -57,22 +57,22 @@
     "carpentry": {
         "flag": "../assets/img/flag_carpentry.png",
         "name": "Carpentry",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Saw/Plane & boards/logs in backpack\n* Craft one item once so Make Last is set\n\nSkill brackets:\n  0 - 45: Barrel Staves\n  45 - 65: Wooden Shield\n  65 - 85: Quarter Staff\n  85 - Cap: Gnarled Staff"
     },
     "cartography": {
         "flag": "../assets/img/flag_cartography.png",
         "name": "Cartography",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Mapmaker Pen & blank scrolls/maps\n* Craft one map once so Make Last is set\n\nSkill brackets:\n  0 - 50: Local Map\n  50 - 75: City Map\n  75 - Cap: World Map"
     },
     "chivalry": {
         "flag": "../assets/img/flag_chivalry.png",
         "name": "Chivalry",
-        "requirements": "* You\n* Book of Chivalry & Tithing Points\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Book of Chivalry & Tithing Points\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 45: Consecrate Weapon\n  45 - 60: Divine Fury\n  60 - 70: Enemy of One\n  70 - 90: Holy Light\n  90 - Cap: Noble Sacrifice"
     },
     "cooking": {
         "flag": "../assets/img/flag_cooking.png",
         "name": "Cooking",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Skillet/Rolling Pin & ingredients near heat\n* Craft one item once so Make Last is set\n\nSkill brackets:\n  0 - 50: Dough\n  50 - 75: Bread Loaf\n  75 - Cap: Fish Steak"
     },
     "detecting hidden": {
         "flag": "../assets/img/flag_detecting_hidden.png",
@@ -127,12 +127,12 @@
     "imbuing": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Imbuing",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Imbuing ingredients & target item\n* Imbue once so Imbue Last is set"
     },
     "inscription": {
         "flag": "../assets/img/flag_inscription.png",
         "name": "Inscription",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Scribe Pen, blank scrolls, and reagents\n* Craft one scroll once so Make Last is set\n\nSkill brackets:\n  0 - 45: Recall / 4th Circle\n  45 - 70: Mark / 6th Circle\n  70 - 90: Flamestrike / 7th Circle\n  90 - Cap: Resurrection / 8th Circle"
     },
     "item identification": {
         "flag": "../assets/img/flag_item_identification.png",
@@ -157,7 +157,7 @@
     "magery": {
         "flag": "../assets/img/flag_magery.png",
         "name": "Magery",
-        "requirements": "* You\n* Spellbook & reagents (or 100% Lower Reagent Cost)\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Spellbook & reagents (or 100% Lower Reagent Cost)\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 30: Night Sight\n  30 - 45: Bless\n  45 - 65: Greater Heal\n  65 - 80: Magic Reflection\n  80 - 95: Invisibility\n  95 - Cap: Polymorph"
     },
     "meditation": {
         "flag": "../assets/img/flag_meditation.png",
@@ -177,17 +177,17 @@
     "mysticism": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Mysticism",
-        "requirements": "* You\n* Mysticism Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Mysticism Spellbook & reagents/LRC\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 30: Healing Stone\n  30 - 55: Stone Form\n  55 - 80: Cleansing Winds\n  80 - Cap: Spell Trigger"
     },
     "necromancy": {
         "flag": "../assets/img/flag_necromancy.png",
         "name": "Necromancy",
-        "requirements": "* You\n* Necromancer Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Necromancer Spellbook & reagents/LRC\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 40: Curse Weapon\n  40 - 50: Pain Spike\n  50 - 70: Horrific Beast\n  70 - 90: Wither\n  90 - 100: Lich Form\n  100 - Cap: Vampiric Embrace"
     },
     "ninjitsu": {
         "flag": "../assets/img/flag_ninjitsu.png",
         "name": "Ninjitsu",
-        "requirements": "* You\n* Book of Ninjitsu\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Book of Ninjitsu\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 60: Mirror Image\n  60 - 85: Focus Attack\n  85 - 100: Ki Attack\n  100 - Cap: Death Strike"
     },
     "parrying": {
         "flag": "../assets/img/flag_parrying.png",
@@ -217,7 +217,7 @@
     "resisting spells": {
         "flag": "../assets/img/flag_resisting_spells.png",
         "name": "Resisting Spells",
-        "requirements": "* You\n* Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Spellbook & reagents/LRC\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 40: Clumsy\n  40 - 60: Weaken\n  60 - 80: Curse\n  80 - Cap: Mana Vampire"
     },
     "snooping": {
         "flag": "../assets/img/flag_snooping.png",
@@ -227,7 +227,7 @@
     "spellweaving": {
         "flag": "../assets/img/flag_spellweaving.png",
         "name": "Spellweaving",
-        "requirements": "* You\n* Spellweaving Spellbook\n* Auto-meditates when mana is low"
+        "requirements": "* You\n* Spellweaving Spellbook\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 25: Arcane Circle\n  25 - 50: Gift of Renewal\n  50 - 70: Reaper Form\n  70 - 90: Essence of Wind\n  90 - Cap: Gift of Life"
     },
     "spirit speak": {
         "flag": "../assets/img/flag_spirit_speak.png",
@@ -257,7 +257,7 @@
     "tailoring": {
         "flag": "../assets/img/flag_tailoring.png",
         "name": "Tailoring",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Sewing Kit & cloth/leather in backpack\n* Craft one item once so Make Last is set\n\nSkill brackets:\n  0 - 45: Skullcap / Cloth\n  45 - 65: Fancy Shirt\n  65 - 85: Leather Gorget\n  85 - Cap: Studded Gorget"
     },
     "taste identification": {
         "flag": "../assets/img/flag_taste_identification.png",
@@ -272,7 +272,7 @@
     "tinkering": {
         "flag": "../assets/img/flag_tinkering.png",
         "name": "Tinkering",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Tinker Tools & ingots in backpack\n* Craft one item once so Make Last is set\n\nSkill brackets:\n  0 - 45: Lockpick\n  45 - 65: Scissors\n  65 - 85: Spyglass\n  85 - Cap: Clock"
     },
     "tracking": {
         "flag": "../assets/img/flag_tracking.png",

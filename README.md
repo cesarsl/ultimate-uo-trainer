@@ -8,11 +8,16 @@ This is a side project that I do for fun. Feel free to collaborate or use my wor
 - `tkinter` (standard library; on Arch Linux: `sudo pacman -S tk`)
 - Stealth Client (Windows `Stealth.exe` or Linux `UOStealth` with `py_astealth`)
 
-## Supported Skills
+## Supported Skills (58 / 58)
 
-- **Anatomy** — targets a nearby NPC or player within 10 tiles
-- **Hiding** — hides repeatedly on an 11s cycle
-- **Stealth** — hides first if needed, then uses Stealth
+- **Magic & Mysticism:** Magery, Chivalry, Necromancy, Bushido, Ninjitsu, Spellweaving, Mysticism, Resisting Spells, Meditation, Evaluating Intelligence, Spirit Speak, Focus
+- **Combat & Healing:** Archery, Fencing, Mace Fighting, Parrying, Swordsmanship, Tactics, Throwing, Wrestling, Healing, Veterinary
+- **Rogue & Utility:** Hiding, Stealth, Detecting Hidden, Lockpicking, Remove Trap, Snooping, Stealing, Poisoning, Tracking, Camping, Herding, Begging
+- **Lore & Gathering:** Anatomy, Animal Lore, Animal Taming, Arms Lore, Forensic Evaluation, Item Identification, Taste Identification, Fishing, Lumberjacking, Mining
+- **Bard:** Musicianship, Peacemaking, Discordance, Provocation
+- **Crafting:** Alchemy, Blacksmithy, Bowcraft/Fletching, Carpentry, Cartography, Cooking, Imbuing, Inscription, Tailoring, Tinkering
+
+Spellcasting and crafting trainers automatically switch spells/recipes by skill bracket and show the brackets in the **Instructions** pane.
 
 ## How To
 
@@ -24,13 +29,13 @@ This is a side project that I do for fun. Feel free to collaborate or use my wor
 ## Running Tests
 
 ```bash
-python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests -v
 ```
 
 ## Changelog
 
 ### 1.0.0
 
-- Add GUI (`tkinter`/`ttk`)
-- Add threading for skills training (`BaseSkillTrainer`)
-- Add `Anatomy`, `Hiding`, and `Stealth` skill trainers
+- Add parchment `tkinter`/`ttk` GUI with skill flags, progress bar, and live `Gain / hr`
+- Add `BaseSkillTrainer`, `TargetedMobileTrainer`, `TargetedItemTrainer`, `SpellCasterTrainer`, `CombatTrainer`, `GatheringTrainer`, and `CraftingTrainer`
+- Support all 58 Ultima Online skills
