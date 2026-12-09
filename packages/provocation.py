@@ -1,3 +1,5 @@
+"""Provocation skill trainer module."""
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
 from stealth import (
@@ -33,6 +35,7 @@ class Provocation(TargetedMobileTrainer):
         return targets
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         targets = self._find_two_targets()
         if len(targets) < 2:
             logger.warning("Provocation: need at least 2 nearby mobiles.")

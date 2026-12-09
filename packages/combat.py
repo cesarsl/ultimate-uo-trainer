@@ -1,3 +1,5 @@
+"""Combat skill trainer module."""
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
 from stealth import Attack, SetWarMode
@@ -13,6 +15,7 @@ class CombatTrainer(TargetedMobileTrainer):
         super().__init__(window, skill_name=skill_name, wait_time=2.0)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         target_id = self._get_target()
         if not target_id:
             logger.warning("%s: no nearby attackable target.", self._skill)

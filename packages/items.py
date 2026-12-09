@@ -1,3 +1,5 @@
+"""Items skill trainer module."""
+
 import re
 
 import stealth
@@ -16,6 +18,8 @@ _TAG_RE = re.compile(r"<.*?>")
 
 
 class Item:
+    """Parsed Ultima Online item tooltip representation."""
+
     def __init__(self, obj_id):
         self.obj_id = int(obj_id, 16) if isinstance(obj_id, str) else int(obj_id)
         self.type_id = hex(stealth.GetType(self.obj_id))
@@ -106,4 +110,5 @@ class Item:
 
     @property
     def all_props(self):
+        """Return a dictionary of all parsed item properties."""
         return self.properties

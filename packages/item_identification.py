@@ -1,3 +1,5 @@
+"""Item Identification skill trainer module."""
+
 from packages.base import TargetedItemTrainer
 
 

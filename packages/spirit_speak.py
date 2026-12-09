@@ -1,3 +1,5 @@
+"""Spirit Speak skill trainer module."""
+
 from packages.base import BaseSkillTrainer
 
 

@@ -1,3 +1,5 @@
+"""Hiding skill trainer module."""
+
 from packages.base import BaseSkillTrainer
 
 

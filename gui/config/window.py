@@ -1,3 +1,5 @@
+"""Window defaults and asset configuration for the trainer GUI."""
+
 from typing import Dict, Tuple
 
 TITLE: str = "Ultimate UO Trainer v1.0"

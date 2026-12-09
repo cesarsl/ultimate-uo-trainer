@@ -1,3 +1,5 @@
+"""Detecting Hidden skill trainer module."""
+
 from packages.base import BaseSkillTrainer
 from stealth import CancelTarget, Self, TargetToObject, UseSkill, WaitForTarget
 
@@ -9,6 +11,7 @@ class DetectingHidden(BaseSkillTrainer):
         super().__init__(window, skill_name="Detecting Hidden", wait_time=10.0)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         CancelTarget()
         UseSkill(self._skill)
         if WaitForTarget(2000):

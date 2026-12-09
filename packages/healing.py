@@ -1,3 +1,5 @@
+"""Healing skill trainer module."""
+
 from logger import logger
 from packages.base import BaseSkillTrainer
 from stealth import (
@@ -21,6 +23,7 @@ class Healing(BaseSkillTrainer):
         super().__init__(window, skill_name="Healing", wait_time=10.0)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         bandage_id = FindType(self._BANDAGE_TYPE, Backpack()) or FindItem()
         if not bandage_id:
             logger.warning("Healing: no bandages found in backpack.")

@@ -1,3 +1,5 @@
+"""Base classes for Ultima Online skill trainer threads."""
+
 import datetime as dt
 import threading
 
@@ -69,7 +71,11 @@ class BaseSkillTrainer(threading.Thread):
         if self._current > self._initial:
             self._gain = self._current - self._initial
         self._window.Element("skill_session").Update(f"{self._gain:.1f}")
-        gain_per_hr = (self._gain / elapsed) * 3600.0 if elapsed >= 1.0 and self._gain > 0 else 0.0
+        gain_per_hr = (
+            (self._gain / elapsed) * 3600.0
+            if elapsed >= 1.0 and self._gain > 0
+            else 0.0
+        )
         self._window.Element("skill_gain_rate").Update(f"{gain_per_hr:.1f}")
 
     def _can_continue(self) -> bool:
@@ -105,6 +111,7 @@ class BaseSkillTrainer(threading.Thread):
         UseSkill(self._skill)
 
     def run(self) -> None:
+        """Run the skill training loop until stopped or cap is reached."""
         self._time_start = dt.datetime.now()
         try:
             while not self._stop_event.is_set():
@@ -119,6 +126,7 @@ class BaseSkillTrainer(threading.Thread):
             self._window.Element("toggle").Update(running=False)
 
     def terminate(self) -> None:
+        """Signal the trainer thread to stop and update the status bar."""
         self._stop_event.set()
         self._window.Element("status_bar").Update("Stopped")
 
@@ -169,6 +177,7 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         return self._target_id
 
     def perform_skill(self) -> None:
+        """Target a nearby mobile and apply the skill."""
         target_id = self._get_target()
         if not target_id:
             logger.warning(
@@ -213,6 +222,7 @@ class TargetedItemTrainer(BaseSkillTrainer):
         return found or FindItem()
 
     def perform_skill(self) -> None:
+        """Target an equipped or backpack item and apply the skill."""
         if not self._target_id:
             self._target_id = self._find_target_item()
             if self._target_id:
@@ -237,7 +247,7 @@ class TargetedItemTrainer(BaseSkillTrainer):
 class SpellCasterTrainer(BaseSkillTrainer):
     """Base trainer for spellcasting skills with automatic Meditation on low mana."""
 
-    # Subclasses override with tuples of (max_skill, spell_name, mana_cost, needs_self_target)
+    # Tuples of (max_skill, spell_name, mana_cost, needs_self_target)
     _SPELLS = ()
 
     def __init__(
@@ -261,6 +271,7 @@ class SpellCasterTrainer(BaseSkillTrainer):
         return self._SPELLS[-1][1:]
 
     def perform_skill(self) -> None:
+        """Cast the bracket-appropriate spell or meditate if mana is low."""
         spell_name, mana_cost, needs_target = self._select_spell()
         current_mana = Mana()
         if current_mana < mana_cost:

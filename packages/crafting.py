@@ -1,3 +1,5 @@
+"""Crafting skill trainer module."""
+
 from logger import logger
 from packages.base import BaseSkillTrainer
 from stealth import (
@@ -63,6 +65,7 @@ class CraftingTrainer(BaseSkillTrainer):
         return True
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         before = GetGumpsCount()
         if not self._open_craft_gump():
             return
@@ -112,7 +115,8 @@ def make_crafting_trainer(
     return _SkillCraftingTrainer
 
 
-# ServUO CraftGump button IDs: categories (1, 8, 15, ...), items (2, 9, 16, ...), Make Last (21)
+# ServUO CraftGump button IDs:
+# categories (1, 8, 15, ...), items (2, 9, 16, ...), Make Last (21)
 Alchemy = make_crafting_trainer(
     "Alchemy",
     [0x0E9B],

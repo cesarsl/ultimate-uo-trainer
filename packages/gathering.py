@@ -1,3 +1,5 @@
+"""Gathering skill trainer module."""
+
 from logger import logger
 from packages.base import BaseSkillTrainer
 from stealth import (
@@ -35,9 +37,13 @@ class GatheringTrainer(BaseSkillTrainer):
             item_id = ObjAtLayer(layer)
             if item_id and GetType(item_id) in self._TOOL_TYPES:
                 return item_id
-        return FindTypesArrayEx(self._TOOL_TYPES, [0xFFFF], [Backpack()], True) or FindItem()
+        return (
+            FindTypesArrayEx(self._TOOL_TYPES, [0xFFFF], [Backpack()], True)
+            or FindItem()
+        )
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         if not self._tool_id:
             self._tool_id = self._find_tool()
         if not self._tool_id:

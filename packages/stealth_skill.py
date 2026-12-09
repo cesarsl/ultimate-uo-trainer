@@ -1,3 +1,5 @@
+"""Stealth Skill skill trainer module."""
+
 from logger import logger
 from packages.base import BaseSkillTrainer
 from stealth import GetSkillValue, Hidden, UseSkill
@@ -23,12 +25,14 @@ class StealthSkill(BaseSkillTrainer):
                 hiding_val,
             )
             self._window.Element("status_bar").Update(
-                f"Stealth requires Hiding >= {self._MIN_HIDING_SKILL:.1f} ({hiding_val:.1f})"
+                f"Stealth requires Hiding >= {self._MIN_HIDING_SKILL:.1f} "
+                f"({hiding_val:.1f})"
             )
             return False
         return True
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         if not Hidden():
             UseSkill("Hiding")
             return

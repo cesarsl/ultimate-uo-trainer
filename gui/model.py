@@ -1,3 +1,5 @@
+"""Tkinter/ttk GUI model for Ultimate UO Trainer."""
+
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
@@ -47,6 +49,7 @@ class _ElementProxy:
         self._key = key
 
     def Update(self, value: Any = None, **kwargs: Any) -> None:
+        """Queue a thread-safe update for this UI element."""
         self._window.update_element(self._key, value=value, **kwargs)
 
     update = Update
@@ -91,7 +94,12 @@ class TrainerWindow:
         bold_font = ("TkDefaultFont", 10, "bold")
         title_font = ("TkDefaultFont", 11, "bold")
 
-        style.configure(".", background=_PALETTE["bg"], foreground=_PALETTE["fg"], font=base_font)
+        style.configure(
+            ".",
+            background=_PALETTE["bg"],
+            foreground=_PALETTE["fg"],
+            font=base_font,
+        )
         style.configure("TFrame", background=_PALETTE["bg"])
         style.configure("Card.TFrame", background=_PALETTE["surface"])
         style.configure(
@@ -107,15 +115,36 @@ class TrainerWindow:
             foreground=_PALETTE["gold"],
             font=title_font,
         )
-        style.configure("TLabel", background=_PALETTE["surface"], foreground=_PALETTE["fg"])
-        style.configure("Muted.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["muted"], font=bold_font)
-        style.configure("Value.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["fg"], font=base_font)
-        style.configure("Gold.TLabel", background=_PALETTE["surface"], foreground=_PALETTE["gold"], font=base_font)
-        style.configure("Header.TLabel", background=_PALETTE["bg"], foreground=_PALETTE["muted"], font=bold_font)
         style.configure(
-            "Status.TFrame",
-            background=_PALETTE["status_bg"],
+            "TLabel",
+            background=_PALETTE["surface"],
+            foreground=_PALETTE["fg"],
         )
+        style.configure(
+            "Muted.TLabel",
+            background=_PALETTE["surface"],
+            foreground=_PALETTE["muted"],
+            font=bold_font,
+        )
+        style.configure(
+            "Value.TLabel",
+            background=_PALETTE["surface"],
+            foreground=_PALETTE["fg"],
+            font=base_font,
+        )
+        style.configure(
+            "Gold.TLabel",
+            background=_PALETTE["surface"],
+            foreground=_PALETTE["gold"],
+            font=base_font,
+        )
+        style.configure(
+            "Header.TLabel",
+            background=_PALETTE["bg"],
+            foreground=_PALETTE["muted"],
+            font=bold_font,
+        )
+        style.configure("Status.TFrame", background=_PALETTE["status_bg"])
         style.configure(
             "Status.TLabel",
             background=_PALETTE["status_bg"],
@@ -130,7 +159,9 @@ class TrainerWindow:
         )
         self.root.option_add("*TCombobox*Listbox.background", _PALETTE["surface"])
         self.root.option_add("*TCombobox*Listbox.foreground", _PALETTE["fg"])
-        self.root.option_add("*TCombobox*Listbox.selectBackground", _PALETTE["status_bg"])
+        self.root.option_add(
+            "*TCombobox*Listbox.selectBackground", _PALETTE["status_bg"]
+        )
         self.root.option_add("*TCombobox*Listbox.selectForeground", _PALETTE["fg"])
 
         style.configure(
@@ -147,8 +178,14 @@ class TrainerWindow:
         )
         style.map(
             "TCombobox",
-            fieldbackground=[("readonly", _PALETTE["surface"]), ("disabled", _PALETTE["disabled_bg"])],
-            foreground=[("readonly", _PALETTE["fg"]), ("disabled", _PALETTE["disabled_fg"])],
+            fieldbackground=[
+                ("readonly", _PALETTE["surface"]),
+                ("disabled", _PALETTE["disabled_bg"]),
+            ],
+            foreground=[
+                ("readonly", _PALETTE["fg"]),
+                ("disabled", _PALETTE["disabled_fg"]),
+            ],
             selectbackground=[("readonly", _PALETTE["surface"])],
             selectforeground=[("readonly", _PALETTE["fg"])],
             bordercolor=[("focus", _PALETTE["accent"])],
@@ -164,7 +201,10 @@ class TrainerWindow:
         )
         style.map(
             "Start.TButton",
-            background=[("disabled", _PALETTE["disabled_bg"]), ("active", _PALETTE["start_active"])],
+            background=[
+                ("disabled", _PALETTE["disabled_bg"]),
+                ("active", _PALETTE["start_active"]),
+            ],
             foreground=[("disabled", _PALETTE["disabled_fg"])],
         )
         style.configure(
@@ -178,7 +218,10 @@ class TrainerWindow:
         )
         style.map(
             "Stop.TButton",
-            background=[("disabled", _PALETTE["disabled_bg"]), ("active", _PALETTE["stop_active"])],
+            background=[
+                ("disabled", _PALETTE["disabled_bg"]),
+                ("active", _PALETTE["stop_active"]),
+            ],
             foreground=[("disabled", _PALETTE["disabled_fg"])],
         )
         style.configure(
@@ -196,7 +239,9 @@ class TrainerWindow:
         # Skill selector
         selector_frame = ttk.Frame(container)
         selector_frame.pack(fill=tk.X, pady=(0, 12))
-        ttk.Label(selector_frame, text="Skill", style="Header.TLabel").pack(anchor="w", pady=(0, 4))
+        ttk.Label(selector_frame, text="Skill", style="Header.TLabel").pack(
+            anchor="w", pady=(0, 4)
+        )
 
         combo_var = tk.StringVar(value="Choose a skill...")
         skill_combo = ttk.Combobox(
@@ -232,7 +277,9 @@ class TrainerWindow:
         self._widgets["requirements_text"] = req_label
 
         # Right: Training Information
-        stats_frame = ttk.LabelFrame(middle, text="Training Information", padding=14)
+        stats_frame = ttk.LabelFrame(
+            middle, text="Training Information", padding=14
+        )
         stats_frame.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
 
         flag_path = _resolve_asset_path(IMAGES.get("default_flag", ""))
@@ -247,19 +294,51 @@ class TrainerWindow:
         stats_grid.columnconfigure(1, weight=1)
 
         rows = [
-            ("Skill", "skill_name", TEXTS.get("default_skill_name", ""), "Value.TLabel"),
-            ("Current", "skill_current", TEXTS.get("default_skill_current", ""), "Value.TLabel"),
-            ("Real", "skill_real", TEXTS.get("default_skill_real", ""), "Value.TLabel"),
-            ("Cap", "skill_cap", TEXTS.get("default_skill_cap", ""), "Value.TLabel"),
-            ("Session Gain", "skill_session", TEXTS.get("default_skill_session", ""), "Gold.TLabel"),
-            ("Gain / hr", "skill_gain_rate", TEXTS.get("default_skill_gain_rate", ""), "Gold.TLabel"),
+            (
+                "Skill",
+                "skill_name",
+                TEXTS.get("default_skill_name", ""),
+                "Value.TLabel",
+            ),
+            (
+                "Current",
+                "skill_current",
+                TEXTS.get("default_skill_current", ""),
+                "Value.TLabel",
+            ),
+            (
+                "Real",
+                "skill_real",
+                TEXTS.get("default_skill_real", ""),
+                "Value.TLabel",
+            ),
+            (
+                "Cap",
+                "skill_cap",
+                TEXTS.get("default_skill_cap", ""),
+                "Value.TLabel",
+            ),
+            (
+                "Session Gain",
+                "skill_session",
+                TEXTS.get("default_skill_session", ""),
+                "Gold.TLabel",
+            ),
+            (
+                "Gain / hr",
+                "skill_gain_rate",
+                TEXTS.get("default_skill_gain_rate", ""),
+                "Gold.TLabel",
+            ),
         ]
         for idx, (label_text, key, default_val, val_style) in enumerate(rows):
             ttk.Label(stats_grid, text=label_text, style="Muted.TLabel").grid(
                 row=idx, column=0, sticky="w", padx=(0, 12), pady=4
             )
             var = tk.StringVar(value=default_val)
-            val_label = ttk.Label(stats_grid, textvariable=var, style=val_style, anchor="e")
+            val_label = ttk.Label(
+                stats_grid, textvariable=var, style=val_style, anchor="e"
+            )
             val_label.grid(row=idx, column=1, sticky="ew", pady=4)
             self._vars[key] = var
             self._widgets[key] = val_label
@@ -329,9 +408,11 @@ class TrainerWindow:
         self._widgets["char_name"] = char_label
 
     def Element(self, key: str) -> _ElementProxy:
+        """Return a thread-safe proxy for the widget identified by key."""
         return _ElementProxy(self, key)
 
     def update_element(self, key: str, value: Any = None, **kwargs: Any) -> None:
+        """Schedule a thread-safe widget update on the Tk main loop."""
         if self._closing:
             return
         self.root.after(0, lambda: self._apply_update(key, value, kwargs))
@@ -365,9 +446,13 @@ class TrainerWindow:
 
         if "disabled" in kwargs:
             if key == "skill_combo":
-                widget.configure(state=tk.DISABLED if kwargs["disabled"] else "readonly")
+                widget.configure(
+                    state=tk.DISABLED if kwargs["disabled"] else "readonly"
+                )
             else:
-                widget.configure(state=tk.DISABLED if kwargs["disabled"] else tk.NORMAL)
+                widget.configure(
+                    state=tk.DISABLED if kwargs["disabled"] else tk.NORMAL
+                )
 
         if key == "skill_progress" and value is not None:
             widget.configure(value=float(value))
@@ -376,9 +461,11 @@ class TrainerWindow:
             self._vars[key].set(str(value))
 
     def get_skill_choice(self) -> str:
+        """Return the currently selected skill name."""
         return self._vars["skill_combo"].get()
 
     def bind_skill_selected(self, callback: Callable[[str], None]) -> None:
+        """Bind a callback for skill dropdown selection changes."""
         combo = self._widgets["skill_combo"]
 
         def _on_selected(_evt) -> None:
@@ -389,9 +476,12 @@ class TrainerWindow:
         combo.bind("<<ComboboxSelected>>", _on_selected)
 
     def bind_toggle(self, callback: Callable[[], None]) -> None:
+        """Bind a callback for the Start/Stop toggle button."""
         self._widgets["toggle"].configure(command=callback)
 
     def bind_close(self, callback: Callable[[], None]) -> None:
+        """Bind a cleanup callback for the window close event."""
+
         def _on_close() -> None:
             self._closing = True
             callback()
@@ -400,4 +490,5 @@ class TrainerWindow:
         self.root.protocol("WM_DELETE_WINDOW", _on_close)
 
     def mainloop(self) -> None:
+        """Start the Tkinter event loop."""
         self.root.mainloop()

@@ -1,3 +1,5 @@
+"""Background Enchanted Apple helper."""
+
 import threading
 
 from logger import logger
@@ -16,6 +18,7 @@ class ManaApple(threading.Thread):
         self._stop_event = threading.Event()
 
     def run(self) -> None:
+        """Periodically consume an Enchanted Apple until terminated."""
         while not self._stop_event.is_set():
             apple_id = (
                 FindTypeEx(self._APPLE_TYPE, self._APPLE_COLOR, Backpack(), True)
@@ -28,4 +31,5 @@ class ManaApple(threading.Thread):
             self._stop_event.wait(self._cooldown)
 
     def terminate(self) -> None:
+        """Stop the background apple helper thread."""
         self._stop_event.set()

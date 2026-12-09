@@ -1,3 +1,5 @@
+"""Tracking skill trainer module."""
+
 from packages.base import BaseSkillTrainer
 from stealth import GetGumpsCount, NumGumpButton, UseSkill
 
@@ -9,6 +11,7 @@ class Tracking(BaseSkillTrainer):
         super().__init__(window, skill_name="Tracking", wait_time=10.5)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         before = GetGumpsCount()
         UseSkill(self._skill)
         self._stop_event.wait(0.3)

@@ -1,3 +1,5 @@
+"""Logging configuration for Ultimate UO Trainer."""
+
 import logging
 
 logger = logging.getLogger("stealth_scripts")

@@ -1,3 +1,5 @@
+"""Stealing skill trainer module."""
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
 from stealth import (
@@ -22,17 +24,22 @@ class Stealing(TargetedMobileTrainer):
         super().__init__(window, skill_name="Stealing", wait_time=10.5)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         target_id = self._get_target()
         if not target_id:
             logger.warning("Stealing: no nearby target within 2 tiles.")
-            self._window.Element("status_bar").Update("Stealing: no nearby target found")
+            self._window.Element("status_bar").Update(
+                "Stealing: no nearby target found"
+            )
             return
 
         pack_id = ObjAtLayerEx(BpackLayer(), target_id)
         item_id = (FindType(0xFFFF, pack_id) or FindItem()) if pack_id else 0
         if not item_id:
             logger.warning("Stealing: no stealable item found in target backpack.")
-            self._window.Element("status_bar").Update("Stealing: no item in target pack")
+            self._window.Element("status_bar").Update(
+                "Stealing: no item in target pack"
+            )
             return
 
         CancelTarget()

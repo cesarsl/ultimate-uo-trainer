@@ -1,3 +1,5 @@
+"""Entry point and main controller for Ultimate UO Trainer."""
+
 import json
 import sys
 from pathlib import Path
@@ -72,7 +74,9 @@ from stealth import CharName, GetSkillCap, GetSkillCurrentValue, GetSkillValue
 
 # Constants
 
-ASSETS_SKILLS = Path(__file__).resolve().parent.parent / "assets" / "metadata" / "skills.json"
+ASSETS_SKILLS = (
+    Path(__file__).resolve().parent.parent / "assets" / "metadata" / "skills.json"
+)
 SKILL_TRAINERS = {
     "Alchemy": Alchemy,
     "Anatomy": Anatomy,
@@ -138,6 +142,8 @@ SKILL_TRAINERS = {
 
 
 class UltimateUOTrainer:
+    """Coordinate skill selection, trainer threads, and GUI state."""
+
     def __init__(self) -> None:
         with open(ASSETS_SKILLS, "r", encoding="utf-8") as filename:
             self._skills_info = json.load(filename)
@@ -158,6 +164,7 @@ class UltimateUOTrainer:
         self._window.bind_close(self._on_close)
 
     def start(self) -> None:
+        """Start the trainer GUI event loop."""
         self._window.mainloop()
 
     def _on_skill_selected(self, choice: str) -> None:
@@ -218,7 +225,8 @@ class UltimateUOTrainer:
             real = float(GetSkillValue(skill))
             cap = float(GetSkillCap(skill))
             pct = min(100.0, (real / cap) * 100.0) if cap > 0 else 0.0
-            self._window.Element("skill_current").Update(f"{float(GetSkillCurrentValue(skill)):.1f}")
+            current_val = float(GetSkillCurrentValue(skill))
+            self._window.Element("skill_current").Update(f"{current_val:.1f}")
             self._window.Element("skill_real").Update(f"{real:.1f}")
             self._window.Element("skill_cap").Update(f"{cap:.1f}")
             self._window.Element("skill_progress").Update(pct)

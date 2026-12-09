@@ -1,3 +1,5 @@
+"""Camping skill trainer module."""
+
 from logger import logger
 from packages.base import BaseSkillTrainer
 from stealth import Backpack, FindItem, FindType, UseObject
@@ -12,6 +14,7 @@ class Camping(BaseSkillTrainer):
         super().__init__(window, skill_name="Camping", wait_time=1.5)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         kindling_id = FindType(self._KINDLING_TYPE, Backpack()) or FindItem()
         if not kindling_id:
             logger.warning("Camping: no kindling found in backpack.")

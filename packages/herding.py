@@ -1,3 +1,5 @@
+"""Herding skill trainer module."""
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
 from stealth import (
@@ -34,6 +36,7 @@ class Herding(TargetedMobileTrainer):
         return FindType(self._CROOK_TYPE, Backpack()) or FindItem()
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         if not self._crook_id:
             self._crook_id = self._find_crook()
         if not self._crook_id:
@@ -45,7 +48,10 @@ class Herding(TargetedMobileTrainer):
 
         target_id = self._get_target()
         if not target_id:
-            logger.warning("Herding: no nearby animal within %d tiles.", self._SEARCH_DISTANCE)
+            logger.warning(
+                "Herding: no nearby animal within %d tiles.",
+                self._SEARCH_DISTANCE,
+            )
             self._window.Element("status_bar").Update("Herding: no nearby animal found")
             return
 

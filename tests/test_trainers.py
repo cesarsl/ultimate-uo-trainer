@@ -1,3 +1,6 @@
+"""Unit tests for Ultimate UO Trainer skill trainers, controller, and style."""
+
+import ast
 import json
 import sys
 import time
@@ -82,8 +85,11 @@ def _make_mock_window():
 
 
 class TrainerTests(unittest.TestCase):
+    """Unit tests for skill trainers and controller behavior."""
+
     @classmethod
     def setUpClass(cls):
+        """Install a mocked stealth module before running tests."""
         cls.stealth_mock = _install_stealth_mock()
         if str(ROOT_DIR) not in sys.path:
             sys.path.insert(0, str(ROOT_DIR))
@@ -91,6 +97,7 @@ class TrainerTests(unittest.TestCase):
             sys.path.insert(0, str(ROOT_DIR / "scripts"))
 
     def setUp(self):
+        """Reset mock return values and call histories."""
         self.stealth_mock.Connected.return_value = True
         self.stealth_mock.Dead.return_value = False
         self.stealth_mock.GetSkillValue.return_value = 50.0
@@ -113,6 +120,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.TargetToObject.reset_mock()
 
     def test_skills_metadata_and_registry(self):
+        """Test skills metadata and registry."""
         import uuot
 
         skills_path = ROOT_DIR / "assets" / "metadata" / "skills.json"
@@ -129,6 +137,7 @@ class TrainerTests(unittest.TestCase):
         self.assertEqual(skill_names, set(uuot.SKILL_TRAINERS.keys()))
 
     def test_hiding_stops_on_terminate_and_resets_buttons(self):
+        """Test hiding stops on terminate and resets buttons."""
         from packages.hiding import Hiding
 
         window, elements = _make_mock_window()
@@ -144,6 +153,7 @@ class TrainerTests(unittest.TestCase):
         elements["toggle"].Update.assert_called_with(running=False)
 
     def test_hiding_stops_at_cap_disconnect_and_death(self):
+        """Test hiding stops at cap disconnect and death."""
         from packages.hiding import Hiding
 
         window, elements = _make_mock_window()
@@ -172,6 +182,7 @@ class TrainerTests(unittest.TestCase):
         elements["status_bar"].Update.assert_any_call("Character is dead")
 
     def test_stealth_hides_first_when_not_hidden(self):
+        """Test stealth hides first when not hidden."""
         from packages.stealth_skill import StealthSkill
 
         window, _ = _make_mock_window()
@@ -186,6 +197,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.UseSkill.assert_called_once_with("Stealth")
 
     def test_stealth_stops_when_hiding_below_30(self):
+        """Test stealth stops when hiding below 30."""
         from packages.stealth_skill import StealthSkill
 
         window, elements = _make_mock_window()
@@ -206,6 +218,7 @@ class TrainerTests(unittest.TestCase):
         )
 
     def test_anatomy_targets_nearby_mobile_or_warns_when_none(self):
+        """Test anatomy targets nearby mobile or warns when none."""
         from packages.anatomy import Anatomy
 
         window, elements = _make_mock_window()
@@ -232,6 +245,7 @@ class TrainerTests(unittest.TestCase):
         )
 
     def test_new_easy_win_trainers(self):
+        """Test new easy win trainers."""
         from packages.animal_lore import AnimalLore
         from packages.detecting_hidden import DetectingHidden
         from packages.evaluating_intelligence import EvaluatingIntelligence
@@ -268,6 +282,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
 
     def test_item_trainers_and_gain_rate(self):
+        """Test item trainers and gain rate."""
         from packages.arms_lore import ArmsLore
         from packages.item_identification import ItemIdentification
 
@@ -294,6 +309,7 @@ class TrainerTests(unittest.TestCase):
         elements["skill_gain_rate"].Update.assert_called_with("0.0")
 
     def test_magery_and_musicianship_trainers(self):
+        """Test magery and musicianship trainers."""
         from packages.magery import Magery
         from packages.musicianship import Musicianship
 
@@ -329,6 +345,7 @@ class TrainerTests(unittest.TestCase):
         )
 
     def test_chivalry_necromancy_peacemaking_and_healing(self):
+        """Test chivalry necromancy peacemaking and healing."""
         from packages.chivalry import Chivalry
         from packages.healing import Healing
         from packages.necromancy import Necromancy
@@ -373,6 +390,7 @@ class TrainerTests(unittest.TestCase):
         )
 
     def test_bushido_ninjitsu_items_and_manaapple(self):
+        """Test bushido ninjitsu items and manaapple."""
         from packages.bushido import Bushido
         from packages.items import Item
         from packages.manaapple import ManaApple
@@ -409,6 +427,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.UseObject.assert_called_with(0x66666)
 
     def test_spellweaving_mysticism_taste_forensic_and_begging(self):
+        """Test spellweaving mysticism taste forensic and begging."""
         from packages.begging import Begging
         from packages.forensic_evaluation import ForensicEvaluation
         from packages.mysticism import Mysticism
@@ -438,6 +457,7 @@ class TrainerTests(unittest.TestCase):
             self.stealth_mock.UseSkill.assert_called_once_with(skill_name)
 
     def test_discordance_herding_snooping_and_tracking(self):
+        """Test discordance herding snooping and tracking."""
         from packages.discordance import Discordance
         from packages.herding import Herding
         from packages.snooping import Snooping
@@ -478,6 +498,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.NumGumpButton.assert_called_once_with(0, 1)
 
     def test_camping_veterinary_and_provocation(self):
+        """Test camping veterinary and provocation."""
         from packages.camping import Camping
         from packages.provocation import Provocation
         from packages.veterinary import Veterinary
@@ -504,6 +525,7 @@ class TrainerTests(unittest.TestCase):
         )
 
     def test_lockpicking_removetrap_taming_and_poisoning(self):
+        """Test lockpicking removetrap taming and poisoning."""
         from packages.animal_taming import AnimalTaming
         from packages.lockpicking import Lockpicking
         from packages.poisoning import Poisoning
@@ -539,6 +561,7 @@ class TrainerTests(unittest.TestCase):
         )
 
     def test_resist_stealing_focus_combat_and_gathering(self):
+        """Test resist stealing focus combat and gathering."""
         from packages.combat import (
             Archery,
             Fencing,
@@ -593,6 +616,7 @@ class TrainerTests(unittest.TestCase):
             self.stealth_mock.TargetToXYZ.assert_called_once_with(expected_x, 200, 0)
 
     def test_crafting_trainers(self):
+        """Test crafting trainers."""
         from packages.crafting import (
             Alchemy,
             Blacksmithy,
@@ -633,7 +657,10 @@ class TrainerTests(unittest.TestCase):
                 self.stealth_mock.GetGumpsCount.side_effect = None
             self.stealth_mock.UseObject.assert_called_with(0x88888)
             # First craft selected category + item, second craft clicked Make Last (21)
-            self.assertEqual(self.stealth_mock.NumGumpButton.call_args_list[-1].args, (0, 21))
+            self.assertEqual(
+                self.stealth_mock.NumGumpButton.call_args_list[-1].args,
+                (0, 21),
+            )
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.NumGumpButton.reset_mock()
@@ -648,6 +675,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.NumGumpButton.assert_called_once_with(0, 2)
 
     def test_controller_lifecycle_and_selection(self):
+        """Test controller lifecycle and selection."""
         from unittest.mock import patch
         import uuot
 
@@ -691,6 +719,34 @@ class TrainerTests(unittest.TestCase):
         self.assertIsNotNone(app._thread)
         app._on_close()
         self.assertIsNone(app._thread)
+
+    def test_pep8_and_pep257_conformance(self):
+        """Verify module/public docstrings and <=88 char line lengths."""
+        py_files = (
+            list((ROOT_DIR / "gui").rglob("*.py"))
+            + list((ROOT_DIR / "packages").glob("*.py"))
+            + list((ROOT_DIR / "logger").glob("*.py"))
+            + [ROOT_DIR / "scripts" / "uuot.py", Path(__file__).resolve()]
+        )
+        for path in py_files:
+            src = path.read_text(encoding="utf-8")
+            tree = ast.parse(src, filename=str(path))
+            self.assertIsNotNone(
+                ast.get_docstring(tree), f"{path}: missing module docstring"
+            )
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
+                    if not node.name.startswith("_"):
+                        self.assertIsNotNone(
+                            ast.get_docstring(node),
+                            f"{path}: missing docstring on {node.name}",
+                        )
+            long_lines = [
+                idx + 1 for idx, line in enumerate(src.splitlines()) if len(line) > 88
+            ]
+            self.assertEqual(
+                long_lines, [], f"{path}: lines >88 chars: {long_lines}"
+            )
 
 
 if __name__ == "__main__":

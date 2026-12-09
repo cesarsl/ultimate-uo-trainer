@@ -1,3 +1,5 @@
+"""Veterinary skill trainer module."""
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
 from stealth import (
@@ -21,6 +23,7 @@ class Veterinary(TargetedMobileTrainer):
         super().__init__(window, skill_name="Veterinary", wait_time=10.0)
 
     def perform_skill(self) -> None:
+        """Execute one skill-training action."""
         bandage_id = FindType(self._BANDAGE_TYPE, Backpack()) or FindItem()
         if not bandage_id:
             logger.warning("Veterinary: no bandages found in backpack.")
@@ -31,7 +34,10 @@ class Veterinary(TargetedMobileTrainer):
 
         target_id = self._get_target()
         if not target_id:
-            logger.warning("Veterinary: no nearby pet/animal within %d tiles.", self._SEARCH_DISTANCE)
+            logger.warning(
+                "Veterinary: no nearby pet/animal within %d tiles.",
+                self._SEARCH_DISTANCE,
+            )
             self._window.Element("status_bar").Update(
                 "Veterinary: no nearby pet/animal found"
             )
