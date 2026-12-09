@@ -351,12 +351,6 @@ class TrainerWindow:
                 "Gold.TLabel",
             ),
             (
-                "Status",
-                "skill_status",
-                TEXTS.get("default_skill_status", ""),
-                "Value.TLabel",
-            ),
-            (
                 "Stats (S/D/I)",
                 "char_stats",
                 TEXTS.get("default_char_stats", ""),

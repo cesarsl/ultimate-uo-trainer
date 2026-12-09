@@ -87,7 +87,6 @@ def _make_mock_window():
             "skill_combo",
             "toggle",
             "pick_target",
-            "skill_status",
             "char_stats",
         )
     }
@@ -812,8 +811,8 @@ class TrainerTests(unittest.TestCase):
         time.sleep(0.05)
         self.assertEqual(app._custom_target_id, 0xCAFE)
 
-    def test_skill_status_tracks_gains_and_stops(self):
-        """Test skill_status element records gains and stop reasons."""
+    def test_session_gain_and_char_stats(self):
+        """Test session gain formatting and character stat gain tracking."""
         from packages.hiding import Hiding
 
         window, elements = _make_mock_window()
@@ -822,13 +821,10 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.GetSkillValue.return_value = 50.5
         self.stealth_mock.Str.return_value = 102
         hiding._update_stats()
-        elements["skill_status"].Update.assert_called_with("+0.5")
+        elements["skill_session"].Update.assert_called_with("+0.5")
         elements["char_stats"].Update.assert_called_with(
             "102 / 80 / 45 (+2/+0/+0)"
         )
-
-        hiding.terminate()
-        elements["skill_status"].Update.assert_called_with("Stopped")
 
 
 if __name__ == "__main__":

@@ -71,15 +71,11 @@ class BaseSkillTrainer(threading.Thread):
         self._window = window
         self._initial = float(GetSkillValue(self._skill))
         self._current = self._initial
-        self._last_logged_skill = self._initial
         self._gain = 0.0
         self._cap = float(GetSkillCap(self._skill))
         self._stop_event = threading.Event()
         self._time_start = dt.datetime.now()
         self._initial_stats = (int(Str()), int(Dex()), int(Int()))
-
-    def _set_skill_status(self, status: str) -> None:
-        self._window.Element("skill_status").Update(status)
 
     def _session_summary(self) -> str:
         elapsed = (dt.datetime.now() - self._time_start).total_seconds()
@@ -103,11 +99,7 @@ class BaseSkillTrainer(threading.Thread):
 
         if self._current > self._initial:
             self._gain = self._current - self._initial
-        if self._current > self._last_logged_skill:
-            delta = self._current - self._last_logged_skill
-            self._set_skill_status(f"+{delta:.1f}")
-            self._last_logged_skill = self._current
-        self._window.Element("skill_session").Update(f"{self._gain:.1f}")
+        self._window.Element("skill_session").Update(f"+{self._gain:.1f}")
         gain_per_hr = (
             (self._gain / elapsed) * 3600.0
             if elapsed >= 1.0 and self._gain > 0
@@ -123,23 +115,20 @@ class BaseSkillTrainer(threading.Thread):
             stats_text += f" (+{ds}/+{dd}/+{di})"
         self._window.Element("char_stats").Update(stats_text)
 
-    def _stop_with_status(self, message: str, skill_status: str) -> bool:
+    def _stop_with_status(self, message: str) -> bool:
         self._window.Element("status_bar").Update(message)
-        self._set_skill_status(skill_status)
         return False
 
     def _can_continue(self) -> bool:
         if not Connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
             return self._stop_with_status(
-                f"Disconnected ({self._session_summary()})",
-                "Disconnected",
+                f"Disconnected ({self._session_summary()})"
             )
         if Dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
             return self._stop_with_status(
-                f"Character is dead ({self._session_summary()})",
-                "Dead",
+                f"Character is dead ({self._session_summary()})"
             )
         if self._CHECK_LOW_HP:
             hp, max_hp = HP(), MaxHP()
@@ -149,15 +138,13 @@ class BaseSkillTrainer(threading.Thread):
                 )
                 return self._stop_with_status(
                     f"{self._skill}: low HP ({hp}/{max_hp}) "
-                    f"({self._session_summary()})",
-                    "Low HP",
+                    f"({self._session_summary()})"
                 )
         if self._current >= self._cap:
             logger.info("%s reached cap (%.1f).", self._skill, self._cap)
             return self._stop_with_status(
                 f"{self._skill} reached cap ({self._cap:.1f}) "
-                f"({self._session_summary()})",
-                "Reached cap",
+                f"({self._session_summary()})"
             )
         return True
 
@@ -179,7 +166,6 @@ class BaseSkillTrainer(threading.Thread):
     def run(self) -> None:
         """Run the skill training loop until stopped or cap is reached."""
         self._time_start = dt.datetime.now()
-        self._set_skill_status("Training")
         try:
             while not self._stop_event.is_set():
                 self._update_stats()
@@ -199,7 +185,6 @@ class BaseSkillTrainer(threading.Thread):
         self._window.Element("status_bar").Update(
             f"Stopped ({self._session_summary()})"
         )
-        self._set_skill_status("Stopped")
 
 
 class TargetedMobileTrainer(BaseSkillTrainer):
@@ -360,7 +345,6 @@ class SpellCasterTrainer(BaseSkillTrainer):
             self._window.Element("status_bar").Update(
                 f"{self._skill}: meditating ({current_mana}/{MaxMana()} mana)"
             )
-            self._set_skill_status("Meditating")
             UseSkill("Meditation")
             return
 
