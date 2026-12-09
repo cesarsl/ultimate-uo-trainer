@@ -10,19 +10,33 @@ from gui.config.window import IMAGES, SIZE, TITLE
 from gui.model import TrainerWindow
 from packages.anatomy import Anatomy
 from packages.animal_lore import AnimalLore
+from packages.animal_taming import AnimalTaming
 from packages.arms_lore import ArmsLore
 from packages.begging import Begging
 from packages.bushido import Bushido
 from packages.camping import Camping
 from packages.chivalry import Chivalry
+from packages.combat import (
+    Archery,
+    Fencing,
+    MaceFighting,
+    Parrying,
+    Swordsmanship,
+    Tactics,
+    Throwing,
+    Wrestling,
+)
 from packages.detecting_hidden import DetectingHidden
 from packages.discordance import Discordance
 from packages.evaluating_intelligence import EvaluatingIntelligence
+from packages.focus import Focus
 from packages.forensic_evaluation import ForensicEvaluation
+from packages.gathering import Fishing, Lumberjacking, Mining
 from packages.healing import Healing
 from packages.herding import Herding
 from packages.hiding import Hiding
 from packages.item_identification import ItemIdentification
+from packages.lockpicking import Lockpicking
 from packages.magery import Magery
 from packages.meditation import Meditation
 from packages.musicianship import Musicianship
@@ -30,10 +44,14 @@ from packages.mysticism import Mysticism
 from packages.necromancy import Necromancy
 from packages.ninjitsu import Ninjitsu
 from packages.peacemaking import Peacemaking
+from packages.poisoning import Poisoning
 from packages.provocation import Provocation
+from packages.remove_trap import RemoveTrap
+from packages.resisting_spells import ResistingSpells
 from packages.snooping import Snooping
 from packages.spellweaving import Spellweaving
 from packages.spirit_speak import SpiritSpeak
+from packages.stealing import Stealing
 from packages.stealth_skill import StealthSkill
 from packages.taste_identification import TasteIdentification
 from packages.tracking import Tracking
@@ -46,6 +64,8 @@ ASSETS_SKILLS = Path(__file__).resolve().parent.parent / "assets" / "metadata" /
 SKILL_TRAINERS = {
     "Anatomy": Anatomy,
     "Animal Lore": AnimalLore,
+    "Animal Taming": AnimalTaming,
+    "Archery": Archery,
     "Arms Lore": ArmsLore,
     "Begging": Begging,
     "Bushido": Bushido,
@@ -54,26 +74,42 @@ SKILL_TRAINERS = {
     "Detecting Hidden": DetectingHidden,
     "Discordance": Discordance,
     "Evaluating Intelligence": EvaluatingIntelligence,
+    "Fencing": Fencing,
+    "Fishing": Fishing,
+    "Focus": Focus,
     "Forensic Evaluation": ForensicEvaluation,
     "Healing": Healing,
     "Herding": Herding,
     "Hiding": Hiding,
     "Item Identification": ItemIdentification,
+    "Lockpicking": Lockpicking,
+    "Lumberjacking": Lumberjacking,
+    "Mace Fighting": MaceFighting,
     "Magery": Magery,
     "Meditation": Meditation,
+    "Mining": Mining,
     "Musicianship": Musicianship,
     "Mysticism": Mysticism,
     "Necromancy": Necromancy,
     "Ninjitsu": Ninjitsu,
+    "Parrying": Parrying,
     "Peacemaking": Peacemaking,
+    "Poisoning": Poisoning,
     "Provocation": Provocation,
+    "Remove Trap": RemoveTrap,
+    "Resisting Spells": ResistingSpells,
     "Snooping": Snooping,
     "Spellweaving": Spellweaving,
     "Spirit Speak": SpiritSpeak,
+    "Stealing": Stealing,
     "Stealth": StealthSkill,
+    "Swordsmanship": Swordsmanship,
+    "Tactics": Tactics,
     "Taste Identification": TasteIdentification,
+    "Throwing": Throwing,
     "Tracking": Tracking,
     "Veterinary": Veterinary,
+    "Wrestling": Wrestling,
 }
 
 # Main App

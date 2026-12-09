@@ -17,12 +17,12 @@
     "animal taming": {
         "flag": "../assets/img/flag_animal_taming.png",
         "name": "Animal Taming",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A nearby tameable animal\n* Your time"
     },
     "archery": {
         "flag": "../assets/img/flag_archery.png",
         "name": "Archery",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Bow/Crossbow & arrows/bolts\n* A nearby attackable target"
     },
     "arms lore": {
         "flag": "../assets/img/flag_arms_lore.png",
@@ -92,17 +92,17 @@
     "fencing": {
         "flag": "../assets/img/flag_fencing.png",
         "name": "Fencing",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Fencing weapon equipped\n* A nearby attackable target"
     },
     "fishing": {
         "flag": "../assets/img/flag_fishing.png",
         "name": "Fishing",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Fishing pole in hands or backpack\n* Stand near water (2 tiles east)"
     },
     "focus": {
         "flag": "../assets/img/flag_focus.png",
         "name": "Focus",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Passive skill: gains while regenerating stamina or mana"
     },
     "forensic evaluation": {
         "flag": "../assets/img/flag_forensic_evaluation.png",
@@ -142,17 +142,17 @@
     "lockpicking": {
         "flag": "../assets/img/flag_lockpicking.png",
         "name": "Lockpicking",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Lockpicks & locked box/chest in backpack"
     },
     "lumberjacking": {
         "flag": "../assets/img/flag_lumberjacking.png",
         "name": "Lumberjacking",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Axe/Hatchet in hands or backpack\n* Stand next to a tree (1 tile east)"
     },
     "mace fighting": {
         "flag": "../assets/img/flag_mace_fighting.png",
         "name": "Mace Fighting",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Mace weapon equipped\n* A nearby attackable target"
     },
     "magery": {
         "flag": "../assets/img/flag_magery.png",
@@ -167,7 +167,7 @@
     "mining": {
         "flag": "../assets/img/flag_mining.png",
         "name": "Mining",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Pickaxe or shovel in hands or backpack\n* Stand in a cave or near rock"
     },
     "musicianship": {
         "flag": "../assets/img/flag_musicianship.png",
@@ -192,7 +192,7 @@
     "parrying": {
         "flag": "../assets/img/flag_parrying.png",
         "name": "Parrying",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Shield or parrying weapon equipped\n* A nearby attackable target"
     },
     "peacemaking": {
         "flag": "../assets/img/flag_peacemaking.png",
@@ -202,7 +202,7 @@
     "poisoning": {
         "flag": "../assets/img/flag_poisoning.png",
         "name": "Poisoning",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Poison potions in backpack\n* A weapon in hands or backpack"
     },
     "provocation": {
         "flag": "../assets/img/flag_provocation.png",
@@ -212,12 +212,12 @@
     "remove trap": {
         "flag": "../assets/img/flag_remove_trap.png",
         "name": "Remove Trap",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A trapped box/chest in backpack\n* Your time"
     },
     "resisting spells": {
         "flag": "../assets/img/flag_resisting_spells.png",
         "name": "Resisting Spells",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
     },
     "snooping": {
         "flag": "../assets/img/flag_snooping.png",
@@ -237,7 +237,7 @@
     "stealing": {
         "flag": "../assets/img/flag_stealing.png",
         "name": "Stealing",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* A nearby target within 2 tiles with an item in pack"
     },
     "stealth": {
         "flag": "../assets/img/flag_stealth.png",
@@ -247,12 +247,12 @@
     "swordsmanship": {
         "flag": "../assets/img/flag_swordsmanship.png",
         "name": "Swordsmanship",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Sword weapon equipped\n* A nearby attackable target"
     },
     "tactics": {
         "flag": "../assets/img/flag_tactics.png",
         "name": "Tactics",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Weapon equipped\n* A nearby attackable target"
     },
     "tailoring": {
         "flag": "../assets/img/flag_tailoring.png",
@@ -267,7 +267,7 @@
     "throwing": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Throwing",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Gargoyle throwing weapon equipped\n* A nearby attackable target"
     },
     "tinkering": {
         "flag": "../assets/img/flag_tinkering.png",
@@ -287,6 +287,6 @@
     "wrestling": {
         "flag": "../assets/img/flag_wrestling.png",
         "name": "Wrestling",
-        "requirements": "Coming soon."
+        "requirements": "* You\n* Empty hands\n* A nearby attackable target"
     }
 }

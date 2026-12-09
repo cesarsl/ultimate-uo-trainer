@@ -47,6 +47,12 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.GetGumpsCount = MagicMock(return_value=0)
     stealth_mock.NumGumpButton = MagicMock()
     stealth_mock.GetFindedList = MagicMock(return_value=[0x12345, 0x23456])
+    stealth_mock.Attack = MagicMock()
+    stealth_mock.SetWarMode = MagicMock()
+    stealth_mock.TargetToXYZ = MagicMock()
+    stealth_mock.GetX = MagicMock(return_value=100)
+    stealth_mock.GetY = MagicMock(return_value=200)
+    stealth_mock.GetZ = MagicMock(return_value=0)
     sys.modules["stealth"] = stealth_mock
     return stealth_mock
 
@@ -492,6 +498,95 @@ class TrainerTests(unittest.TestCase):
             [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
             [0x12345, 0x23456],
         )
+
+    def test_lockpicking_removetrap_taming_and_poisoning(self):
+        from packages.animal_taming import AnimalTaming
+        from packages.lockpicking import Lockpicking
+        from packages.poisoning import Poisoning
+        from packages.remove_trap import RemoveTrap
+
+        window, _ = _make_mock_window()
+
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        Lockpicking(window).perform_skill()
+        self.stealth_mock.UseObject.assert_called_once_with(0x55555)
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x88888)
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        RemoveTrap(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Remove Trap")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x88888)
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        AnimalTaming(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Animal Taming")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        Poisoning(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Poisoning")
+        self.assertEqual(
+            [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
+            [0x55555, 0x77777],
+        )
+
+    def test_resist_stealing_focus_combat_and_gathering(self):
+        from packages.combat import (
+            Archery,
+            Fencing,
+            MaceFighting,
+            Parrying,
+            Swordsmanship,
+            Tactics,
+            Throwing,
+            Wrestling,
+        )
+        from packages.focus import Focus
+        from packages.gathering import Fishing, Lumberjacking, Mining
+        from packages.resisting_spells import ResistingSpells
+        from packages.stealing import Stealing
+
+        window, _ = _make_mock_window()
+
+        self.stealth_mock.Cast.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        ResistingSpells(window).perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Weaken")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
+
+        self.stealth_mock.UseSkill.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        Stealing(window).perform_skill()
+        self.stealth_mock.UseSkill.assert_called_once_with("Stealing")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x55555)
+
+        Focus(window).perform_skill()
+
+        for cls in (
+            Archery,
+            Fencing,
+            MaceFighting,
+            Parrying,
+            Swordsmanship,
+            Tactics,
+            Throwing,
+            Wrestling,
+        ):
+            self.stealth_mock.Attack.reset_mock()
+            cls(window).perform_skill()
+            self.stealth_mock.SetWarMode.assert_called_with(True)
+            self.stealth_mock.Attack.assert_called_once_with(0x12345)
+
+        for cls, expected_x in ((Mining, 100), (Lumberjacking, 101), (Fishing, 102)):
+            self.stealth_mock.UseObject.reset_mock()
+            self.stealth_mock.TargetToXYZ.reset_mock()
+            cls(window).perform_skill()
+            self.stealth_mock.UseObject.assert_called_once_with(0x88888)
+            self.stealth_mock.TargetToXYZ.assert_called_once_with(expected_x, 200, 0)
 
 
 if __name__ == "__main__":
