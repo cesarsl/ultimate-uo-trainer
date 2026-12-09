@@ -1,62 +1,200 @@
 import json
-from typing import List
+import sys
+from pathlib import Path
 
-import PySimpleGUI as sg
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.append(str(ROOT_DIR))
 
 from gui.config.window import IMAGES, SIZE, TITLE
-from gui.model import MAIN_LAYOUT
+from gui.model import TrainerWindow
+from packages.anatomy import Anatomy
+from packages.animal_lore import AnimalLore
+from packages.animal_taming import AnimalTaming
+from packages.arms_lore import ArmsLore
+from packages.begging import Begging
+from packages.bushido import Bushido
+from packages.camping import Camping
+from packages.chivalry import Chivalry
+from packages.combat import (
+    Archery,
+    Fencing,
+    MaceFighting,
+    Parrying,
+    Swordsmanship,
+    Tactics,
+    Throwing,
+    Wrestling,
+)
+from packages.crafting import (
+    Alchemy,
+    Blacksmithy,
+    BowcraftFletching,
+    Carpentry,
+    Cartography,
+    Cooking,
+    Imbuing,
+    Inscription,
+    Tailoring,
+    Tinkering,
+)
+from packages.detecting_hidden import DetectingHidden
+from packages.discordance import Discordance
+from packages.evaluating_intelligence import EvaluatingIntelligence
+from packages.focus import Focus
+from packages.forensic_evaluation import ForensicEvaluation
+from packages.gathering import Fishing, Lumberjacking, Mining
+from packages.healing import Healing
+from packages.herding import Herding
 from packages.hiding import Hiding
+from packages.item_identification import ItemIdentification
+from packages.lockpicking import Lockpicking
+from packages.magery import Magery
+from packages.meditation import Meditation
+from packages.musicianship import Musicianship
+from packages.mysticism import Mysticism
+from packages.necromancy import Necromancy
+from packages.ninjitsu import Ninjitsu
+from packages.peacemaking import Peacemaking
+from packages.poisoning import Poisoning
+from packages.provocation import Provocation
+from packages.remove_trap import RemoveTrap
+from packages.resisting_spells import ResistingSpells
+from packages.snooping import Snooping
+from packages.spellweaving import Spellweaving
+from packages.spirit_speak import SpiritSpeak
+from packages.stealing import Stealing
+from packages.stealth_skill import StealthSkill
+from packages.taste_identification import TasteIdentification
+from packages.tracking import Tracking
+from packages.veterinary import Veterinary
 from stealth import CharName, GetSkillCap, GetSkillCurrentValue, GetSkillValue
 
 # Constants
 
-ASSETS_SKILLS = "../assets/metadata/skills.json"
+ASSETS_SKILLS = Path(__file__).resolve().parent.parent / "assets" / "metadata" / "skills.json"
+SKILL_TRAINERS = {
+    "Alchemy": Alchemy,
+    "Anatomy": Anatomy,
+    "Animal Lore": AnimalLore,
+    "Animal Taming": AnimalTaming,
+    "Archery": Archery,
+    "Arms Lore": ArmsLore,
+    "Begging": Begging,
+    "Blacksmithy": Blacksmithy,
+    "Bowcraft/Fletching": BowcraftFletching,
+    "Bushido": Bushido,
+    "Camping": Camping,
+    "Carpentry": Carpentry,
+    "Cartography": Cartography,
+    "Chivalry": Chivalry,
+    "Cooking": Cooking,
+    "Detecting Hidden": DetectingHidden,
+    "Discordance": Discordance,
+    "Evaluating Intelligence": EvaluatingIntelligence,
+    "Fencing": Fencing,
+    "Fishing": Fishing,
+    "Focus": Focus,
+    "Forensic Evaluation": ForensicEvaluation,
+    "Healing": Healing,
+    "Herding": Herding,
+    "Hiding": Hiding,
+    "Imbuing": Imbuing,
+    "Inscription": Inscription,
+    "Item Identification": ItemIdentification,
+    "Lockpicking": Lockpicking,
+    "Lumberjacking": Lumberjacking,
+    "Mace Fighting": MaceFighting,
+    "Magery": Magery,
+    "Meditation": Meditation,
+    "Mining": Mining,
+    "Musicianship": Musicianship,
+    "Mysticism": Mysticism,
+    "Necromancy": Necromancy,
+    "Ninjitsu": Ninjitsu,
+    "Parrying": Parrying,
+    "Peacemaking": Peacemaking,
+    "Poisoning": Poisoning,
+    "Provocation": Provocation,
+    "Remove Trap": RemoveTrap,
+    "Resisting Spells": ResistingSpells,
+    "Snooping": Snooping,
+    "Spellweaving": Spellweaving,
+    "Spirit Speak": SpiritSpeak,
+    "Stealing": Stealing,
+    "Stealth": StealthSkill,
+    "Swordsmanship": Swordsmanship,
+    "Tactics": Tactics,
+    "Tailoring": Tailoring,
+    "Taste Identification": TasteIdentification,
+    "Throwing": Throwing,
+    "Tinkering": Tinkering,
+    "Tracking": Tracking,
+    "Veterinary": Veterinary,
+    "Wrestling": Wrestling,
+}
 
 # Main App
 
 
 class UltimateUOTrainer:
-    def __init__(self, layout: List) -> None:
-        with open(ASSETS_SKILLS, "r") as filename:
+    def __init__(self) -> None:
+        with open(ASSETS_SKILLS, "r", encoding="utf-8") as filename:
             self._skills_info = json.load(filename)
 
-        self._window = sg.Window(title=TITLE, size=SIZE, layout=layout).Finalize()
+        self._window = TrainerWindow(title=TITLE, size=SIZE)
 
         self._combo_list = [
             self._skills_info.get(x).get("name") for x in self._skills_info
         ]
         self._combo_list.insert(0, "Choose a skill...")
         self._window.Element("skill_combo").Update(values=self._combo_list)
-        self._window.Element("status_bar").Update(f"Character: {CharName()}")
+        self._window.Element("status_bar").Update("Ready")
+        self._window.Element("char_name").Update(CharName())
         self._thread = None
 
-    def start(self):
-        while True:
-            event, values = self._window.read()
-            print(event, values)
+        self._window.bind_skill_selected(self._on_skill_selected)
+        self._window.bind_toggle(self._on_toggle)
+        self._window.bind_close(self._on_close)
 
-            if event is None or event == "Exit":
-                break
+    def start(self) -> None:
+        self._window.mainloop()
 
-            if event == "skill_combo":
-                choice = values.get("skill_combo")
-                self._update_requirements(choice)
-                self._update_info(choice)
+    def _on_skill_selected(self, choice: str) -> None:
+        self._update_requirements(choice)
+        self._update_info(choice)
+        self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
 
-            if event == "start":
-                self._window.Element("start").Update(disabled=True)
-                self._window.Element("stop").Update(disabled=False)
-                choice = values.get("skill_combo")
-                if choice == "Hiding":
-                    self._thread = Hiding(self._window)
-                    self._thread.start()
+    def _on_toggle(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            self._on_stop()
+        else:
+            self._on_start()
 
-            if event == "stop":
-                self._window.Element("start").Update(disabled=False)
-                self._window.Element("stop").Update(disabled=True)
-                self._thread.terminate()
+    def _on_start(self) -> None:
+        choice = self._window.get_skill_choice()
+        trainer_cls = SKILL_TRAINERS.get(choice)
+        if trainer_cls is None:
+            self._window.Element("status_bar").Update(
+                f"Skill '{choice}' is not available."
+            )
+            return
+        self._window.Element("skill_combo").Update(disabled=True)
+        self._window.Element("toggle").Update(running=True)
+        self._thread = trainer_cls(self._window)
+        self._thread.start()
 
-        self._window.close()
+    def _on_stop(self) -> None:
+        self._window.Element("skill_combo").Update(disabled=False)
+        self._window.Element("toggle").Update(running=False)
+        if self._thread is not None:
+            self._thread.terminate()
+            self._thread = None
+
+    def _on_close(self) -> None:
+        if self._thread is not None:
+            self._thread.terminate()
+            self._thread = None
 
     def _update_requirements(self, skill: str) -> None:
         if skill != "Choose a skill...":
@@ -76,21 +214,26 @@ class UltimateUOTrainer:
         if skill != "Choose a skill...":
             self._window.Element("skill_flag").Update(
                 filename=self._skills_info.get(str.lower(skill)).get("flag"),
-                size=(304, 32),
             )
-            self._window.Element("skill_current").Update(GetSkillCurrentValue(skill))
-            self._window.Element("skill_real").Update(GetSkillValue(skill))
-            self._window.Element("skill_cap").Update(GetSkillCap(skill))
+            real = float(GetSkillValue(skill))
+            cap = float(GetSkillCap(skill))
+            pct = min(100.0, (real / cap) * 100.0) if cap > 0 else 0.0
+            self._window.Element("skill_current").Update(f"{float(GetSkillCurrentValue(skill)):.1f}")
+            self._window.Element("skill_real").Update(f"{real:.1f}")
+            self._window.Element("skill_cap").Update(f"{cap:.1f}")
+            self._window.Element("skill_progress").Update(pct)
         else:
             self._window.Element("skill_flag").Update(
-                filename=IMAGES.get("default_flag"), size=(304, 32)
+                filename=IMAGES.get("default_flag"),
             )
-            self._window.Element("skill_current").Update("")
-            self._window.Element("skill_real").Update("")
-            self._window.Element("skill_cap").Update("")
-            self._window.Element("skill_session").Update(0.0)
+            self._window.Element("skill_current").Update("-")
+            self._window.Element("skill_real").Update("-")
+            self._window.Element("skill_cap").Update("-")
+            self._window.Element("skill_session").Update("0.0")
+            self._window.Element("skill_gain_rate").Update("0.0")
+            self._window.Element("skill_progress").Update(0.0)
 
 
 if __name__ == "__main__":
-    APP = UltimateUOTrainer(MAIN_LAYOUT)
+    APP = UltimateUOTrainer()
     APP.start()

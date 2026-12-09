@@ -12,42 +12,43 @@ from assets.metadata.cliloc import (
 )
 
 
+_TAG_RE = re.compile(r"<.*?>")
+
+
 class Item:
     def __init__(self, obj_id):
-        self.obj_id = int(obj_id, 16)
+        self.obj_id = int(obj_id, 16) if isinstance(obj_id, str) else int(obj_id)
         self.type_id = hex(stealth.GetType(self.obj_id))
-        self._tooltips = stealth.GetTooltipRec(self.obj_id)
+        self._tooltips = stealth.GetTooltipRec(self.obj_id) or []
         self.properties = {}
 
         for tip in self._tooltips:
             cliloc_id = str(tip.get("Cliloc_ID"))
-            cliloc_params = tip.get("Params")
-            prop_key = re.sub(
-                re.compile(r"<.*?>"),
-                "",
-                CLILOC.get(cliloc_id).get("name").replace(" ", "_").casefold(),
-            )
-            prop_params = []
-            for param in cliloc_params:
-                prop_params.append(self._param_parser(param))
+            cliloc_entry = CLILOC.get(cliloc_id)
+            if not cliloc_entry:
+                continue
+            cliloc_name = cliloc_entry.get("name", "")
+            cliloc_params = tip.get("Params") or []
+            prop_key = _TAG_RE.sub("", cliloc_name.replace(" ", "_").casefold())
+            prop_params = [self._param_parser(param) for param in cliloc_params]
 
-            # print(prop_key, prop_params)
-
-            if cliloc_id == "1053099":
+            if cliloc_id == "1053099" and len(prop_params) >= 2:
                 setattr(self, "material", prop_params[0])
                 setattr(self, "type", prop_params[1])
-            elif cliloc_id == "1053100" or cliloc_id == "1050040":
+            elif cliloc_id in ("1053100", "1050040"):
                 setattr(self, "exceptional", True)
                 setattr(
-                    self, "name", " ".join([prop_key] + prop_params).title(),
+                    self,
+                    "name",
+                    " ".join([prop_key] + [str(p) for p in prop_params]).title(),
                 )
-                if prop_params == 2:
+                if len(prop_params) == 2:
                     setattr(self, "type", prop_params[0])
-            elif cliloc_id == "1072789":
+            elif cliloc_id == "1072789" and prop_params:
                 setattr(self, "weight", prop_params[0])
-            elif cliloc_id == "1062613":
+            elif cliloc_id == "1062613" and prop_params:
                 setattr(self, "engraving", prop_params[0])
-            elif cliloc_id == "1061168":
+            elif cliloc_id == "1061168" and len(prop_params) >= 2:
                 setattr(self, prop_key, {"min": prop_params[0], "max": prop_params[1]})
             elif int(cliloc_id) in BOOLEANS:
                 setattr(self, prop_key, True)
@@ -59,15 +60,15 @@ class Item:
                 setattr(
                     self,
                     "skill_required",
-                    CLILOC.get(cliloc_id).get("name").split(": ")[1],
+                    cliloc_name.split(": ")[1],
                 )
             elif int(cliloc_id) in HANDLING:
                 setattr(
                     self,
                     "handling",
-                    CLILOC.get(cliloc_id).get("name").replace("_", " "),
+                    cliloc_name.replace("_", " "),
                 )
-            elif cliloc_id == "1060639":
+            elif cliloc_id == "1060639" and len(prop_params) >= 2:
                 setattr(
                     self,
                     "durability",
@@ -80,11 +81,12 @@ class Item:
         self._collect_props()
 
     def _param_parser(self, param):
-        if "#" in param:
-            return CLILOC.get(param[1:]).get("name")
-        if param.isdigit():
+        if isinstance(param, str) and param.startswith("#"):
+            entry = CLILOC.get(param[1:])
+            return entry.get("name", param) if entry else param
+        if isinstance(param, str) and param.isdigit():
             return int(param)
-        if re.match(r"[0-9]+[\.\,]?[0-9]+s|[0-9]+s", param):
+        if isinstance(param, str) and re.match(r"[0-9]+[\.\,]?[0-9]+s|[0-9]+s", param):
             return float(param.replace("s", "").replace(",", "."))
         return str(param)
 

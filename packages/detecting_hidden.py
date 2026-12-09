@@ -1,0 +1,15 @@
+from packages.base import BaseSkillTrainer
+from stealth import CancelTarget, Self, TargetToObject, UseSkill, WaitForTarget
+
+
+class DetectingHidden(BaseSkillTrainer):
+    """Detecting Hidden Skill Trainer Thread"""
+
+    def __init__(self, window) -> None:
+        super().__init__(window, skill_name="Detecting Hidden", wait_time=10.0)
+
+    def perform_skill(self) -> None:
+        CancelTarget()
+        UseSkill(self._skill)
+        if WaitForTarget(2000):
+            TargetToObject(Self())

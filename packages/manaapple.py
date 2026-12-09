@@ -1,23 +1,31 @@
-import datetime as dt
 import threading
 
-from stealth import UseObject, Wait
+from logger import logger
+from stealth import Backpack, FindItem, FindTypeEx, UseObject
 
 
 class ManaApple(threading.Thread):
-    def __init__(self):
-        super(ManaApple, self).__init__(daemon=True)
-        self._running = True
-        self._start_time = None
-        self._stop_time = None
+    """Background helper to periodically eat an Enchanted Apple from backpack."""
 
-    def run(self):
-        while self._running is True:
-            UseObject(0000000000)  # ID da maça ou findtype, não sei
-            self._start_time = dt.datetime.now()
-            self._stop_time = self._start_time + dt.timedelta(seconds=11)
-            while self._stop_time > self._stop_time:
-                Wait(1)
+    _APPLE_TYPE = 0x2FD8
+    _APPLE_COLOR = 0x0488
 
-    def terminate(self):
-        self._running = False
+    def __init__(self, cooldown: float = 30.0) -> None:
+        super().__init__(daemon=True)
+        self._cooldown = cooldown
+        self._stop_event = threading.Event()
+
+    def run(self) -> None:
+        while not self._stop_event.is_set():
+            apple_id = (
+                FindTypeEx(self._APPLE_TYPE, self._APPLE_COLOR, Backpack(), True)
+                or FindItem()
+            )
+            if apple_id:
+                UseObject(apple_id)
+            else:
+                logger.warning("ManaApple: no enchanted apple found in backpack.")
+            self._stop_event.wait(self._cooldown)
+
+    def terminate(self) -> None:
+        self._stop_event.set()
