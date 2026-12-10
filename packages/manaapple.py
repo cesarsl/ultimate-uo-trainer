@@ -2,8 +2,9 @@
 
 import threading
 
-from logger import logger
 from stealth import Backpack, FindItem, FindTypeEx, UseObject
+
+from logger import logger
 
 
 class ManaApple(threading.Thread):

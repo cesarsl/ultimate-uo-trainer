@@ -1,7 +1,5 @@
 """Herding skill trainer module."""
 
-from logger import logger
-from packages.base import TargetedMobileTrainer
 from stealth import (
     Backpack,
     CancelTarget,
@@ -16,6 +14,9 @@ from stealth import (
     UseObject,
     WaitForTarget,
 )
+
+from logger import logger
+from packages.base import TargetedMobileTrainer
 
 
 class Herding(TargetedMobileTrainer):

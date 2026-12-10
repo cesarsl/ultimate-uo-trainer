@@ -1,8 +1,9 @@
 """Combat skill trainer module."""
 
+from stealth import Attack, SetWarMode
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
-from stealth import Attack, SetWarMode
 
 
 class CombatTrainer(TargetedMobileTrainer):

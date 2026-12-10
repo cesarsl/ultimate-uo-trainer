@@ -1,7 +1,5 @@
 """Healing skill trainer module."""
 
-from logger import logger
-from packages.base import BaseSkillTrainer
 from stealth import (
     Backpack,
     CancelTarget,
@@ -12,6 +10,9 @@ from stealth import (
     UseObject,
     WaitForTarget,
 )
+
+from logger import logger
+from packages.base import BaseSkillTrainer
 
 
 class Healing(BaseSkillTrainer):

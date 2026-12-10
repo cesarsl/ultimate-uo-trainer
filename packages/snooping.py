@@ -1,8 +1,9 @@
 """Snooping skill trainer module."""
 
+from stealth import BpackLayer, ObjAtLayerEx, UseObject
+
 from logger import logger
 from packages.base import TargetedMobileTrainer
-from stealth import BpackLayer, ObjAtLayerEx, UseObject
 
 
 class Snooping(TargetedMobileTrainer):

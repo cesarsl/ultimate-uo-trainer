@@ -1,7 +1,5 @@
 """Provocation skill trainer module."""
 
-from logger import logger
-from packages.base import TargetedMobileTrainer
 from stealth import (
     CancelTarget,
     FindNotoriety,
@@ -13,6 +11,9 @@ from stealth import (
     UseSkill,
     WaitForTarget,
 )
+
+from logger import logger
+from packages.base import TargetedMobileTrainer
 
 
 class Provocation(TargetedMobileTrainer):

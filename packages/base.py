@@ -3,7 +3,6 @@
 import datetime as dt
 import threading
 
-from logger import logger
 from stealth import (
     Backpack,
     CancelTarget,
@@ -39,6 +38,8 @@ from stealth import (
     WaitTargetSelf,
 )
 
+from logger import logger
+
 
 def _format_duration(seconds: float) -> str:
     """Format elapsed seconds as a compact human-readable duration."""
@@ -61,8 +62,8 @@ def get_stat_cap(default: int = 225) -> int:
         cap = getattr(info, "StatCap", None)
         if cap:
             return int(cap)
-    except Exception:
-        pass
+    except (AttributeError, OSError, RuntimeError, TypeError, ValueError) as exc:
+        logger.debug("Could not read StatCap from GetExtInfo(): %s", exc)
     return default
 
 

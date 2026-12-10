@@ -1,7 +1,5 @@
 """Crafting skill trainer module."""
 
-from logger import logger
-from packages.base import BaseSkillTrainer
 from stealth import (
     Backpack,
     FindItem,
@@ -16,11 +14,14 @@ from stealth import (
     UseSkill,
 )
 
+from logger import logger
+from packages.base import BaseSkillTrainer
+
 
 class CraftingTrainer(BaseSkillTrainer):
     """Base trainer for craft-gump skills with skill-bracket recipe selection."""
 
-    _TOOL_TYPES = []
+    _TOOL_TYPES = ()
     _MAKE_LAST_BUTTON = 21
     _USE_SKILL_TO_OPEN = False
     # Optional tuples of (max_skill, category_btn, item_btn, recipe_name)
@@ -102,7 +103,7 @@ def make_crafting_trainer(
     """Create a CraftingTrainer subclass bound to a specific crafting skill."""
 
     class _SkillCraftingTrainer(CraftingTrainer):
-        _TOOL_TYPES = list(tool_types)
+        _TOOL_TYPES = tuple(tool_types)
         _RECIPES = tuple(recipes)
         _MAKE_LAST_BUTTON = make_last_button
         _USE_SKILL_TO_OPEN = use_skill_to_open

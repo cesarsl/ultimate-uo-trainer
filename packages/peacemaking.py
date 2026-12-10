@@ -1,7 +1,8 @@
 """Peacemaking skill trainer module."""
 
-from packages.base import BaseSkillTrainer
 from stealth import CancelTarget, Self, TargetToObject, UseSkill, WaitForTarget
+
+from packages.base import BaseSkillTrainer
 
 
 class Peacemaking(BaseSkillTrainer):

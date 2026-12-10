@@ -5,12 +5,12 @@ import re
 import stealth
 
 from assets.metadata.cliloc import (
+    BOOLEANS,
     CLILOC,
-    SKILLS_REQ,
-    SLAYERS,
     HANDLING,
     NAMES,
-    BOOLEANS,
+    SKILLS_REQ,
+    SLAYERS,
 )
 
 
@@ -37,50 +37,38 @@ class Item:
             prop_params = [self._param_parser(param) for param in cliloc_params]
 
             if cliloc_id == "1053099" and len(prop_params) >= 2:
-                setattr(self, "material", prop_params[0])
-                setattr(self, "type", prop_params[1])
+                self.material = prop_params[0]
+                self.type = prop_params[1]
             elif cliloc_id in ("1053100", "1050040"):
-                setattr(self, "exceptional", True)
-                setattr(
-                    self,
-                    "name",
-                    " ".join([prop_key] + [str(p) for p in prop_params]).title(),
-                )
+                self.exceptional = True
+                self.name = " ".join(
+                    [prop_key] + [str(p) for p in prop_params]
+                ).title()
                 if len(prop_params) == 2:
-                    setattr(self, "type", prop_params[0])
+                    self.type = prop_params[0]
             elif cliloc_id == "1072789" and prop_params:
-                setattr(self, "weight", prop_params[0])
+                self.weight = prop_params[0]
             elif cliloc_id == "1062613" and prop_params:
-                setattr(self, "engraving", prop_params[0])
+                self.engraving = prop_params[0]
             elif cliloc_id == "1061168" and len(prop_params) >= 2:
                 setattr(self, prop_key, {"min": prop_params[0], "max": prop_params[1]})
             elif int(cliloc_id) in BOOLEANS:
                 setattr(self, prop_key, True)
             elif int(cliloc_id) in NAMES:
-                setattr(self, "name", prop_key.replace("_", " ").title())
+                self.name = prop_key.replace("_", " ").title()
             elif int(cliloc_id) in SLAYERS:
-                setattr(self, "slayer", prop_key.split("_")[0])
+                self.slayer = prop_key.split("_")[0]
             elif int(cliloc_id) in SKILLS_REQ:
-                setattr(
-                    self,
-                    "skill_required",
-                    cliloc_name.split(": ")[1],
-                )
+                self.skill_required = cliloc_name.split(": ")[1]
             elif int(cliloc_id) in HANDLING:
-                setattr(
-                    self,
-                    "handling",
-                    cliloc_name.replace("_", " "),
-                )
+                self.handling = cliloc_name.replace("_", " ")
             elif cliloc_id == "1060639" and len(prop_params) >= 2:
-                setattr(
-                    self,
-                    "durability",
-                    {"current": prop_params[0], "total": prop_params[1]},
-                )
-            elif prop_key != "":
-                if len(prop_params) == 1:
-                    setattr(self, prop_key, prop_params[0])
+                self.durability = {
+                    "current": prop_params[0],
+                    "total": prop_params[1],
+                }
+            elif prop_key != "" and len(prop_params) == 1:
+                setattr(self, prop_key, prop_params[0])
 
         self._collect_props()
 

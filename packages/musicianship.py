@@ -1,15 +1,16 @@
 """Musicianship skill trainer module."""
 
+from stealth import Backpack, FindItem, FindTypesArrayEx, GetName, UseObject
+
 from logger import logger
 from packages.base import BaseSkillTrainer
-from stealth import Backpack, FindItem, FindTypesArrayEx, GetName, UseObject
 
 
 class Musicianship(BaseSkillTrainer):
     """Musicianship Skill Trainer Thread"""
 
     # Standing Harp, Lap Harp, Lute (x2), Drum, Tambourine (x2), Bamboo Flute (x2)
-    _INSTRUMENT_TYPES = [
+    _INSTRUMENT_TYPES = (
         0x0EB1,
         0x0EB2,
         0x0EB3,
@@ -19,7 +20,7 @@ class Musicianship(BaseSkillTrainer):
         0x0E9E,
         0x2805,
         0x2807,
-    ]
+    )
 
     def __init__(self, window) -> None:
         super().__init__(window, skill_name="Musicianship", wait_time=7.5)

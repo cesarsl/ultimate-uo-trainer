@@ -9,6 +9,20 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.append(str(ROOT_DIR))
 
+from stealth import (
+    CharName,
+    ClientRequestObjectTarget,
+    ClientTargetResponse,
+    Dex,
+    GetName,
+    GetSkillCap,
+    GetSkillCurrentValue,
+    GetSkillValue,
+    Int,
+    Str,
+    WaitForClientTargetResponse,
+)
+
 from gui.config.window import IMAGES, SIZE, TITLE
 from gui.model import TrainerWindow
 from packages.anatomy import Anatomy
@@ -72,19 +86,6 @@ from packages.stealth_skill import StealthSkill
 from packages.taste_identification import TasteIdentification
 from packages.tracking import Tracking
 from packages.veterinary import Veterinary
-from stealth import (
-    CharName,
-    ClientRequestObjectTarget,
-    ClientTargetResponse,
-    Dex,
-    GetName,
-    GetSkillCap,
-    GetSkillCurrentValue,
-    GetSkillValue,
-    Int,
-    Str,
-    WaitForClientTargetResponse,
-)
 
 # Constants
 

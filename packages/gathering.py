@@ -1,7 +1,5 @@
 """Gathering skill trainer module."""
 
-from logger import logger
-from packages.base import BaseSkillTrainer
 from stealth import (
     Backpack,
     CancelTarget,
@@ -20,11 +18,14 @@ from stealth import (
     WaitForTarget,
 )
 
+from logger import logger
+from packages.base import BaseSkillTrainer
+
 
 class GatheringTrainer(BaseSkillTrainer):
     """Base trainer for tool-based gathering skills (Mining, Lumberjacking, Fishing)."""
 
-    _TOOL_TYPES = []
+    _TOOL_TYPES = ()
     _OFFSET_X = 0
     _OFFSET_Y = 0
 
@@ -65,7 +66,7 @@ class GatheringTrainer(BaseSkillTrainer):
 class Mining(GatheringTrainer):
     """Mining Skill Trainer Thread"""
 
-    _TOOL_TYPES = [0x0E86, 0x0F39]
+    _TOOL_TYPES = (0x0E86, 0x0F39)
 
     def __init__(self, window) -> None:
         super().__init__(window, skill_name="Mining", wait_time=2.0)
@@ -74,7 +75,7 @@ class Mining(GatheringTrainer):
 class Lumberjacking(GatheringTrainer):
     """Lumberjacking Skill Trainer Thread"""
 
-    _TOOL_TYPES = [0x0F43, 0x0F44, 0x0F49, 0x0F4B, 0x13FA, 0x1443]
+    _TOOL_TYPES = (0x0F43, 0x0F44, 0x0F49, 0x0F4B, 0x13FA, 0x1443)
     _OFFSET_X = 1
 
     def __init__(self, window) -> None:
@@ -84,7 +85,7 @@ class Lumberjacking(GatheringTrainer):
 class Fishing(GatheringTrainer):
     """Fishing Skill Trainer Thread"""
 
-    _TOOL_TYPES = [0x0DBF, 0x0DC0]
+    _TOOL_TYPES = (0x0DBF, 0x0DC0)
     _OFFSET_X = 2
 
     def __init__(self, window) -> None:

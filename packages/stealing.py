@@ -1,7 +1,5 @@
 """Stealing skill trainer module."""
 
-from logger import logger
-from packages.base import TargetedMobileTrainer
 from stealth import (
     BpackLayer,
     CancelTarget,
@@ -12,6 +10,9 @@ from stealth import (
     UseSkill,
     WaitForTarget,
 )
+
+from logger import logger
+from packages.base import TargetedMobileTrainer
 
 
 class Stealing(TargetedMobileTrainer):

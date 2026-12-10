@@ -702,14 +702,15 @@ class TrainerTests(unittest.TestCase):
 
     def test_controller_lifecycle_and_selection(self):
         """Test controller lifecycle and selection."""
+        import tempfile
         from unittest.mock import patch
+
         import uuot
 
         mock_window, elements = _make_mock_window()
         mock_window.get_skill_choice.return_value = "Hiding"
 
         # Test controller uses temporary state file
-        import tempfile
         with tempfile.TemporaryDirectory() as tmpdir:
             state_path = Path(tmpdir) / ".uuot_state.json"
             with (
@@ -783,12 +784,14 @@ class TrainerTests(unittest.TestCase):
                 ast.get_docstring(tree), f"{path}: missing module docstring"
             )
             for node in ast.walk(tree):
-                if isinstance(node, (ast.ClassDef, ast.FunctionDef)):
-                    if not node.name.startswith("_"):
-                        self.assertIsNotNone(
-                            ast.get_docstring(node),
-                            f"{path}: missing docstring on {node.name}",
-                        )
+                if (
+                    isinstance(node, (ast.ClassDef, ast.FunctionDef))
+                    and not node.name.startswith("_")
+                ):
+                    self.assertIsNotNone(
+                        ast.get_docstring(node),
+                        f"{path}: missing docstring on {node.name}",
+                    )
             long_lines = [
                 idx + 1 for idx, line in enumerate(src.splitlines()) if len(line) > 88
             ]
@@ -807,9 +810,11 @@ class TrainerTests(unittest.TestCase):
     def test_low_hp_guard_and_custom_target(self):
         """Test low HP safety stop and custom target override."""
         from unittest.mock import patch
+
+        import uuot
+
         from packages.anatomy import Anatomy
         from packages.combat import Swordsmanship
-        import uuot
 
         window, elements = _make_mock_window()
 

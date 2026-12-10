@@ -1,7 +1,8 @@
 """Tracking skill trainer module."""
 
-from packages.base import BaseSkillTrainer
 from stealth import GetGumpsCount, NumGumpButton, UseSkill
+
+from packages.base import BaseSkillTrainer
 
 
 class Tracking(BaseSkillTrainer):

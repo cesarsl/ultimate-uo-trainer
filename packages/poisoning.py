@@ -1,7 +1,5 @@
 """Poisoning skill trainer module."""
 
-from logger import logger
-from packages.base import TargetedItemTrainer
 from stealth import (
     Backpack,
     CancelTarget,
@@ -11,6 +9,9 @@ from stealth import (
     UseSkill,
     WaitForTarget,
 )
+
+from logger import logger
+from packages.base import TargetedItemTrainer
 
 
 class Poisoning(TargetedItemTrainer):

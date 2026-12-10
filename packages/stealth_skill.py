@@ -1,8 +1,9 @@
 """Stealth Skill skill trainer module."""
 
+from stealth import GetSkillValue, Hidden, UseSkill
+
 from logger import logger
 from packages.base import BaseSkillTrainer
-from stealth import GetSkillValue, Hidden, UseSkill
 
 
 class StealthSkill(BaseSkillTrainer):

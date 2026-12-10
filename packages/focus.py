@@ -12,4 +12,3 @@ class Focus(BaseSkillTrainer):
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
         # Focus is passive and gains automatically while regenerating stamina/mana.
-        pass

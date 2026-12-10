@@ -1,8 +1,9 @@
 """Camping skill trainer module."""
 
+from stealth import Backpack, FindItem, FindType, UseObject
+
 from logger import logger
 from packages.base import BaseSkillTrainer
-from stealth import Backpack, FindItem, FindType, UseObject
 
 
 class Camping(BaseSkillTrainer):

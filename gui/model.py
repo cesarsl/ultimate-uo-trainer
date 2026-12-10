@@ -1,9 +1,12 @@
 """Tkinter/ttk GUI model for Ultimate UO Trainer."""
 
-from pathlib import Path
+from __future__ import annotations
+
 import tkinter as tk
+from collections.abc import Callable
+from pathlib import Path
 from tkinter import ttk
-from typing import Any, Callable, Dict, Tuple
+from typing import Any
 
 from gui.config.window import IMAGES, SIZE, TEXTS, TITLE
 
@@ -61,7 +64,7 @@ class TrainerWindow:
     def __init__(
         self,
         title: str = TITLE,
-        size: Tuple[int, int] = SIZE,
+        size: tuple[int, int] = SIZE,
     ) -> None:
         self.root = tk.Tk()
         self.root.title(title)
@@ -69,9 +72,9 @@ class TrainerWindow:
         self.root.minsize(size[0], size[1])
         self.root.configure(bg=_PALETTE["bg"])
 
-        self._widgets: Dict[str, tk.Widget] = {}
-        self._vars: Dict[str, tk.StringVar] = {}
-        self._images: Dict[str, tk.PhotoImage] = {}
+        self._widgets: dict[str, tk.Widget] = {}
+        self._vars: dict[str, tk.StringVar] = {}
+        self._images: dict[str, tk.PhotoImage] = {}
         self._closing = False
 
         self._configure_styles()
@@ -448,7 +451,7 @@ class TrainerWindow:
             return
         self.root.after(0, lambda: self._apply_update(key, value, kwargs))
 
-    def _apply_update(self, key: str, value: Any, kwargs: Dict[str, Any]) -> None:
+    def _apply_update(self, key: str, value: Any, kwargs: dict[str, Any]) -> None:
         if self._closing:
             return
         widget = self._widgets.get(key)
