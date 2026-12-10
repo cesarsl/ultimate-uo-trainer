@@ -61,6 +61,7 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.Str = MagicMock(return_value=100)
     stealth_mock.Dex = MagicMock(return_value=80)
     stealth_mock.Int = MagicMock(return_value=45)
+    stealth_mock.GetExtInfo = MagicMock(return_value={"StatCap": 255})
     stealth_mock.ClientRequestObjectTarget = MagicMock()
     stealth_mock.WaitForClientTargetResponse = MagicMock(return_value=True)
     stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
@@ -132,6 +133,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.Str.return_value = 100
         self.stealth_mock.Dex.return_value = 80
         self.stealth_mock.Int.return_value = 45
+        self.stealth_mock.GetExtInfo.return_value = {"StatCap": 255}
         self.stealth_mock.HighJournal.return_value = 0
         self.stealth_mock.Journal.return_value = ""
         self.stealth_mock.CancelTarget.reset_mock()
@@ -880,7 +882,7 @@ class TrainerTests(unittest.TestCase):
         elements["char_stats"].Update.assert_called_with(
             "102 / 80 / 45 (+2/+0/+0)"
         )
-        elements["stat_total"].Update.assert_called_with("227 / 225")
+        elements["stat_total"].Update.assert_called_with("227 / 255")
 
 
 if __name__ == "__main__":

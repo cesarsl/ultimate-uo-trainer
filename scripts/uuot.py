@@ -15,7 +15,7 @@ from packages.anatomy import Anatomy
 from packages.animal_lore import AnimalLore
 from packages.animal_taming import AnimalTaming
 from packages.arms_lore import ArmsLore
-from packages.base import TargetedItemTrainer, TargetedMobileTrainer
+from packages.base import TargetedItemTrainer, TargetedMobileTrainer, get_stat_cap
 from packages.begging import Begging
 from packages.bushido import Bushido
 from packages.camping import Camping
@@ -177,7 +177,7 @@ class UltimateUOTrainer:
             f"{s_val} / {d_val} / {i_val}"
         )
         self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / 225"
+            f"{s_val + d_val + i_val} / {get_stat_cap()}"
         )
         self._thread = None
         self._custom_target_id = 0

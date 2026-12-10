@@ -15,6 +15,7 @@ from stealth import (
     FindNotoriety,
     FindType,
     GetDistance,
+    GetExtInfo,
     GetName,
     GetSkillCap,
     GetSkillCurrentValue,
@@ -48,6 +49,20 @@ def _format_duration(seconds: float) -> str:
     if minutes:
         return f"{minutes}m {secs:02d}s"
     return f"{secs}s"
+
+
+def get_stat_cap(default: int = 225) -> int:
+    """Return the character's stat cap from GetExtInfo(), or default."""
+    try:
+        info = GetExtInfo()
+        if isinstance(info, dict) and info.get("StatCap"):
+            return int(info["StatCap"])
+        cap = getattr(info, "StatCap", None)
+        if cap:
+            return int(cap)
+    except Exception:
+        pass
+    return default
 
 
 class BaseSkillTrainer(threading.Thread):
@@ -119,7 +134,7 @@ class BaseSkillTrainer(threading.Thread):
             stats_text += f" (+{ds}/+{dd}/+{di})"
         self._window.Element("char_stats").Update(stats_text)
         self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {self._STAT_CAP}"
+            f"{s_val + d_val + i_val} / {get_stat_cap()}"
         )
 
     def _stop_with_status(self, message: str) -> bool:
