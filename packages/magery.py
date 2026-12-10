@@ -7,7 +7,7 @@ class Magery(SpellCasterTrainer):
     """Magery Skill Trainer Thread"""
 
     _SPELLS = (
-        (30.0, "Night Sight", 4, True),
+        (30.0, "Heal", 4, True),
         (45.0, "Bless", 9, True),
         (65.0, "Greater Heal", 11, True),
         (80.0, "Magic Reflection", 14, False),

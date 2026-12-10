@@ -157,7 +157,7 @@
     "magery": {
         "flag": "../assets/img/flag_magery.png",
         "name": "Magery",
-        "requirements": "* You\n* Spellbook & reagents (or 100% Lower Reagent Cost)\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 30: Night Sight\n  30 - 45: Bless\n  45 - 65: Greater Heal\n  65 - 80: Magic Reflection\n  80 - 95: Invisibility\n  95 - Cap: Polymorph"
+        "requirements": "* You\n* Spellbook & reagents (or 100% Lower Reagent Cost)\n* Auto-meditates when mana is low\n\nSkill brackets:\n  0 - 30: Heal\n  30 - 45: Bless\n  45 - 65: Greater Heal\n  65 - 80: Magic Reflection\n  80 - 95: Invisibility\n  95 - Cap: Polymorph"
     },
     "meditation": {
         "flag": "../assets/img/flag_meditation.png",
