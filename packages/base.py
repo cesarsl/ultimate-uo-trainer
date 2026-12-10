@@ -56,6 +56,7 @@ class BaseSkillTrainer(threading.Thread):
     _CHECK_LOW_HP = False
     _MIN_HP_RATIO = 0.4
     _HEAL_HP_RATIO = 0.7
+    _STAT_CAP = 225
 
     def __init__(
         self,
@@ -117,6 +118,9 @@ class BaseSkillTrainer(threading.Thread):
         if ds or dd or di:
             stats_text += f" (+{ds}/+{dd}/+{di})"
         self._window.Element("char_stats").Update(stats_text)
+        self._window.Element("stat_total").Update(
+            f"{s_val + d_val + i_val} / {self._STAT_CAP}"
+        )
 
     def _stop_with_status(self, message: str) -> bool:
         self._window.Element("status_bar").Update(message)

@@ -88,6 +88,7 @@ def _make_mock_window():
             "toggle",
             "pick_target",
             "char_stats",
+            "stat_total",
         )
     }
     window = MagicMock()
@@ -879,6 +880,7 @@ class TrainerTests(unittest.TestCase):
         elements["char_stats"].Update.assert_called_with(
             "102 / 80 / 45 (+2/+0/+0)"
         )
+        elements["stat_total"].Update.assert_called_with("227 / 225")
 
 
 if __name__ == "__main__":

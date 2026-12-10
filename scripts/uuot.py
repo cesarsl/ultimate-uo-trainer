@@ -172,8 +172,12 @@ class UltimateUOTrainer:
         self._window.Element("skill_combo").Update(values=self._combo_list)
         self._window.Element("status_bar").Update("Ready")
         self._window.Element("char_name").Update(CharName())
+        s_val, d_val, i_val = int(Str()), int(Dex()), int(Int())
         self._window.Element("char_stats").Update(
-            f"{int(Str())} / {int(Dex())} / {int(Int())}"
+            f"{s_val} / {d_val} / {i_val}"
+        )
+        self._window.Element("stat_total").Update(
+            f"{s_val + d_val + i_val} / 225"
         )
         self._thread = None
         self._custom_target_id = 0
