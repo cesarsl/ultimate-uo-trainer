@@ -36,6 +36,7 @@ from stealth import (
     UseObject,
     UseSkill,
     WaitForTarget,
+    WaitTargetSelf,
 )
 
 
@@ -405,6 +406,6 @@ class SpellCasterTrainer(BaseSkillTrainer):
             return
 
         CancelTarget()
+        if needs_target:
+            WaitTargetSelf()
         Cast(spell_name)
-        if needs_target and WaitForTarget(3000):
-            TargetToObject(Self())

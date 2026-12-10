@@ -24,6 +24,7 @@ def _install_stealth_mock() -> types.ModuleType:
     stealth_mock.Hidden = MagicMock(return_value=False)
     stealth_mock.CancelTarget = MagicMock()
     stealth_mock.WaitForTarget = MagicMock(return_value=True)
+    stealth_mock.WaitTargetSelf = MagicMock()
     stealth_mock.TargetToObject = MagicMock()
     stealth_mock.FindItem = MagicMock(return_value=0x12345)
     stealth_mock.FindNotoriety = MagicMock(return_value=0x12345)
@@ -128,6 +129,7 @@ class TrainerTests(unittest.TestCase):
         self.stealth_mock.Cast.reset_mock()
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.NumGumpButton.reset_mock()
+        self.stealth_mock.WaitTargetSelf.reset_mock()
         self.stealth_mock.HP.return_value = 100
         self.stealth_mock.MaxHP.return_value = 100
         self.stealth_mock.Str.return_value = 100
@@ -342,8 +344,8 @@ class TrainerTests(unittest.TestCase):
         # Magery casts Greater Heal at 50.0 when mana is sufficient
         magery = Magery(window)
         magery.perform_skill()
+        self.stealth_mock.WaitTargetSelf.assert_called_once()
         self.stealth_mock.Cast.assert_called_once_with("Greater Heal")
-        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
 
         # Magery meditates when mana is too low
         self.stealth_mock.Cast.reset_mock()
@@ -604,10 +606,10 @@ class TrainerTests(unittest.TestCase):
         window, _ = _make_mock_window()
 
         self.stealth_mock.Cast.reset_mock()
-        self.stealth_mock.TargetToObject.reset_mock()
+        self.stealth_mock.WaitTargetSelf.reset_mock()
         ResistingSpells(window).perform_skill()
+        self.stealth_mock.WaitTargetSelf.assert_called_once()
         self.stealth_mock.Cast.assert_called_once_with("Weaken")
-        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
