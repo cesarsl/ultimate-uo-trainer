@@ -13,7 +13,6 @@ from assets.metadata.cliloc import (
     SLAYERS,
 )
 
-
 _TAG_RE = re.compile(r"<.*?>")
 
 

@@ -4,6 +4,7 @@ import datetime as dt
 import threading
 
 from stealth import (
+    HP,
     Backpack,
     CancelTarget,
     Cast,
@@ -19,7 +20,6 @@ from stealth import (
     GetSkillCap,
     GetSkillCurrentValue,
     GetSkillValue,
-    HP,
     Ignore,
     Int,
     LhandLayer,

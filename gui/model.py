@@ -47,7 +47,7 @@ def _resolve_asset_path(path_str: str) -> str:
 class _ElementProxy:
     """Thread-safe PySimpleGUI-compatible wrapper around a tkinter/ttk widget."""
 
-    def __init__(self, window: "TrainerWindow", key: str) -> None:
+    def __init__(self, window: TrainerWindow, key: str) -> None:
         self._window = window
         self._key = key
 
