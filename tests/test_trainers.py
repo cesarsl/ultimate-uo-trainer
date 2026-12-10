@@ -703,8 +703,23 @@ class TrainerTests(unittest.TestCase):
         mock_window, elements = _make_mock_window()
         mock_window.get_skill_choice.return_value = "Hiding"
 
-        with patch.object(uuot, "TrainerWindow", return_value=mock_window):
-            app = uuot.UltimateUOTrainer()
+        # Test controller uses temporary state file
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmpdir:
+            state_path = Path(tmpdir) / ".uuot_state.json"
+            with (
+                patch.object(uuot, "STATE_FILE", state_path),
+                patch.object(uuot, "TrainerWindow", return_value=mock_window),
+            ):
+                app = uuot.UltimateUOTrainer()
+                app._on_skill_selected("Hiding")
+                self.assertTrue(state_path.is_file())
+
+                # Re-creating controller restores last selected skill
+                mock_window2, elements2 = _make_mock_window()
+                with patch.object(uuot, "TrainerWindow", return_value=mock_window2):
+                    uuot.UltimateUOTrainer()
+                elements2["skill_combo"].Update.assert_any_call("Hiding")
 
         elements["status_bar"].Update.assert_called_with("Ready")
         elements["char_name"].Update.assert_called_with("TestChar")
@@ -814,11 +829,41 @@ class TrainerTests(unittest.TestCase):
 
         # Pick Target locks target on controller
         window.get_skill_choice.return_value = "Anatomy"
-        with patch.object(uuot, "TrainerWindow", return_value=window):
+        with (
+            patch.object(uuot, "STATE_FILE", ROOT_DIR / ".test_uuot_state.json"),
+            patch.object(uuot, "TrainerWindow", return_value=window),
+        ):
             app = uuot.UltimateUOTrainer()
+        state_tmp = ROOT_DIR / ".test_uuot_state.json"
+        if state_tmp.exists():
+            state_tmp.unlink()
         app._on_pick_target()
         time.sleep(0.05)
         self.assertEqual(app._custom_target_id, 0xCAFE)
+
+    def test_auto_heal_bandage_and_magery_fallback(self):
+        """Test auto-heal uses bandages first, then Magery Greater Heal."""
+        from packages.combat import Swordsmanship
+
+        window, _ = _make_mock_window()
+        sword = Swordsmanship(window)
+
+        # HP at 60/100 (< 70%) with bandage available
+        self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        sword._try_auto_heal(60, 100)
+        self.stealth_mock.UseObject.assert_called_once_with(0x55555)
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
+
+        # No bandages -> falls back to Magery Greater Heal
+        sword._last_heal_time = None
+        self.stealth_mock.FindType.return_value = 0
+        self.stealth_mock.FindItem.return_value = 0
+        self.stealth_mock.Cast.reset_mock()
+        self.stealth_mock.TargetToObject.reset_mock()
+        sword._try_auto_heal(60, 100)
+        self.stealth_mock.Cast.assert_called_once_with("Greater Heal")
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
 
     def test_session_gain_and_char_stats(self):
         """Test session gain formatting and character stat gain tracking."""

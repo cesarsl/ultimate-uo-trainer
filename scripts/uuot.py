@@ -91,6 +91,7 @@ from stealth import (
 ASSETS_SKILLS = (
     Path(__file__).resolve().parent.parent / "assets" / "metadata" / "skills.json"
 )
+STATE_FILE = Path(__file__).resolve().parent.parent / ".uuot_state.json"
 SKILL_TRAINERS = {
     "Alchemy": Alchemy,
     "Anatomy": Anatomy,
@@ -182,12 +183,36 @@ class UltimateUOTrainer:
         self._window.bind_pick_target(self._on_pick_target)
         self._window.bind_close(self._on_close)
 
+        self._restore_last_skill()
+
+    def _restore_last_skill(self) -> None:
+        if not STATE_FILE.is_file():
+            return
+        try:
+            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        last_skill = data.get("last_skill")
+        if last_skill and last_skill in self._combo_list:
+            self._window.Element("skill_combo").Update(last_skill)
+            self._on_skill_selected(last_skill)
+
+    def _save_last_skill(self, choice: str) -> None:
+        try:
+            STATE_FILE.write_text(
+                json.dumps({"last_skill": choice}, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
+
     def start(self) -> None:
         """Start the trainer GUI event loop."""
         self._window.mainloop()
 
     def _on_skill_selected(self, choice: str) -> None:
         self._custom_target_id = 0
+        self._save_last_skill(choice)
         self._update_requirements(choice)
         self._update_info(choice)
         trainer_cls = SKILL_TRAINERS.get(choice)

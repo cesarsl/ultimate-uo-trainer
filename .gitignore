@@ -9,3 +9,4 @@ __pycache__/
 hotkeys.py
 stealth.py
 py_stealth/
+.uuot_state.json

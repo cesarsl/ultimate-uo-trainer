@@ -32,6 +32,7 @@ from stealth import (
     SetFindDistance,
     Str,
     TargetToObject,
+    UseObject,
     UseSkill,
     WaitForTarget,
 )
@@ -54,6 +55,7 @@ class BaseSkillTrainer(threading.Thread):
 
     _CHECK_LOW_HP = False
     _MIN_HP_RATIO = 0.4
+    _HEAL_HP_RATIO = 0.7
 
     def __init__(
         self,
@@ -76,6 +78,7 @@ class BaseSkillTrainer(threading.Thread):
         self._stop_event = threading.Event()
         self._time_start = dt.datetime.now()
         self._initial_stats = (int(Str()), int(Dex()), int(Int()))
+        self._last_heal_time = None
 
     def _session_summary(self) -> str:
         elapsed = (dt.datetime.now() - self._time_start).total_seconds()
@@ -119,6 +122,39 @@ class BaseSkillTrainer(threading.Thread):
         self._window.Element("status_bar").Update(message)
         return False
 
+    def _try_auto_heal(self, hp: int, max_hp: int) -> None:
+        if max_hp <= 0 or hp >= max_hp * self._HEAL_HP_RATIO:
+            return
+        now = dt.datetime.now()
+        if (
+            self._last_heal_time is not None
+            and (now - self._last_heal_time).total_seconds() < 10.0
+        ):
+            return
+
+        bandage_id = FindType(0x0E21, Backpack()) or FindItem()
+        if bandage_id:
+            logger.info("%s: auto-bandaging (HP %d/%d).", self._skill, hp, max_hp)
+            CancelTarget()
+            UseObject(bandage_id)
+            if WaitForTarget(2000):
+                TargetToObject(Self())
+            self._last_heal_time = now
+            return
+
+        if float(GetSkillValue("Magery")) >= 30.0 and Mana() >= 11:
+            logger.info(
+                "%s: auto-healing with Magery (HP %d/%d).",
+                self._skill,
+                hp,
+                max_hp,
+            )
+            CancelTarget()
+            Cast("Greater Heal")
+            if WaitForTarget(3000):
+                TargetToObject(Self())
+            self._last_heal_time = now
+
     def _can_continue(self) -> bool:
         if not Connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
@@ -140,6 +176,7 @@ class BaseSkillTrainer(threading.Thread):
                     f"{self._skill}: low HP ({hp}/{max_hp}) "
                     f"({self._session_summary()})"
                 )
+            self._try_auto_heal(hp, max_hp)
         if self._current >= self._cap:
             logger.info("%s reached cap (%.1f).", self._skill, self._cap)
             return self._stop_with_status(
