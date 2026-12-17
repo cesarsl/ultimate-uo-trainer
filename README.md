@@ -1,16 +1,56 @@
-# Ultimate UO Trainer for Stealth Client
+# Ultimate UO Trainer
 
-This is a side project that I do for fun. Feel free to collaborate or use my work, provided you cite it.
+[![Tests](https://github.com/cesarsl/ultimate-uo-trainer/actions/workflows/tests.yml/badge.svg)](https://github.com/cesarsl/ultimate-uo-trainer/actions/workflows/tests.yml)
 
-![Ultimate UO Trainer](assets/img/screenshot.png)
+Train all **58 Ultima Online skills** from a single Python desktop app for
+Stealth Client. Choose a skill to see what you need, then follow your progress
+with live skill values, session gain and gain per hour.
 
-## Requirements
+![Bowcraft/Fletching running at 81.3 skill with Crossbow highlighted and a session gain of 27.5](assets/img/screenshot.png)
 
-- Python 3.8+
-- `tkinter` (standard library; on Arch Linux: `sudo pacman -S tk`)
-- Stealth Client (Windows `Stealth.exe` or Linux `UOStealth` with `py_astealth`)
+## Quick start
 
-## Supported Skills (58 / 58)
+You'll need Python 3.8+, Tkinter (`sudo pacman -S tk` on Arch Linux) and
+Stealth Client (`Stealth.exe` on Windows or `UOStealth` with `py_astealth` on Linux).
+
+1. Clone or download the full repository. Keep `scripts/`, `gui/`, `packages/`, `logger/` and `assets/` together.
+2. Set `Script Engine=Python` in `Stealth.ini` and connect to your character in Stealth.
+3. In Stealth's **Scripts** tab, select [`scripts/uuot.py`](scripts/uuot.py) and click **Start New Script**.
+4. Choose a skill and follow the **Setup** panel. If **Pick Target** appears, use it to select an item or mobile in-game.
+5. Click **Start**. Use **Stop** to end the session before changing skills or containers.
+
+Stealth remembers the script path if you set `LastScriptFullPath` under your
+profile in `Profiles.ini`. The trainer remembers your last skill. In-game targets
+last only for the current session.
+
+## Crafting
+
+The trainer highlights the active recipe and switches as your real skill rises.
+For example, Bowcraft/Fletching switches from Bow to Crossbow at 70.0.
+
+| Control | What to select |
+| --- | --- |
+| **Pick Resources** | A container outside your backpack with materials and spare tools. |
+| **Pick Output** | A container outside your backpack for finished items. **A trash barrel discards them.** |
+| **Use Bank** | Your open bank box, for either role. Open it again before starting a new session. |
+
+Container choices are shared across crafting skills and saved per character and
+shard in `.uuot_state.json`. If a choice is unavailable, open the container and
+click **Start** again, pick a replacement, or right-click the picker to clear it.
+You can also focus the picker and press **Delete**.
+
+- **Woodworking:** For Carpentry and Bowcraft/Fletching, equip an axe or keep one in your backpack to convert logs from the source into boards. Existing log stacks of the same type are protected.
+- **Weight:** Refills target 75% of carrying capacity. At 80%, or sooner if the next craft won't fit, the trainer deposits tracked products. If it can't free enough space, it stops.
+- **Output tracking:** The trainer compares backpack contents before and after each craft. Leave the backpack alone during a run so it can identify products made in that session.
+
+## Spellcasting
+
+The highlighted row shows which spell the trainer will cast. Magery starts
+with Bless, switches to Greater Heal at 45.0 and meditates when mana runs low.
+
+![Magery setup showing spellbook and reagent requirements and the five spell brackets from Bless to Polymorph](assets/img/magery.png)
+
+## Supported skills
 
 - **Magic & Mysticism:** Magery, Chivalry, Necromancy, Bushido, Ninjitsu, Spellweaving, Mysticism, Resisting Spells, Meditation, Evaluating Intelligence, Spirit Speak, Focus
 - **Combat & Healing:** Archery, Fencing, Mace Fighting, Parrying, Swordsmanship, Tactics, Throwing, Wrestling, Healing, Veterinary
@@ -19,42 +59,34 @@ This is a side project that I do for fun. Feel free to collaborate or use my wor
 - **Bard:** Musicianship, Peacemaking, Discordance, Provocation
 - **Crafting:** Alchemy, Blacksmithy, Bowcraft/Fletching, Carpentry, Cartography, Cooking, Imbuing, Inscription, Tailoring, Tinkering
 
-Spellcasting and crafting trainers automatically switch spells/recipes by skill bracket and show the brackets in the **Instructions** pane.
+## Troubleshooting
 
-## How To
+Check `logs/trainer.jsonl` for the latest session. If you see
+`inventory.unconfirmed`, Stealth accepted a move but the trainer couldn't
+verify it. Check both containers before restarting.
 
-1. Connect to your shard and character in Stealth (`Stealth.exe` on Windows or `UOStealth` on Linux).
-2. Ensure `Script Engine=Python` is set in `Stealth.ini`.
-3. Point Stealth to `scripts/uuot.py`: either select it in the Scripts tab, symlink/copy it into Stealth's `Scripts/` directory, or set `LastScriptFullPath=/path/to/ultimate-uo-trainer/scripts/uuot.py` under your profile in Stealth's `Profiles.ini`.
-4. Hit `Start New Script` (play button).
-5. Select a skill in the Trainer window and click **Start**.
+## Contributing
 
-For crafting, choose a **Resource Container** (or use the bank-box shortcut) as
-the source for materials and tools, and choose an **Output Container** (or its
-bank-box shortcut) as the destination for products. Selecting a trash barrel
-discards tracked products. Automatic deposits are limited to recognized
-products tracked during the current run. Refills target 75% of carrying capacity.
-If one craft's materials won't fit, the trainer tries to deposit tracked products
-early. If the backpack reaches 80% weight and
-the trainer has no tracked products to deposit, it stops so you can clear space
-manually. Avoid moving items into or out of the backpack during a crafting run,
-since the trainer tracks production by comparing inventory before and after
-each craft.
+This is a side project I work on for fun. Contributions are welcome!
+If you use my work, please cite this repository.
 
-## Application layout
+Run the same checks as CI from the repository root:
+
+```bash
+ruff check --ignore E402 gui packages logger scripts/uuot.py tests
+python3 -m unittest discover -s tests -v
+```
+
+<details>
+<summary>Developer reference: architecture, diagnostics and ServUO data</summary>
+
+### Application layout
 
 Stealth runs `scripts/uuot.py`. The launcher starts `gui/controller.py`, which
 coordinates the window and the active trainer. `packages/registry.py` maps skill
 names to trainers and loads skill metadata. `gui/selection.py` handles in-game
 targeting and container choices, while `gui/controls.py` manages shared button
-states. `gui/settings.py` saves the last skill and crafting container choices in
-`.uuot_state.json`. Targets are session-only.
-
-Resource and output containers are shared across crafting skills for the same
-character on the same shard. **Use Bank** remembers the bank shortcut, so open
-your bank before starting. If a saved choice is unavailable, open the container
-and press **Start** again, pick another container, or **right-click** the picker
-(or focus it and press **Delete**) to forget that choice.
+states. `gui/settings.py` persists preferences in `.uuot_state.json`.
 
 `gui/model.py` owns the Tk window, event bindings and resizing. Edit
 `gui/widgets.py` for panel layout, `gui/styles.py` for the palette and ttk theme,
@@ -63,7 +95,7 @@ and `gui/training_plan.py` for bracket display. Trainer threads use
 only the Tk event loop updates widgets. Run `python3 -m unittest tests.test_gui`
 to check these interactions without opening a window.
 
-## Client operations and diagnostics
+### Client operations and diagnostics
 
 `packages/client/inventory.py` handles item searches, equipped tools, stack
 snapshots and transfers. `packages/client/targeting.py` handles mobile searches.
@@ -86,9 +118,6 @@ or, for tools, the new parent container. `inventory.verified` records that
 observation. A deposit verifies removal from the backpack, including when using
 a trash barrel. If you see `inventory.unconfirmed`, training has stopped without
 resending the move. Check both containers before restarting.
-Carpentry and Bowcraft/Fletching can refill from logs. Keep an axe equipped or
-in your backpack for automatic conversion. Logs of a type already in your
-backpack are left uncut to protect existing stacks.
 `craft.logs_converted` records a verified decrease in logs and increase in boards.
 For example, to follow Carpentry in a terminal with `jq` installed:
 
@@ -96,7 +125,7 @@ For example, to follow Carpentry in a terminal with `jq` installed:
 tail -F logs/trainer.jsonl | jq --unbuffered 'select(.skill == "Carpentry")'
 ```
 
-## Working on spellcasting trainers
+### Working on spellcasting trainers
 
 `packages/spellcasting/plans.py` defines the spell brackets, cooldowns and
 health checks for all eight spellcasting skills. Each bracket lists the
@@ -106,7 +135,7 @@ come from the ServUO catalog. `trainer.py` handles casting and meditation.
 After editing the bracket lists, regenerate the trainer catalog and run
 `python3 -m unittest tests.test_spellcasting`.
 
-## Working on crafting trainers
+### Working on crafting trainers
 
 `packages/crafting/plans.py` defines skill plans and tool lists. The ServUO
 exporter reads the literal plan entries from this file. `packages/servuo_data.py`
@@ -120,7 +149,7 @@ weight limits.
 Run `python3 -m unittest tests.test_carpentry` for the mocked Carpentry tests
 or `python3 -m unittest discover -s tests` for the full suite.
 
-## ServUO Trainer Data and Cliloc Extraction
+### ServUO trainer data and Cliloc extraction
 
 The app loads `assets/metadata/servuo_trainer_catalog.json` at runtime for
 ServUO skill names and IDs, spell mana costs, and crafting recipes. It contains
@@ -129,8 +158,7 @@ with 50 selected recipes, 1,045 trainer-referenced item types, and 2,439
 referenced Cliloc IDs. Craft plans take their skill ranges, gump buttons,
 output graphics, material graphics, and tool graphics from ServUO. The app
 keeps its spell training thresholds and targeting choices, which ServUO does
-not define. The older bracket notes were removed from `skills.json`; the
-Instructions pane now displays the loaded trainer plan.
+not define. The **Brackets / Spells** panel displays the loaded trainer plan.
 
 The full `assets/metadata/servuo_crafting.json` contains 1,114 recipes across
 11 craft systems. A small number of source recipes have dynamic outputs without
@@ -170,13 +198,15 @@ Both paths write a separate JSON file and leave the bundled metadata untouched.
 The [pinned ServUO craft definitions](https://github.com/ServUO/ServUO/tree-d76bf4443cf76d081ddaf8f57c87ff33749256af/Scripts/Services/Craft)
 are a source reference; shards can change recipes and localization.
 
-## Running Tests
-
-```bash
-python3 -m unittest discover -s tests -v
-```
+</details>
 
 ## Changelog
+
+### Unreleased
+
+- Highlight the active spell or recipe in the compact training window.
+- Remember crafting containers by character and shard, and recheck them on start.
+- Verify inventory transfers and convert logs to boards for woodworking.
 
 ### 1.0.0
 
