@@ -1,5 +1,4 @@
 import json
-import re
 import itertools
 
 from stealth import (
@@ -18,29 +17,6 @@ CLILOCS = None
 
 with open("../assets/metadata/cliloc.json", "r", encoding="utf-8") as fpointer:
     CLILOCS = json.load(fpointer)
-
-
-def remove_variables(label):
-    pattern = re.compile(r"\s?~[0-9]_.+~%?\s?")
-    result = re.sub(pattern, "", label)
-    return result
-
-
-def parse_clilocs(old):
-    new_cliloc = {}
-    for idx, _cliloc in old.items():
-        new_cliloc[idx] = {
-            "name": remove_variables(_cliloc.get("original")),
-            "raw": _cliloc.get("original"),
-        }
-    return new_cliloc
-
-
-def update_file():
-    cliloc = parse_clilocs(CLILOCS)
-
-    with open("../assets/metadata/cliloc.json", "w+", encoding="utf-8") as fpointer:
-        json.dump(cliloc, fpointer)
 
 
 def get_item_properties(obj_id):

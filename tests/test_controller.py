@@ -1,0 +1,291 @@
+"""Tests for controller."""
+
+import tempfile
+import threading
+from pathlib import Path
+from unittest.mock import patch
+
+from gui.settings import Settings
+from tests.trainer_support import TrainerTestCase, _make_mock_window
+
+
+class ControllerTests(TrainerTestCase):
+    """Exercise controller behavior."""
+
+    def setUp(self):
+        """Use isolated preferences for the entire test, including callbacks."""
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.settings = Settings(Path(folder.name) / "state.json")
+
+    def test_controller_lifecycle_and_selection(self):
+        """Test controller lifecycle and selection."""
+        import uuot
+
+        mock_window, elements = _make_mock_window()
+        mock_window.get_skill_choice.return_value = "Hiding"
+
+        app = uuot.UltimateUOTrainer(mock_window, self.settings)
+        app._on_skill_selected("Hiding")
+        self.assertTrue(self.settings.path.is_file())
+        mock_window2, elements2 = _make_mock_window()
+        uuot.UltimateUOTrainer(mock_window2, self.settings)
+        elements2["skill_combo"].Update.assert_any_call("Hiding")
+
+        elements["status_bar"].Update.assert_called_with("Ready")
+        elements["char_name"].Update.assert_called_with("TestChar")
+
+        # Selecting a valid skill populates info and enables toggle
+        app._on_skill_selected("Hiding")
+        elements["skill_real"].Update.assert_called_with("50.0")
+        elements["skill_cap"].Update.assert_called_with("100.0")
+        elements["skill_progress"].Update.assert_called_with(50.0)
+        elements["toggle"].Update.assert_called_with(disabled=False)
+        elements["pick_target"].Update.assert_called_with(
+            visible=False, disabled=True, text="Pick Target"
+        )
+
+        # Crafting bracket data drives the collapsible training plan.
+        app._on_skill_selected("Carpentry")
+        requirements = elements["requirements_text"].Update.call_args.args[0]
+        self.assertIn('"straw chair" appears as "chair"', requirements)
+        elements["training_plan"].Update.assert_any_call(
+            rows=[
+                (25.0, "Barrel Staves"),
+                (36.0, "Foot Stool"),
+                (46.0, "straw chair"),
+                (56.0, "Medium Crate"),
+                (67.1, "Vesper-style chair"),
+                (72.3, "Large Crate"),
+                (95.0, "Bokuto"),
+                (103.9, "Gnarled Staff"),
+                (125.0, "pentagram"),
+            ],
+            skill_value=50.0,
+        )
+        app._on_skill_selected("Magery")
+        elements["training_plan"].Update.assert_any_call(
+            rows=[
+                (45.0, "Bless"),
+                (65.0, "Greater Heal"),
+                (80.0, "Magic Reflection"),
+                (95.0, "Invisibility"),
+                (120.0, "Polymorph"),
+            ],
+            skill_value=50.0,
+        )
+
+        # Selecting a targeted skill shows Pick Target
+        app._on_skill_selected("Anatomy")
+        elements["pick_target"].Update.assert_called_with(
+            visible=True, disabled=False, text="Pick Target"
+        )
+
+        # Selecting "Choose a skill..." resets fields and disables toggle
+        app._on_skill_selected("Choose a skill...")
+        elements["skill_current"].Update.assert_called_with("-")
+        elements["skill_gain_rate"].Update.assert_called_with("0.0")
+        elements["toggle"].Update.assert_called_with(disabled=True)
+
+        # Toggle starts and stops the trainer thread
+        app._on_toggle()
+        self.assertIsNotNone(app._thread)
+        elements["skill_combo"].Update.assert_called_with(disabled=True)
+        elements["toggle"].Update.assert_called_with(running=True)
+
+        stopping_thread = app._thread
+        app._on_toggle()
+        self.assertIs(app._thread, stopping_thread)
+        stopping_thread.join(timeout=1.0)
+        self.assertFalse(stopping_thread.is_alive())
+        elements["skill_combo"].Update.assert_called_with(disabled=False)
+        elements["toggle"].Update.assert_called_with(running=False)
+
+        # Closing signals an active thread without discarding its reference.
+        app._on_toggle()
+        closing_thread = app._thread
+        self.assertIsNotNone(closing_thread)
+        app._on_close()
+        self.assertIs(app._thread, closing_thread)
+        closing_thread.join(timeout=1.0)
+        self.assertFalse(closing_thread.is_alive())
+
+    def test_invalid_saved_skill_is_ignored(self):
+        """Corrupt or obsolete preferences must not prevent launching."""
+        import uuot
+
+        for data in ("{", "null", "[]", '{"last_skill":"Unknown"}'):
+            with self.subTest(data=data):
+                self.settings.path.write_text(data, encoding="utf-8")
+                window, elements = _make_mock_window()
+                uuot.UltimateUOTrainer(window, self.settings)
+                elements["skill_real"].Update.assert_not_called()
+                self.assertEqual(self.settings.path.read_text(encoding="utf-8"), data)
+
+    def test_nested_backpack_container_keeps_previous_selection(self):
+        """Reject a nested bag without replacing a previously selected bank."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        self.stealth_mock.ObjAtLayer.return_value = 0xBEEF
+        app.selection.use_bank(app.selection.resources)
+        with patch(
+            "gui.selection.GetParent", side_effect={0xCAFE: 0x1234, 0x1234: 0xAAAA}.get
+        ):
+            app.selection.pick(app.selection.resources)
+            app.selection.worker.join(timeout=1.0)
+        self.assertEqual(app.selection.resources.serial, 0xBEEF)
+        elements["status_bar"].Update.assert_called_with(
+            "Choose a container outside your backpack."
+        )
+        elements["toggle"].Update.assert_called_with(disabled=False)
+
+    def test_crafting_output_container_selection(self):
+        """Allow a crafting trainer to select an external output container."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+
+        app = uuot.UltimateUOTrainer(window, self.settings)
+
+        app._on_skill_selected("Carpentry")
+        elements["pick_target"].Update.assert_called_with(
+            visible=False,
+            disabled=True,
+            text="Pick Target",
+        )
+        elements["resource_container"].Update.assert_called_with(
+            visible=True,
+            disabled=False,
+            text="Pick Resource Container",
+        )
+        elements["bank_resources"].Update.assert_called_with(
+            visible=True, disabled=False
+        )
+        elements["output_container"].Update.assert_called_with(
+            visible=True,
+            disabled=False,
+            text="Pick Output Container",
+        )
+        elements["bank_output"].Update.assert_called_with(visible=True, disabled=False)
+        self.stealth_mock.ClientTargetResponse.side_effect = [
+            {"ID": 0xCAFE},
+            {"ID": 0xBEEF},
+        ]
+        window.bind_resource_container.call_args.args[0]()
+        app.selection.worker.join(timeout=1.0)
+        window.bind_output_container.call_args.args[0]()
+        app.selection.worker.join(timeout=1.0)
+        self.assertFalse(app.selection.pending)
+        self.assertEqual(app.selection.resources.serial, 0xCAFE)
+        self.assertEqual(app.selection.output.serial, 0xBEEF)
+        elements["pick_target"].Update.assert_any_call(
+            visible=False,
+            disabled=True,
+            text="Pick Target",
+        )
+        elements["resource_container"].Update.assert_any_call(
+            text="Resources: Wandering Healer"
+        )
+        elements["output_container"].Update.assert_any_call(
+            text="Output: Wandering Healer"
+        )
+        elements["status_bar"].Update.assert_any_call(
+            "Output container set: Wandering Healer (0xBEEF)"
+        )
+
+        from packages.crafting import Carpentry
+
+        old_trainer = Carpentry(window)
+        old_trainer._pending_outputs = {0xA001: 5}
+        app._thread = old_trainer
+        with patch.object(Carpentry, "start") as start_trainer:
+            app._on_start()
+        self.assertEqual(app._thread._pending_outputs, {})
+        self.assertEqual(old_trainer._pending_outputs, {0xA001: 5})
+        self.assertEqual(app._thread._resource_container_id, 0xCAFE)
+        self.assertEqual(app._thread._output_container_id, 0xBEEF)
+        start_trainer.assert_called_once()
+
+    def test_crafting_can_select_bank_box_from_bank_layer(self):
+        """Select the open bank box without targeting its gump."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        self.stealth_mock.ObjAtLayer.return_value = 0xBEEF
+        self.stealth_mock.GetName.return_value = "Bank Box"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+
+        app._on_skill_selected("Carpentry")
+        window.bind_bank_resources.call_args.args[0]()
+        window.bind_bank_output.call_args.args[0]()
+
+        self.stealth_mock.ObjAtLayer.assert_called_with(29)
+        self.assertEqual(app.selection.resources.serial, 0xBEEF)
+        self.assertEqual(app.selection.resources.name, "Bank Box")
+        self.assertEqual(app.selection.output.serial, 0xBEEF)
+        self.assertEqual(app.selection.output.name, "Bank Box")
+        elements["resource_container"].Update.assert_any_call(
+            text="Resources: Bank Box"
+        )
+        elements["output_container"].Update.assert_any_call(text="Output: Bank Box")
+        elements["status_bar"].Update.assert_any_call(
+            "Resources container set: Bank Box (0xBEEF)"
+        )
+        elements["status_bar"].Update.assert_any_call(
+            "Output container set: Bank Box (0xBEEF)"
+        )
+
+    def test_pending_target_blocks_start_and_is_ignored_on_close(self):
+        """A pending target blocks Start; a response after Close is ignored."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Anatomy"
+        target_requested = threading.Event()
+        finish_target_request = threading.Event()
+
+        def wait_for_target(_timeout):
+            """Hold the simulated target response until released."""
+            target_requested.set()
+            finish_target_request.wait(timeout=1.0)
+            return True
+
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        self.stealth_mock.WaitForClientTargetResponse.side_effect = wait_for_target
+        window.bind_pick_target.call_args.args[0]()
+        try:
+            self.assertTrue(target_requested.wait(timeout=1.0))
+            app._on_start()
+            self.assertIsNone(app._thread)
+            elements["status_bar"].Update.assert_any_call(
+                "Finish target selection before starting a trainer."
+            )
+            app._on_close()
+        finally:
+            finish_target_request.set()
+            app.selection.worker.join(timeout=1.0)
+
+        self.assertFalse(app.selection.pending)
+        self.assertEqual(app.selection.target_id, 0)
+
+    def test_target_selection_locks_and_restores_controls(self):
+        """Lock in a target, then clear it on skill change."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Anatomy"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        window.bind_pick_target.call_args.args[0]()
+        app.selection.worker.join(timeout=1.0)
+        self.assertEqual(app.selection.target_id, 0xCAFE)
+        for key in ("skill_combo", "toggle"):
+            elements[key].Update.assert_any_call(disabled=True)
+            elements[key].Update.assert_called_with(disabled=False)
+        app._on_skill_selected("Hiding")
+        self.assertEqual(app.selection.target_id, 0)

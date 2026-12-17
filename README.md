@@ -29,6 +29,108 @@ Spellcasting and crafting trainers automatically switch spells/recipes by skill 
 4. Hit `Start New Script` (play button).
 5. Select a skill in the Trainer window and click **Start**.
 
+For crafting, choose a **Resource Container** (or use the bank-box shortcut) as
+the source for materials and tools, and choose an **Output Container** (or its
+bank-box shortcut) as the destination for products. Selecting a trash barrel
+discards tracked products. Automatic deposits are limited to recognized
+products tracked during the current run. Refills target 75% of carrying capacity.
+If one craft's materials won't fit, the trainer tries to deposit tracked products
+early. If the backpack reaches 80% weight and
+the trainer has no tracked products to deposit, it stops so you can clear space
+manually. Avoid moving items into or out of the backpack during a crafting run,
+since the trainer tracks production by comparing inventory before and after
+each craft.
+
+## Application layout
+
+Stealth runs `scripts/uuot.py`. The launcher starts `gui/controller.py`, which
+coordinates the window and the active trainer. `packages/registry.py` maps skill
+names to trainers and loads skill metadata. `gui/selection.py` handles in-game
+targeting and container choices, while `gui/controls.py` manages shared button
+states. Only the last skill is saved by `gui/settings.py` in `.uuot_state.json`;
+target and container selections last for the current session.
+
+`gui/model.py` owns the Tk window, event bindings and resizing. Edit
+`gui/widgets.py` for panel layout, `gui/styles.py` for the palette and ttk theme,
+and `gui/training_plan.py` for bracket display. Trainer threads use
+`window.Element(key).Update(...)` to send changes through `gui/updates.py`;
+only the Tk event loop updates widgets. Run `python3 -m unittest tests.test_gui`
+to check these interactions without opening a window.
+
+## Working on spellcasting trainers
+
+`packages/spellcasting/plans.py` defines the spell brackets, cooldowns and
+health checks for all eight spellcasting skills. Each bracket lists the
+exclusive skill limit, spell name and whether to target yourself. Mana costs
+come from the ServUO catalog. `trainer.py` handles casting and meditation.
+
+After editing the bracket lists, regenerate the trainer catalog and run
+`python3 -m unittest tests.test_spellcasting`.
+
+## Working on crafting trainers
+
+`packages/crafting/plans.py` defines skill plans and tool lists. The ServUO
+exporter reads the literal plan entries from this file. `packages/servuo_data.py`
+loads the generated catalog into immutable `CraftRecipe` objects.
+
+For debugging, start in `packages/crafting/trainer.py` for the crafting loop,
+`gumps.py` for dialog messages, `resources.py` for refills and log conversion,
+or `outputs.py` for product tracking. `inventory.py` handles stack searches and
+transfers; `materials.py` holds graphic IDs and weight limits.
+
+Run `python3 -m unittest tests.test_carpentry` for the mocked Carpentry tests
+or `python3 -m unittest discover -s tests` for the full suite.
+
+## ServUO Trainer Data and Cliloc Extraction
+
+The app loads `assets/metadata/servuo_trainer_catalog.json` at runtime for
+ServUO skill names and IDs, spell mana costs, and crafting recipes. It contains
+all 58 skill definitions, 37 selected spell definitions, nine crafting plans
+with 50 selected recipes, 1,045 trainer-referenced item types, and 2,439
+referenced Cliloc IDs. Craft plans take their skill ranges, gump buttons,
+output graphics, material graphics, and tool graphics from ServUO. The app
+keeps its spell training thresholds and targeting choices, which ServUO does
+not define. The older bracket notes were removed from `skills.json`; the
+Instructions pane now displays the loaded trainer plan.
+
+The full `assets/metadata/servuo_crafting.json` contains 1,114 recipes across
+11 craft systems. A small number of source recipes have dynamic outputs without
+a static art ID and remain unresolved; every recipe selected for a trainer
+plan has resolved output and material graphics. Both files are pinned to
+ServUO commit `d76bf4443cf76d081ddaf8f57c87ff33749256af`. Localized text comes
+from the game client. This revision has no Imbuing definition file, so the
+Imbuing trainer retains its app-specific resource list.
+
+To regenerate both exports from a local ServUO checkout:
+
+```bash
+python3 scripts/servuo_crafting_export.py /path/to/ServUO \
+  --output assets/metadata/servuo_crafting.json --force
+python3 scripts/servuo_trainer_export.py /path/to/ServUO \
+  --output assets/metadata/servuo_trainer_catalog.json --force
+```
+
+To resolve those IDs through a connected Stealth client, run the extractor
+from Stealth's Python environment. It won't prompt for an item or scan serials:
+
+```bash
+python3 scripts/cliloc_extractor.py \
+  --cliloc-ids-json assets/metadata/servuo_trainer_catalog.json \
+  --source 'shard / client build / locale' --output cliloc-capture.json
+```
+
+For an uncompressed local client `Cliloc.enu`, resolve the same IDs offline:
+
+```bash
+python3 scripts/cliloc_extractor.py --cliloc-file /path/to/Cliloc.enu \
+  --cliloc-ids-json assets/metadata/servuo_trainer_catalog.json \
+  --source 'client build / English' --output cliloc-capture.json
+```
+
+Both paths write a separate JSON file and leave the bundled metadata untouched.
+The [pinned ServUO craft definitions](https://github.com/ServUO/ServUO/tree-d76bf4443cf76d081ddaf8f57c87ff33749256af/Scripts/Services/Craft)
+are a source reference; shards can change recipes and localization.
+
 ## Running Tests
 
 ```bash

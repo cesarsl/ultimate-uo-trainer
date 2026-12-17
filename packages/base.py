@@ -25,7 +25,6 @@ from stealth import (
     LhandLayer,
     Mana,
     MaxHP,
-    MaxMana,
     ObjAtLayer,
     RhandLayer,
     Self,
@@ -35,9 +34,9 @@ from stealth import (
     UseObject,
     UseSkill,
     WaitForTarget,
-    WaitTargetSelf,
 )
 
+from gui.controls import set_training
 from logger import logger
 
 
@@ -115,6 +114,9 @@ class BaseSkillTrainer(threading.Thread):
         )
         self._window.Element("skill_real").Update(f"{self._current:.1f}")
         self._window.Element("skill_cap").Update(f"{self._cap:.1f}")
+        self._window.Element("training_plan").Update(
+            skill_value=self._current
+        )
         pct = min(100.0, (self._current / self._cap) * 100.0) if self._cap > 0 else 0.0
         self._window.Element("skill_progress").Update(pct)
 
@@ -139,8 +141,11 @@ class BaseSkillTrainer(threading.Thread):
             f"{s_val + d_val + i_val} / {get_stat_cap()}"
         )
 
-    def _stop_with_status(self, message: str) -> bool:
+    def _set_status(self, message: str) -> None:
         self._window.Element("status_bar").Update(message)
+
+    def _stop_with_status(self, message: str) -> bool:
+        self._set_status(message)
         return False
 
     def _try_auto_heal(self, hp: int, max_hp: int) -> None:
@@ -232,10 +237,16 @@ class BaseSkillTrainer(threading.Thread):
                 self.perform_skill()
                 if not self._wait_cooldown():
                     break
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Trainer %s failed.", self._skill)
+            detail = str(exc).strip().replace("\n", " ")
+            if len(detail) > 80:
+                detail = f"{detail[:77]}..."
+            self._window.Element("status_bar").Update(
+                f"{self._skill}: error ({detail or type(exc).__name__})"
+            )
         finally:
-            self._window.Element("skill_combo").Update(disabled=False)
-            self._window.Element("pick_target").Update(disabled=False)
-            self._window.Element("toggle").Update(running=False)
+            set_training(self._window, False)
 
     def terminate(self) -> None:
         """Signal the trainer thread to stop and update the status bar."""
@@ -360,53 +371,3 @@ class TargetedItemTrainer(BaseSkillTrainer):
         UseSkill(self._skill)
         if WaitForTarget(2000):
             TargetToObject(self._target_id)
-
-
-class SpellCasterTrainer(BaseSkillTrainer):
-    """Base trainer for spellcasting skills with automatic Meditation on low mana."""
-
-    # Tuples of (max_skill, spell_name, mana_cost, needs_self_target)
-    _SPELLS = ()
-
-    def __init__(
-        self,
-        window,
-        skill_name: str,
-        wait_time: float = 3.5,
-        poll_interval: float = 0.5,
-    ) -> None:
-        super().__init__(
-            window,
-            skill_name=skill_name,
-            wait_time=wait_time,
-            poll_interval=poll_interval,
-        )
-
-    def _select_spell(self):
-        for max_skill, spell_name, mana_cost, needs_target in self._SPELLS:
-            if self._current < max_skill:
-                return spell_name, mana_cost, needs_target
-        return self._SPELLS[-1][1:]
-
-    def perform_skill(self) -> None:
-        """Cast the bracket-appropriate spell or meditate if mana is low."""
-        spell_name, mana_cost, needs_target = self._select_spell()
-        current_mana = Mana()
-        if current_mana < mana_cost:
-            logger.info(
-                "%s: low mana (%d/%d) for %s, meditating.",
-                self._skill,
-                current_mana,
-                MaxMana(),
-                spell_name,
-            )
-            self._window.Element("status_bar").Update(
-                f"{self._skill}: meditating ({current_mana}/{MaxMana()} mana)"
-            )
-            UseSkill("Meditation")
-            return
-
-        CancelTarget()
-        if needs_target:
-            WaitTargetSelf()
-        Cast(spell_name)

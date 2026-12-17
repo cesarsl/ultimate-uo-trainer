@@ -1,0 +1,193 @@
+"""Skill-specific crafting plans read by the ServUO exporter."""
+
+from packages.servuo_data import (
+    servuo_craft_plan,
+    servuo_craft_resource_types,
+    servuo_craft_tool_types,
+)
+
+from .materials import BOARD_TYPES, LOG_TYPES
+from .trainer import make_crafting_trainer
+
+# Recipe ranges, button IDs, output graphics, and material graphics are loaded
+# from the pinned ServUO catalog. The item classes here define the trainer plan.
+Alchemy = make_crafting_trainer(
+    "Alchemy",
+    tool_types=servuo_craft_tool_types("Alchemy", [0x0E9B]),
+    resource_types=servuo_craft_resource_types("Alchemy"),
+    recipes=servuo_craft_plan(
+        "Alchemy",
+        (
+            ("RefreshPotion", "refresh"),
+            ("LesserCurePotion", "Lesser Cure"),
+            ("AgilityPotion", "Agility"),
+            ("GreaterAgilityPotion", "Greater Agility"),
+            ("GreaterHealPotion", "Greater Heal"),
+            ("DeadlyPoisonPotion", "Deadly Poison"),
+        ),
+    ),
+)
+Blacksmithy = make_crafting_trainer(
+    "Blacksmithy",
+    tool_types=servuo_craft_tool_types(
+        "Blacksmithy", [0x13E3, 0x13E4, 0x0FBB, 0x0FBC, 0x0FB4, 0x0FB5]
+    ),
+    resource_types=servuo_craft_resource_types("Blacksmithy"),
+    recipes=servuo_craft_plan(
+        "Blacksmithy",
+        (
+            ("Buckler", "Buckler"),
+            ("Dagger", "Dagger"),
+            ("Mace", "Mace"),
+            ("Katana", "Katana"),
+            ("PlateGorget", "platemail gorget"),
+            ("PlateGloves", "platemail gloves"),
+            ("GargishTalwar", "Gargish Talwar"),
+        ),
+    ),
+)
+BowcraftFletching = make_crafting_trainer(
+    "Bowcraft/Fletching",
+    tool_types=servuo_craft_tool_types("Bowcraft/Fletching", [0x1022, 0x1023]),
+    resource_types=servuo_craft_resource_types("Bowcraft/Fletching"),
+    recipes=servuo_craft_plan(
+        "Bowcraft/Fletching",
+        (
+            ("Shaft", "Shaft"),
+            ("Bow", "Bow"),
+            ("Crossbow", "Crossbow"),
+            ("HeavyCrossbow", "Heavy Crossbow"),
+            ("ElvenCompositeLongbow", "Elven Composite Longbow"),
+        ),
+    ),
+)
+Carpentry = make_crafting_trainer(
+    "Carpentry",
+    tool_types=servuo_craft_tool_types(
+        "Carpentry",
+        [
+            0x1034,
+            0x1035,
+            0x1032,
+            0x1033,
+            0x102C,
+            0x102D,
+            0x1028,
+            0x1029,
+            0x1030,
+            0x1031,
+        ],
+    ),
+    # ServUO accepts Log as an alternative to Board when crafting.
+    resource_types=(
+        *servuo_craft_resource_types("Carpentry"),
+        *BOARD_TYPES[1:],
+        *LOG_TYPES,
+    ),
+    resource_aliases={BOARD_TYPES[0]: (*BOARD_TYPES[1:], *LOG_TYPES)},
+    convert_logs_to_boards=True,
+    recipes=servuo_craft_plan(
+        "Carpentry",
+        (
+            ("BarrelStaves", "Barrel Staves"),
+            ("FootStool", "Foot Stool"),
+            ("BambooChair", "straw chair"),
+            ("MediumCrate", "Medium Crate"),
+            ("FancyWoodenChairCushion", "Vesper-style chair"),
+            ("LargeCrate", "Large Crate"),
+            ("Bokuto", "Bokuto"),
+            ("GnarledStaff", "Gnarled Staff"),
+            ("PentagramDeed", "pentagram"),
+        ),
+    ),
+)
+Cartography = make_crafting_trainer(
+    "Cartography",
+    tool_types=servuo_craft_tool_types("Cartography", [0x0FBF, 0x0FC0]),
+    resource_types=servuo_craft_resource_types("Cartography"),
+    recipes=servuo_craft_plan(
+        "Cartography",
+        (
+            ("StarChart", "Star Chart"),
+            ("LocalMap", "Local Map"),
+            ("CityMap", "City Map"),
+            ("SeaChart", "Sea Chart"),
+            ("WorldMap", "World Map"),
+        ),
+    ),
+)
+Cooking = make_crafting_trainer(
+    "Cooking",
+    tool_types=servuo_craft_tool_types("Cooking", [0x097F, 0x103E, 0x1043]),
+    resource_types=servuo_craft_resource_types("Cooking"),
+    recipes=servuo_craft_plan("Cooking", (("FishSteak", "Fish Steak"),)),
+)
+Imbuing = make_crafting_trainer(
+    "Imbuing",
+    [],
+    wait_time=3.0,
+    make_last_button=2,
+    use_skill_to_open=True,
+    resource_types=(
+        0x0F0F,
+        0x0F10,
+        0x0F13,
+        0x0F15,
+        0x0F16,
+        0x0F19,
+        0x0F25,
+        0x0F26,
+        0x0F2D,
+        0x2DB1,
+        0x2DB2,
+        0x2DB3,
+    ),
+)
+Inscription = make_crafting_trainer(
+    "Inscription",
+    tool_types=servuo_craft_tool_types("Inscription", [0x0FBF, 0x0FC0]),
+    resource_types=servuo_craft_resource_types("Inscription"),
+    recipes=servuo_craft_plan(
+        "Inscription",
+        (
+            ("ClumsyScroll", "Clumsy"),
+            ("RecallScroll", "Recall"),
+            ("MarkScroll", "Mark"),
+            ("FlamestrikeScroll", "Flamestrike"),
+            ("ResurrectionScroll", "Resurrection"),
+        ),
+    ),
+    wait_time=3.0,
+)
+Tailoring = make_crafting_trainer(
+    "Tailoring",
+    tool_types=servuo_craft_tool_types("Tailoring", [0x0F9D]),
+    resource_types=servuo_craft_resource_types("Tailoring"),
+    recipes=servuo_craft_plan(
+        "Tailoring",
+        (
+            ("SkullCap", "Skullcap"),
+            ("FancyShirt", "Fancy Shirt"),
+            ("LeatherGorget", "Leather Gorget"),
+            ("StuddedGorget", "Studded Gorget"),
+            ("GargishClothChestArmor", "gargish cloth chest"),
+        ),
+    ),
+)
+Tinkering = make_crafting_trainer(
+    "Tinkering",
+    tool_types=servuo_craft_tool_types("Tinkering", [0x1EB8, 0x1EB9, 0x1EBC]),
+    resource_types=servuo_craft_resource_types("Tinkering"),
+    recipes=servuo_craft_plan(
+        "Tinkering",
+        (
+            ("Axle", "Axle"),
+            ("Scissors", "Scissors"),
+            ("ScribesPen", "Scribe's Pen"),
+            ("Lockpick", "Lockpick"),
+            ("Spyglass", "Spyglass"),
+            ("Nunchaku", "Nunchaku"),
+            ("PersonalTelescope", "telescope"),
+        ),
+    ),
+)
