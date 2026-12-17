@@ -6,7 +6,7 @@ Train all **58 Ultima Online skills** from a single Python desktop app for
 Stealth Client. Choose a skill to see what you need, then follow your progress
 with live skill values, session gain and gain per hour.
 
-![Bowcraft/Fletching running at 81.3 skill with Crossbow highlighted and a session gain of 27.5](assets/img/screenshot.png)
+![Bowcraft/Fletching running at 81.8 skill with Crossbow highlighted and a session gain of 28.0](assets/img/bowcraft.png)
 
 ## Quick start
 
