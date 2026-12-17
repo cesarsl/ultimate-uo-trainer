@@ -106,6 +106,12 @@ class TrainerWindow:
         """Bind the output-container picker."""
         self._view.widgets["output_container"].configure(command=callback)
 
+    def bind_clear_container(self, key: str, callback: Callable[[], None]) -> None:
+        """Clear a focused or right-clicked container without opening the picker."""
+        button = self._view.widgets[key]
+        for event in ("<Button-3>", "<Delete>"):
+            button.bind(event, lambda _event: callback(), add="+")
+
     def bind_bank_output(self, callback: Callable[[], None]) -> None:
         """Bind the output bank-box shortcut."""
         self._view.widgets["bank_output"].configure(command=callback)

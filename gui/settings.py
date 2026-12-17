@@ -1,32 +1,84 @@
 """Persistent GUI preferences, independent of the Stealth client."""
 
 import json
+from contextlib import suppress
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from logger import logger
 
 STATE_FILE = Path(__file__).resolve().parent.parent / ".uuot_state.json"
 
 
 class Settings:
-    """Store the last skill selected across sessions."""
+    """Store the last skill and character-specific crafting containers."""
 
     def __init__(self, path: Path = STATE_FILE) -> None:
         self.path = path
 
-    def last_skill(self) -> str:
-        """Ignore missing, unreadable or malformed preferences."""
+    def _read(self) -> dict:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return ""
-        choice = data.get("last_skill") if isinstance(data, dict) else None
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _write(self, data) -> bool:
+        temp = None
+        try:
+            with NamedTemporaryFile(
+                mode="w", dir=self.path.parent, encoding="utf-8", delete=False
+            ) as stream:
+                temp = Path(stream.name)
+                json.dump(data, stream, indent=2)
+                stream.write("\n")
+            temp.replace(self.path)
+            return True
+        except OSError as exc:
+            if temp is not None:
+                with suppress(OSError):
+                    temp.unlink()
+            logger.warning("Could not save preferences: %s", exc)
+            return False
+
+    def last_skill(self) -> str:
+        """Ignore missing, unreadable or malformed preferences."""
+        choice = self._read().get("last_skill")
         return choice if isinstance(choice, str) else ""
 
     def save_last_skill(self, choice: str) -> None:
         """Keep training available even when the project is read-only."""
-        try:
-            self.path.write_text(
-                json.dumps({"last_skill": choice}, indent=2) + "\n",
-                encoding="utf-8",
-            )
-        except OSError:
-            pass
+        data = self._read()
+        data["last_skill"] = choice
+        self._write(data)
+
+    def containers(self, character: str) -> dict:
+        """Return valid serials and bank shortcuts for one character."""
+        profiles = self._read().get("containers")
+        choices = profiles.get(character) if isinstance(profiles, dict) else None
+        if not character or not isinstance(choices, dict):
+            return {}
+        return {
+            key: value
+            for key, value in choices.items()
+            if value == "bank" or (type(value) is int and 0 < value < 0xFFFFFFFF)
+        }
+
+    def save_container(self, character: str, key: str, value) -> bool:
+        """Set one choice, or forget it when cleared."""
+        if not character:
+            return False
+        data = self._read()
+        profiles = data.get("containers")
+        if not isinstance(profiles, dict):
+            profiles = data["containers"] = {}
+        choices = profiles.get(character)
+        if not isinstance(choices, dict):
+            choices = profiles[character] = {}
+        if value:
+            choices[key] = value
+        else:
+            choices.pop(key, None)
+            if not choices:
+                profiles.pop(character)
+        return self._write(data)

@@ -47,8 +47,14 @@ Stealth runs `scripts/uuot.py`. The launcher starts `gui/controller.py`, which
 coordinates the window and the active trainer. `packages/registry.py` maps skill
 names to trainers and loads skill metadata. `gui/selection.py` handles in-game
 targeting and container choices, while `gui/controls.py` manages shared button
-states. Only the last skill is saved by `gui/settings.py` in `.uuot_state.json`;
-target and container selections last for the current session.
+states. `gui/settings.py` saves the last skill and crafting container choices in
+`.uuot_state.json`. Targets are session-only.
+
+Resource and output containers are shared across crafting skills for the same
+character on the same shard. **Use Bank** remembers the bank shortcut, so open
+your bank before starting. If a saved choice is unavailable, open the container
+and press **Start** again, pick another container, or **right-click** the picker
+(or focus it and press **Delete**) to forget that choice.
 
 `gui/model.py` owns the Tk window, event bindings and resizing. Edit
 `gui/widgets.py` for panel layout, `gui/styles.py` for the palette and ttk theme,

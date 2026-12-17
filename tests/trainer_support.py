@@ -38,6 +38,7 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.GetName = MagicMock(return_value="Wandering Healer")
     stealth_mock.Ignore = MagicMock()
     stealth_mock.Self = MagicMock(return_value=0x99999)
+    stealth_mock.ShardName = MagicMock(return_value="TestShard")
     stealth_mock.SetFindDistance = MagicMock()
     stealth_mock.Backpack = MagicMock(return_value=0xAAAA)
     stealth_mock.BankLayer = MagicMock(return_value=29)

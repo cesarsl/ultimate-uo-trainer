@@ -141,7 +141,10 @@ class TrainerWidgets:
                 padx=(6 if column else 0, 0),
                 pady=(5, 0),
             )
-            Tooltip(button, tips[key])
+            tip = tips[key]
+            if key in ("resource_container", "output_container"):
+                tip += "\nRight-click or press Delete to clear."
+            Tooltip(button, tip)
             button.grid_remove()
             self.widgets[key] = button
 

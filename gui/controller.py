@@ -34,7 +34,7 @@ class UltimateUOTrainer:
             f"{s_val + d_val + i_val} / {character.stat_cap()}"
         )
         self._thread = None
-        self.selection = ClientSelection(self._window, self._is_running)
+        self.selection = ClientSelection(self._window, self._is_running, self._settings)
         self._window.bind_skill_selected(self._on_skill_selected)
         self._window.bind_toggle(self._on_toggle)
         self._window.bind_close(self._on_close)
@@ -87,8 +87,10 @@ class UltimateUOTrainer:
                 f"Skill '{choice}' is not available."
             )
             return
-        set_training(self._window, True)
         try:
+            if supports_containers(choice) and not self.selection.validate_containers():
+                return
+            set_training(self._window, True)
             trainer = trainer_cls(self._window)
             self.selection.apply_to(trainer)
             self._thread = trainer

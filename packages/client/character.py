@@ -17,6 +17,8 @@ from stealth import (
     MaxHP,
     MaxMana,
     MaxWeight,
+    Self,
+    ShardName,
     Str,
     Weight,
 )
@@ -50,6 +52,14 @@ class Attributes(NamedTuple):
 def name() -> str:
     """Return the connected character's name."""
     return CharName()
+
+
+def identity() -> str:
+    """Scope saved containers to the current shard and character serial."""
+    if not connected():
+        return ""
+    shard, serial = ShardName(), Self()
+    return f"{shard}:{serial:X}" if shard and serial else ""
 
 
 def connected() -> bool:

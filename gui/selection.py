@@ -1,5 +1,7 @@
 """In-game target selection and crafting container shortcuts."""
 
+from __future__ import annotations
+
 import threading
 from dataclasses import dataclass
 
@@ -17,23 +19,44 @@ from stealth import (
 
 from gui.controls import lock_skill_controls
 from logger import logger
+from packages.client import character
 from packages.registry import supports_containers, supports_target
 
 
 @dataclass
 class ContainerChoice:
-    """A session-only source or destination and its button labels."""
+    """A saved container reference and its currently validated serial."""
 
     key: str
     label: str
     prompt: str
     serial: int = 0
     name: str = ""
+    reference: int | str = 0
 
     @property
     def text(self) -> str:
         """Show a selected name or the original picker prompt."""
-        return f"{self.label}: {self.name}" if self.serial else f"Pick {self.label}"
+        if self.serial:
+            return f"{self.label}: {self.name}"
+        if self.reference:
+            return f"{self.label}: unavailable"
+        return f"Pick {self.label}"
+
+    def resolve(self) -> None:
+        """Recheck saved containers, including bank visibility and bag location."""
+        self.serial, self.name = 0, ""
+        if not self.reference:
+            return
+        bank = self.reference == "bank"
+        try:
+            serial = ObjAtLayer(BankLayer()) if bank else self.reference
+            if not serial or not IsContainer(serial) or _in_backpack(serial):
+                return
+            self.name = GetName(serial) or ("Bank Box" if bank else "Target")
+            self.serial = serial
+        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+            logger.warning("Could not restore %s: %s", self.label, exc)
 
 
 def _in_backpack(serial: int) -> bool:
@@ -51,9 +74,11 @@ def _in_backpack(serial: int) -> bool:
 class ClientSelection:
     """Coordinate a single pending Stealth picker with the trainer window."""
 
-    def __init__(self, window, is_running) -> None:
+    def __init__(self, window, is_running, settings) -> None:
         self._window = window
         self._is_running = is_running
+        self._settings = settings
+        self._character = None
         self._closing = threading.Event()
         self.worker = None
         self.target_id = 0
@@ -66,6 +91,49 @@ class ClientSelection:
         window.bind_output_container(lambda: self.pick(self.output))
         window.bind_bank_resources(lambda: self.use_bank(self.resources))
         window.bind_bank_output(lambda: self.use_bank(self.output))
+        for choice in (self.resources, self.output):
+            window.bind_clear_container(choice.key, lambda c=choice: self.clear(c))
+
+    def _load_character(self, *, refresh=False) -> bool:
+        current = character.identity()
+        changed = current != self._character
+        if changed:
+            self._character = current
+            saved = self._settings.containers(current)
+            for choice in (self.resources, self.output):
+                choice.reference = saved.get(choice.key, 0)
+        if changed or refresh:
+            for choice in (self.resources, self.output):
+                choice.resolve()
+        return changed
+
+    def validate_containers(self) -> bool:
+        """Require visible external containers before starting with saved choices."""
+        self._load_character(refresh=True)
+        for choice in (self.resources, self.output):
+            self._window.Element(choice.key).Update(text=choice.text)
+        if not self._character:
+            self._status("Connect to a character before starting crafting.")
+            return False
+        for choice in (self.resources, self.output):
+            if choice.reference and not choice.serial:
+                self._status(
+                    f"{choice.label} unavailable. Open it, pick again or right-click "
+                    "to clear."
+                )
+                return False
+        return True
+
+    def clear(self, choice: ContainerChoice) -> None:
+        """Forget one saved container and leave the other intact."""
+        if not self._available(choice):
+            return
+        choice.serial, choice.name, choice.reference = 0, "", 0
+        self._window.Element(choice.key).Update(text=choice.text)
+        if self._settings.save_container(self._character, choice.key, 0):
+            self._status(f"{choice.label} container cleared.")
+        else:
+            self._status(f"{choice.label} cleared for this session only.")
 
     @property
     def pending(self) -> bool:
@@ -77,10 +145,12 @@ class ClientSelection:
         self._closing.set()
 
     def show_for(self, skill: str) -> None:
-        """Reset skill-specific targets and retain the session's containers."""
+        """Reset skill-specific targets and restore this character's containers."""
         self.target_id = 0
         targeted = supports_target(skill)
         crafting = supports_containers(skill)
+        if crafting:
+            self._load_character(refresh=True)
         self._window.Element("pick_target").Update(
             visible=targeted, disabled=not targeted, text="Pick Target"
         )
@@ -122,6 +192,9 @@ class ClientSelection:
                 else "Selection is not available for this skill."
             )
             return False
+        if container is not None and self._load_character():
+            for choice in (self.resources, self.output):
+                self._window.Element(choice.key).Update(text=choice.text)
         return True
 
     def _set_container(self, choice: ContainerChoice, serial: int, *, bank=False):
@@ -138,9 +211,17 @@ class ClientSelection:
         name = GetName(serial) or ("Bank Box" if bank else "Target")
         if self._closing.is_set():
             return
+        if character.identity() != self._character:
+            self._status("Character changed. Select the container again.")
+            return
         choice.serial, choice.name = serial, name
+        choice.reference = "bank" if bank else serial
         self._window.Element(choice.key).Update(text=choice.text)
-        self._status(f"{choice.label} container set: {name} (0x{serial:X})")
+        saved = self._settings.save_container(
+            self._character, choice.key, choice.reference
+        )
+        suffix = "" if saved else " (session only)"
+        self._status(f"{choice.label} container set: {name} (0x{serial:X}){suffix}")
 
     def use_bank(self, choice: ContainerChoice) -> None:
         """Use an already open bank box for either container role."""

@@ -242,6 +242,67 @@ class ControllerTests(TrainerTestCase):
             "Output container set: Bank Box (0xBEEF)"
         )
 
+    def test_container_preferences_follow_character_and_shard(self):
+        """Restore both roles across skills and forget only the cleared role."""
+        import uuot
+
+        def launch():
+            """Reopen the controller with the same on-disk preferences."""
+            window, _ = _make_mock_window()
+            window.get_skill_choice.return_value = "Carpentry"
+            return uuot.UltimateUOTrainer(window, Settings(self.settings.path))
+
+        app = launch()
+        app._on_skill_selected("Carpentry")
+        app.selection.pick(app.selection.resources)
+        app.selection.worker.join(timeout=1)
+        app.selection.use_bank(app.selection.output)
+        app._on_skill_selected("Bowcraft/Fletching")
+        self.stealth_mock.ObjAtLayer.return_value = 0xBEEF
+        restored = launch().selection
+        self.assertEqual(restored.resources.serial, 0xCAFE)
+        self.assertEqual(restored.output.serial, 0xBEEF)
+        with patch("packages.client.character.Self", return_value=123):
+            self.assertEqual(launch().selection.resources.serial, 0)
+        with patch("packages.client.character.ShardName", return_value="Other"):
+            self.assertEqual(launch().selection.output.serial, 0)
+        restored.clear(restored.resources)
+        reopened = launch().selection
+        self.assertEqual(reopened.resources.serial, 0)
+        self.assertEqual(reopened.output.serial, 0xBEEF)
+        self.assertEqual(self.settings.last_skill(), "Bowcraft/Fletching")
+
+    def test_saved_containers_are_rechecked_before_start(self):
+        """Reject closed banks and moved bags, then recover without reselecting."""
+        import uuot
+
+        from packages.crafting import Carpentry
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        app._on_skill_selected("Carpentry")
+        app.selection.use_bank(app.selection.resources)
+        app.selection.pick(app.selection.output)
+        app.selection.worker.join(timeout=1)
+        self.stealth_mock.ObjAtLayer.return_value = 0
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        with patch.object(Carpentry, "start") as start:
+            app._on_start()
+            start.assert_not_called()
+            self.assertIn(
+                "Resources unavailable", elements["status_bar"].Update.call_args.args[0]
+            )
+            self.stealth_mock.ObjAtLayer.return_value = 0xBEEF
+            with patch("gui.selection.GetParent", side_effect={0xCAFE: 0xAAAA}.get):
+                app._on_start()
+                start.assert_not_called()
+                self.assertEqual(app.selection.output.serial, 0)
+            app._on_start()
+            start.assert_called_once()
+            self.assertEqual(app._thread._resource_container_id, 0xBEEF)
+            self.assertEqual(app._thread._output_container_id, 0xCAFE)
+
     def test_pending_target_blocks_start_and_is_ignored_on_close(self):
         """A pending target blocks Start; a response after Close is ignored."""
         import uuot
