@@ -4,32 +4,16 @@ import datetime as dt
 import threading
 
 from stealth import (
-    HP,
-    Backpack,
     CancelTarget,
     Cast,
-    Connected,
-    Dead,
-    Dex,
-    FindItem,
-    FindNotoriety,
-    FindType,
     GetDistance,
-    GetExtInfo,
     GetName,
-    GetSkillCap,
-    GetSkillCurrentValue,
-    GetSkillValue,
     Ignore,
-    Int,
     LhandLayer,
-    Mana,
-    MaxHP,
     ObjAtLayer,
     RhandLayer,
     Self,
     SetFindDistance,
-    Str,
     TargetToObject,
     UseObject,
     UseSkill,
@@ -37,7 +21,8 @@ from stealth import (
 )
 
 from gui.controls import set_training
-from logger import logger
+from logger import log_event, logger, training_session
+from packages.client import character, inventory, targeting
 
 
 def _format_duration(seconds: float) -> str:
@@ -52,27 +37,12 @@ def _format_duration(seconds: float) -> str:
     return f"{secs}s"
 
 
-def get_stat_cap(default: int = 225) -> int:
-    """Return the character's stat cap from GetExtInfo(), or default."""
-    try:
-        info = GetExtInfo()
-        if isinstance(info, dict) and info.get("StatCap"):
-            return int(info["StatCap"])
-        cap = getattr(info, "StatCap", None)
-        if cap:
-            return int(cap)
-    except (AttributeError, OSError, RuntimeError, TypeError, ValueError) as exc:
-        logger.debug("Could not read StatCap from GetExtInfo(): %s", exc)
-    return default
-
-
 class BaseSkillTrainer(threading.Thread):
     """Base thread for training a UO skill with periodic UI updates."""
 
     _CHECK_LOW_HP = False
     _MIN_HP_RATIO = 0.4
     _HEAL_HP_RATIO = 0.7
-    _STAT_CAP = 225
 
     def __init__(
         self,
@@ -88,13 +58,14 @@ class BaseSkillTrainer(threading.Thread):
         self._poll_interval = poll_interval
         self._custom_target_id = target_id
         self._window = window
-        self._initial = float(GetSkillValue(self._skill))
+        skill = character.skill_stats(self._skill)
+        self._initial = skill.real
         self._current = self._initial
         self._gain = 0.0
-        self._cap = float(GetSkillCap(self._skill))
+        self._cap = skill.cap
         self._stop_event = threading.Event()
         self._time_start = dt.datetime.now()
-        self._initial_stats = (int(Str()), int(Dex()), int(Int()))
+        self._initial_stats = character.attributes()
         self._last_heal_time = None
 
     def _session_summary(self) -> str:
@@ -102,23 +73,21 @@ class BaseSkillTrainer(threading.Thread):
         return f"+{self._gain:.1f} in {_format_duration(elapsed)}"
 
     def _update_stats(self) -> None:
-        self._current = float(GetSkillValue(self._skill))
-        self._cap = float(GetSkillCap(self._skill))
+        skill = character.skill_stats(self._skill)
+        self._current = skill.real
+        self._cap = skill.cap
         elapsed = max(0.0, (dt.datetime.now() - self._time_start).total_seconds())
 
         self._window.Element("status_bar").Update(
             f"Running ({_format_duration(elapsed)})"
         )
-        self._window.Element("skill_current").Update(
-            f"{float(GetSkillCurrentValue(self._skill)):.1f}"
-        )
+        self._window.Element("skill_current").Update(f"{skill.current:.1f}")
         self._window.Element("skill_real").Update(f"{self._current:.1f}")
         self._window.Element("skill_cap").Update(f"{self._cap:.1f}")
         self._window.Element("training_plan").Update(
             skill_value=self._current
         )
-        pct = min(100.0, (self._current / self._cap) * 100.0) if self._cap > 0 else 0.0
-        self._window.Element("skill_progress").Update(pct)
+        self._window.Element("skill_progress").Update(skill.progress)
 
         if self._current > self._initial:
             self._gain = self._current - self._initial
@@ -129,16 +98,16 @@ class BaseSkillTrainer(threading.Thread):
             else 0.0
         )
         self._window.Element("skill_gain_rate").Update(f"{gain_per_hr:.1f}")
-        s_val, d_val, i_val = int(Str()), int(Dex()), int(Int())
-        ds = max(0, s_val - self._initial_stats[0])
-        dd = max(0, d_val - self._initial_stats[1])
-        di = max(0, i_val - self._initial_stats[2])
+        s_val, d_val, i_val = character.attributes()
+        ds = s_val - self._initial_stats.strength
+        dd = d_val - self._initial_stats.dexterity
+        di = i_val - self._initial_stats.intelligence
         stats_text = f"{s_val} / {d_val} / {i_val}"
         if ds or dd or di:
-            stats_text += f" (+{ds}/+{dd}/+{di})"
+            stats_text += f" ({ds:+d}/{dd:+d}/{di:+d})"
         self._window.Element("char_stats").Update(stats_text)
         self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {get_stat_cap()}"
+            f"{s_val + d_val + i_val} / {character.stat_cap()}"
         )
 
     def _set_status(self, message: str) -> None:
@@ -158,7 +127,7 @@ class BaseSkillTrainer(threading.Thread):
         ):
             return
 
-        bandage_id = FindType(0x0E21, Backpack()) or FindItem()
+        bandage_id = inventory.find_type(0x0E21)
         if bandage_id:
             logger.info("%s: auto-bandaging (HP %d/%d).", self._skill, hp, max_hp)
             CancelTarget()
@@ -168,7 +137,7 @@ class BaseSkillTrainer(threading.Thread):
             self._last_heal_time = now
             return
 
-        if float(GetSkillValue("Magery")) >= 30.0 and Mana() >= 11:
+        if character.skill_value("Magery") >= 30.0 and character.mana() >= 11:
             logger.info(
                 "%s: auto-healing with Magery (HP %d/%d).",
                 self._skill,
@@ -182,18 +151,18 @@ class BaseSkillTrainer(threading.Thread):
             self._last_heal_time = now
 
     def _can_continue(self) -> bool:
-        if not Connected():
+        if not character.connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
             return self._stop_with_status(
                 f"Disconnected ({self._session_summary()})"
             )
-        if Dead():
+        if character.dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
             return self._stop_with_status(
                 f"Character is dead ({self._session_summary()})"
             )
         if self._CHECK_LOW_HP:
-            hp, max_hp = HP(), MaxHP()
+            hp, max_hp = character.health()
             if max_hp > 0 and hp < max_hp * self._MIN_HP_RATIO:
                 logger.warning(
                     "Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp
@@ -204,7 +173,10 @@ class BaseSkillTrainer(threading.Thread):
                 )
             self._try_auto_heal(hp, max_hp)
         if self._current >= self._cap:
-            logger.info("%s reached cap (%.1f).", self._skill, self._cap)
+            log_event(
+                "session.cap", "%s reached cap (%.1f).", self._skill, self._cap,
+                cap=self._cap,
+            )
             return self._stop_with_status(
                 f"{self._skill} reached cap ({self._cap:.1f}) "
                 f"({self._session_summary()})"
@@ -229,7 +201,18 @@ class BaseSkillTrainer(threading.Thread):
     def run(self) -> None:
         """Run the skill training loop until stopped or cap is reached."""
         self._time_start = dt.datetime.now()
+        with training_session(self._skill):
+            self._run_session()
+
+    def _run_session(self) -> None:
         try:
+            log_event(
+                "session.start",
+                "%s: training started",
+                self._skill,
+                initial=self._initial,
+                cap=self._cap,
+            )
             while not self._stop_event.is_set():
                 self._update_stats()
                 if not self._can_continue():
@@ -238,7 +221,9 @@ class BaseSkillTrainer(threading.Thread):
                 if not self._wait_cooldown():
                     break
         except Exception as exc:  # noqa: BLE001
-            logger.exception("Trainer %s failed.", self._skill)
+            logger.exception(
+                "Trainer %s failed.", self._skill, extra={"event": "session.error"}
+            )
             detail = str(exc).strip().replace("\n", " ")
             if len(detail) > 80:
                 detail = f"{detail[:77]}..."
@@ -247,6 +232,15 @@ class BaseSkillTrainer(threading.Thread):
             )
         finally:
             set_training(self._window, False)
+            log_event(
+                "session.end",
+                "%s: %s",
+                self._skill,
+                self._session_summary(),
+                current=self._current,
+                gain=self._gain,
+                cap=self._cap,
+            )
 
     def terminate(self) -> None:
         """Signal the trainer thread to stop and update the status bar."""
@@ -281,8 +275,7 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         SetFindDistance(self._SEARCH_DISTANCE)
         Ignore(Self())
         for noto in self._NOTORIETIES:
-            found = FindNotoriety(0xFFFF, noto)
-            target_id = found or FindItem()
+            target_id = targeting.first_mobile(noto)
             if target_id and target_id != Self():
                 logger.info(
                     "%s target found: %s (0x%X)",
@@ -345,8 +338,7 @@ class TargetedItemTrainer(BaseSkillTrainer):
             item_id = ObjAtLayer(layer)
             if item_id:
                 return item_id
-        found = FindType(0xFFFF, Backpack())
-        return found or FindItem()
+        return inventory.find_type(inventory.ANY)
 
     def perform_skill(self) -> None:
         """Target an equipped or backpack item and apply the skill."""

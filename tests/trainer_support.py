@@ -51,6 +51,7 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.UseObject = MagicMock()
     stealth_mock.FindTypesArrayEx = MagicMock(return_value=0x88888)
     stealth_mock.FindTypeEx = MagicMock(return_value=0x66666)
+    stealth_mock.FindFullQuantity = MagicMock(return_value=0)
     stealth_mock.GetClilocByID = MagicMock(
         return_value="You don't have the resources required to make that item."
     )
@@ -160,6 +161,9 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.Weight.side_effect = None
         self.stealth_mock.Weight.return_value = 0
         self.stealth_mock.GetParent.return_value = 0
+        self.stealth_mock.GetParent.side_effect = None
+        self.stealth_mock.FindFullQuantity.side_effect = None
+        self.stealth_mock.FindTypeEx.side_effect = None
         self.stealth_mock.BankLayer.return_value = 29
         self.stealth_mock.GetFindedList.side_effect = None
         self.stealth_mock.GetFindedList.return_value = [0x12345, 0x23456]

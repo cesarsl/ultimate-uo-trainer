@@ -6,26 +6,18 @@ from typing import ClassVar
 
 from stealth import (
     Backpack,
-    FindTypesArrayEx,
-    GetFindedList,
-    GetGumpsCount,
     GetQuantity,
-    GetType,
     IsContainer,
-    LhandLayer,
-    NumGumpButton,
-    ObjAtLayer,
-    RhandLayer,
     UseObject,
     UseSkill,
 )
 
-from logger import logger
+from logger import log_event, logger
 from packages.base import BaseSkillTrainer
+from packages.client import gumps, inventory
 from packages.servuo_data import CraftRecipe
 
 from .gumps import CraftGump
-from .inventory import move_stack
 from .outputs import OutputTracking
 from .resources import ResourceRefill
 
@@ -55,31 +47,16 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         self._last_output_scan = ()
         self._gump = CraftGump()
 
-    def _find_tool_in_container(self, container_id: int) -> int:
-        """Find a non-exhausted crafting tool in one container."""
-        found = FindTypesArrayEx(self._TOOL_TYPES, [0xFFFF], [container_id], True)
-        if found and found not in self._unusable_tool_ids:
-            return found
-        if found:
-            for item_id in GetFindedList() or []:
-                if item_id and item_id not in self._unusable_tool_ids:
-                    return item_id
-        return 0
-
     def _find_tool(self) -> int:
         """Find a tool in hand, backpack, or the selected supply container."""
-        for layer in (RhandLayer(), LhandLayer()):
-            item_id = ObjAtLayer(layer)
-            if not item_id or item_id in self._unusable_tool_ids:
-                continue
-            try:
-                if GetType(item_id) in self._TOOL_TYPES:
-                    return item_id
-            except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
-                continue
-
+        excluded = self._unusable_tool_ids
+        tool_id = inventory.equipped(self._TOOL_TYPES, exclude=excluded)
+        if tool_id:
+            return tool_id
         backpack_id = Backpack()
-        tool_id = self._find_tool_in_container(backpack_id)
+        tool_id = inventory.find_first(
+            self._TOOL_TYPES, container=backpack_id, exclude=excluded
+        )
         if tool_id:
             return tool_id
 
@@ -88,20 +65,21 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             return 0
         if not IsContainer(container_id):
             return 0
-        tool_id = self._find_tool_in_container(container_id)
+        tool_id = inventory.find_first(
+            self._TOOL_TYPES, container=container_id, exclude=excluded
+        )
         if not tool_id:
             return 0
         amount = max(1, int(GetQuantity(tool_id)))
         if self._stop_event.is_set():
             return 0
-        if not move_stack(tool_id, amount, backpack_id):
-            logger.warning(
-                "%s: could not retrieve crafting tool 0x%X from container",
-                self._skill,
-                tool_id,
-            )
+        if not inventory.move_stack(
+            tool_id, amount, backpack_id, stop_event=self._stop_event
+        ):
+            if not self._stop_event.is_set():
+                self._stop_crafting(f"could not confirm tool transfer 0x{tool_id:X}")
             return 0
-        return 0 if self._stop_event.wait(0.3) else tool_id
+        return tool_id
 
     def _replace_tool(self, item_id: int, reason: str) -> bool:
         """Retire a depleted/unresponsive tool and select another one."""
@@ -137,14 +115,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             UseSkill(self._skill)
             return True
 
-        if self._tool_id:
-            try:
-                tool_type = GetType(self._tool_id)
-            except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
-                tool_type = 0
-            if tool_type not in self._TOOL_TYPES:
-                self._unusable_tool_ids.add(self._tool_id)
-                self._tool_id = 0
+        if self._tool_id and not inventory.matches(self._tool_id, self._TOOL_TYPES):
+            self._unusable_tool_ids.add(self._tool_id)
+            self._tool_id = 0
         if not self._tool_id:
             self._tool_id = self._find_tool()
         if self._stop_event.is_set():
@@ -158,31 +131,32 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        previous_count = GetGumpsCount()
+        previous_count = gumps.count()
         if not self._open_craft_gump():
             return
-        if self._stop_event.wait(0.4):
-            return
-        gump_count = GetGumpsCount()
-        if gump_count <= 0 or gump_count < previous_count:
-            if not self._USE_SKILL_TO_OPEN and self._tool_id:
+        gump_idx = gumps.wait_for_last(self._stop_event, 0.4, minimum=previous_count)
+        if gump_idx is None:
+            if not self._stop_event.is_set() and self._tool_id:
                 self._replace_tool(self._tool_id, "tool did not open a crafting gump")
             return
 
-        gump_idx = gump_count - 1
         recipe = self._select_recipe()
         recipe_name = recipe.name if recipe else self._skill
         output_types = recipe.output_types if recipe else ()
         if recipe is not None and recipe != self._last_bracket:
-            logger.info("%s: switching recipe to %s", self._skill, recipe_name)
+            log_event(
+                "craft.recipe",
+                "%s: switching recipe to %s",
+                self._skill,
+                recipe_name,
+                recipe=recipe_name,
+                skill_value=self._current,
+            )
             self._set_status(f"{self._skill}: crafting {recipe_name}")
-            if self._stop_event.is_set():
+            if not gumps.click(gump_idx, recipe.category_button, self._stop_event):
                 return
-            NumGumpButton(gump_idx, recipe.category_button)
-            if self._stop_event.wait(0.3):
-                return
-            gump_idx = GetGumpsCount() - 1
-            if gump_idx < 0:
+            gump_idx = gumps.wait_for_last(self._stop_event, 0.3, minimum=gump_idx + 1)
+            if gump_idx is None:
                 return
             button = recipe.item_button
         else:
@@ -190,10 +164,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
 
         before = self._inventory_snapshot(output_types)
         self._observe_output_snapshot(before, self._last_output_types)
-        if self._stop_event.is_set():
+        if not gumps.click(gump_idx, button, self._stop_event):
             return
-        NumGumpButton(gump_idx, button)
-        self._last_bracket = recipe
         if self._stop_event.wait(0.5):
             return
         gump_text = self._gump.craft_gump_text(gump_idx)
@@ -204,6 +176,14 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 )
             return
         if self._gump.has_resource_shortage(gump_text):
+            log_event(
+                "craft.shortage",
+                "%s: requesting materials for %s",
+                self._skill,
+                recipe_name,
+                recipe=recipe_name,
+                container=hex(self._resource_container_id),
+            )
             moved = self._refill_resources(
                 self._recipe_resource_types(recipe),
                 recipe.resource_amounts if recipe else (),
@@ -215,8 +195,18 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                     f"{self._skill}: resources retrieved; retrying {recipe_name}"
                 )
                 return
-            self._stop_crafting(f"out of resources for {recipe_name}; trainer stopped")
+            if not self._resource_container_id:
+                self._stop_crafting(
+                    f"no source for {recipe_name}; click Pick Resources or Use Bank"
+                )
+            else:
+                self._stop_crafting(
+                    f"out of resources for {recipe_name}; trainer stopped"
+                )
             return
+        # A blocked recipe selection can leave Make Last on the previous item.
+        # Retry the category and recipe after refilling or clearing space.
+        self._last_bracket = recipe
         self._record_crafted_outputs(before, output_types)
 
 

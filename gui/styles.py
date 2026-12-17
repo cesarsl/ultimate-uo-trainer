@@ -115,7 +115,7 @@ def configure_styles(root: tk.Tk) -> None:
         lightcolor=PALETTE["surface"],
         darkcolor=PALETTE["border"],
         arrowsize=18,
-        padding=(10, 7),
+        padding=(8, 5),
     )
     style.map(
         "TCombobox",
@@ -132,9 +132,9 @@ def configure_styles(root: tk.Tk) -> None:
         bordercolor=[("focus", PALETTE["accent"])],
     )
     for name, background, foreground, active, padding in (
-        ("Start", "start", "start_fg", "start_active", 14),
-        ("Stop", "stop", "stop_fg", "stop_active", 14),
-        ("Secondary", "disabled_bg", "fg", "status_bg", 12),
+        ("Start", "start", "start_fg", "start_active", (12, 5)),
+        ("Stop", "stop", "stop_fg", "stop_active", (12, 5)),
+        ("Secondary", "disabled_bg", "fg", "status_bg", (8, 4)),
     ):
         selector = f"{name}.TButton"
         style.configure(
@@ -143,8 +143,8 @@ def configure_styles(root: tk.Tk) -> None:
             foreground=PALETTE[foreground],
             bordercolor=PALETTE["border"],
             borderwidth=1,
-            padding=(padding, 9),
-            font=bold_font,
+            padding=padding,
+            font=base_font if name == "Secondary" else bold_font,
         )
         style.map(
             selector,
@@ -154,6 +154,15 @@ def configure_styles(root: tk.Tk) -> None:
             ],
             foreground=[("disabled", PALETTE["disabled_fg"])],
         )
+    style.configure(
+        "Details.TButton",
+        background=PALETTE["bg"],
+        foreground=PALETTE["gold"],
+        font=(*base_font, "underline"),
+        borderwidth=0,
+        padding=2,
+        anchor="w",
+    )
     style.configure(
         "Gold.Horizontal.TProgressbar",
         troughcolor=PALETTE["status_bg"],

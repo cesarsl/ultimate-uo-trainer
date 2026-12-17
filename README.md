@@ -57,6 +57,39 @@ and `gui/training_plan.py` for bracket display. Trainer threads use
 only the Tk event loop updates widgets. Run `python3 -m unittest tests.test_gui`
 to check these interactions without opening a window.
 
+## Client operations and diagnostics
+
+`packages/client/inventory.py` handles item searches, equipped tools, stack
+snapshots and transfers. `packages/client/targeting.py` handles mobile searches.
+`packages/client/character.py` supplies skill, health, mana and weight readings.
+`packages/client/gumps.py` handles dialog waits, button clicks and localized text.
+Use these helpers so each search and read of Stealth's last results stay together
+when a background helper is running.
+
+Launching `scripts/uuot.py` writes readable console messages and one JSON object
+per line to `logs/trainer.jsonl`. Files rotate at 2 MiB, with three backups.
+If the log directory isn't writable, the trainer uses the console alone.
+Set `UUOT_LOG_LEVEL` in Stealth's environment before launch: `INFO` (default),
+`DEBUG` (includes stack scans), `WARNING`, `ERROR` or `CRITICAL`.
+
+Filter by `session` to follow one run. For a crafting shortage, check
+`craft.shortage`, `craft.stock`, `craft.capacity` and `inventory.move`.
+`fields.accepted` reports the result of Stealth's `MoveItem` call.
+Crafting waits up to 1.5 seconds for the expected backpack quantity change
+or, for tools, the new parent container. `inventory.verified` records that
+observation. A deposit verifies removal from the backpack, including when using
+a trash barrel. If you see `inventory.unconfirmed`, training has stopped without
+resending the move. Check both containers before restarting.
+Carpentry and Bowcraft/Fletching can refill from logs. Keep an axe equipped or
+in your backpack for automatic conversion. Logs of a type already in your
+backpack are left uncut to protect existing stacks.
+`craft.logs_converted` records a verified decrease in logs and increase in boards.
+For example, to follow Carpentry in a terminal with `jq` installed:
+
+```bash
+tail -F logs/trainer.jsonl | jq --unbuffered 'select(.skill == "Carpentry")'
+```
+
 ## Working on spellcasting trainers
 
 `packages/spellcasting/plans.py` defines the spell brackets, cooldowns and
@@ -75,8 +108,8 @@ loads the generated catalog into immutable `CraftRecipe` objects.
 
 For debugging, start in `packages/crafting/trainer.py` for the crafting loop,
 `gumps.py` for dialog messages, `resources.py` for refills and log conversion,
-or `outputs.py` for product tracking. `inventory.py` handles stack searches and
-transfers; `materials.py` holds graphic IDs and weight limits.
+or `outputs.py` for product tracking. `materials.py` holds graphic IDs and
+weight limits.
 
 Run `python3 -m unittest tests.test_carpentry` for the mocked Carpentry tests
 or `python3 -m unittest discover -s tests` for the full suite.

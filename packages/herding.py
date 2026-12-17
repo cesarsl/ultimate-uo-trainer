@@ -1,10 +1,7 @@
 """Herding skill trainer module."""
 
 from stealth import (
-    Backpack,
     CancelTarget,
-    FindItem,
-    FindType,
     GetType,
     LhandLayer,
     ObjAtLayer,
@@ -17,6 +14,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import TargetedMobileTrainer
+from packages.client.inventory import find_type
 
 
 class Herding(TargetedMobileTrainer):
@@ -34,7 +32,7 @@ class Herding(TargetedMobileTrainer):
             item_id = ObjAtLayer(layer)
             if item_id and GetType(item_id) == self._CROOK_TYPE:
                 return item_id
-        return FindType(self._CROOK_TYPE, Backpack()) or FindItem()
+        return find_type(self._CROOK_TYPE)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

@@ -1,0 +1,213 @@
+"""Inventory queries, equipment checks and transfers for Stealth trainers."""
+
+import logging
+from typing import NamedTuple
+
+from stealth import (
+    Backpack,
+    FindFullQuantity,
+    FindItem,
+    FindType,
+    FindTypeEx,
+    FindTypesArrayEx,
+    GetFindedList,
+    GetParent,
+    GetQuantity,
+    GetType,
+    LhandLayer,
+    MoveItem,
+    ObjAtLayer,
+    RhandLayer,
+)
+
+from logger import log_event, logger
+from packages.client import search_lock
+
+ANY = 0xFFFF
+_STALE_ITEM = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
+
+
+class Stack(NamedTuple):
+    """Snapshot of a stack at search time, before any moves or merges."""
+
+    serial: int
+    graphic: int
+    quantity: int
+
+
+def find_type(graphic: int, *, container=None, hue=None) -> int:
+    """Find one item, defaulting to the backpack; hue searches include sub-bags."""
+    if container is None:
+        container = Backpack()
+    with search_lock:
+        if hue is None:
+            return FindType(graphic, container) or FindItem()
+        return FindTypeEx(graphic, hue, container, True) or FindItem()
+
+
+def find_first(graphics, *, container=None, exclude=(), fallback=False) -> int:
+    """Find the first usable item from several graphics, skipping retired tools."""
+    graphics = list(graphics)
+    if not graphics:
+        return 0
+    if container is None:
+        container = Backpack()
+    with search_lock:
+        first = FindTypesArrayEx(graphics, [ANY], [container], True)
+        if not first and fallback:
+            first = FindItem()
+        if not first:
+            return 0
+        if first not in exclude:
+            return first
+        return next(
+            (item for item in GetFindedList() or () if item and item not in exclude),
+            0,
+        )
+
+
+def equipped(graphics, *, exclude=()) -> int:
+    """Return a matching item already held in either hand."""
+    for layer in (RhandLayer(), LhandLayer()):
+        serial = ObjAtLayer(layer)
+        if serial and serial not in exclude and matches(serial, graphics):
+            return serial
+    return 0
+
+
+def matches(serial: int, graphics) -> bool:
+    """Treat a depleted tool or stale serial as unavailable."""
+    try:
+        return int(GetType(serial)) in graphics
+    except _STALE_ITEM:
+        return False
+
+
+def find_ids(container, graphics=None, *, include_first=False):
+    """Capture matching serials before another Stealth search replaces the list."""
+    if graphics is not None:
+        graphics = tuple(graphics)
+        if not graphics:
+            return ()
+    with search_lock:
+        if graphics is None:
+            first = FindTypeEx(ANY, ANY, container, True)
+        else:
+            first = FindTypesArrayEx(list(graphics), [ANY], [container], True)
+        found = GetFindedList() or ()
+        if include_first and first:
+            found = (first, *found)
+        ids = tuple(dict.fromkeys(int(item) for item in found if item))
+    if logger.isEnabledFor(logging.DEBUG):
+        log_event(
+            "inventory.scan",
+            "Container 0x%X: %d matches",
+            container,
+            len(ids),
+            level=logging.DEBUG,
+            container=hex(container),
+            matches=len(ids),
+            graphics=[hex(item) for item in graphics] if graphics else None,
+        )
+    return ids
+
+
+def stacks(container, graphics):
+    """Yield live stacks; a split or merge can invalidate a previously seen ID."""
+    graphics = tuple(graphics)
+    for serial in find_ids(container, graphics):
+        try:
+            graphic = int(GetType(serial))
+            if graphic not in graphics:
+                continue
+            quantity = int(GetQuantity(serial))
+        except _STALE_ITEM:
+            logger.debug("Skipping stale inventory serial 0x%X", serial)
+            continue
+        if quantity > 0:
+            yield Stack(serial, graphic, quantity)
+
+
+def count_units(container: int, graphic: int) -> int:
+    """Count units across matching stacks, including those in subcontainers."""
+    with search_lock:
+        if not FindTypeEx(graphic, ANY, container, True):
+            return 0
+        return int(FindFullQuantity())
+
+
+def move_stack(
+    serial: int, quantity: int, destination: int, *, stop_event, graphic=None
+) -> bool:
+    """Send one move and wait for its backpack effect, never retrying the move.
+
+    Stack serials may change or disappear on merge. Track the quantity delta on
+    the backpack side, even for deposits into a trash barrel. Tools without a
+    graphic must arrive under their original serial.
+    """
+    if quantity <= 0 or not serial or not destination or stop_event.is_set():
+        return False
+    backpack = Backpack()
+    if not backpack:
+        return False
+    if graphic is None:
+        before = GetParent(serial)
+        expected = destination
+        check = "parent"
+    else:
+        before = count_units(backpack, graphic)
+        expected = before + (quantity if destination == backpack else -quantity)
+        check = "backpack_quantity"
+        if expected < 0:
+            logger.warning(
+                "Only %d units of 0x%X visible before deposit", before, graphic
+            )
+            return False
+    if stop_event.is_set():
+        return False
+    accepted = bool(MoveItem(serial, quantity, destination, 0, 0, 0))
+    log_event(
+        "inventory.move",
+        "Stealth %s move of %d from stack 0x%X to 0x%X",
+        "accepted" if accepted else "rejected",
+        quantity,
+        serial,
+        destination,
+        level=logging.INFO if accepted else logging.WARNING,
+        serial=hex(serial),
+        graphic=hex(graphic) if graphic is not None else None,
+        quantity=quantity,
+        destination=hex(destination),
+        accepted=accepted,
+    )
+    if not accepted:
+        return False
+
+    # Keep the original drag delay and allow delayed client updates to settle.
+    for attempt in range(7):
+        if stop_event.wait(0.3 if attempt == 0 else 0.2):
+            return False
+        observed = (
+            GetParent(serial) if graphic is None else count_units(backpack, graphic)
+        )
+        if observed == expected:
+            break
+    verified = observed == expected
+    log_event(
+        "inventory.verified" if verified else "inventory.unconfirmed",
+        "Stack 0x%X: %s expected %s, observed %s",
+        serial,
+        check,
+        expected,
+        observed,
+        level=logging.INFO if verified else logging.WARNING,
+        serial=hex(serial),
+        destination=hex(destination),
+        quantity=quantity,
+        graphic=hex(graphic) if graphic is not None else None,
+        check=check,
+        before=before,
+        expected=expected,
+        observed=observed,
+    )
+    return verified

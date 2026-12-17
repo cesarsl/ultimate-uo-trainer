@@ -62,6 +62,7 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.GetQuantity.side_effect = quantities.__getitem__
 
         resource_types = trainer._recipe_resource_types(trainer._select_recipe())
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 40]
         moved = trainer._refill_resources(resource_types)
 
         self.assertEqual(moved, 40)
@@ -88,6 +89,8 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.GetFindedList.return_value = []
         self.stealth_mock.GetType.return_value = 0x1BDD
         self.stealth_mock.GetQuantity.return_value = 9
+
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 9]
 
         def open_bag(_item_id):
             """Expose the stack only after opening the container."""
@@ -126,6 +129,7 @@ class CarpentryTests(TrainerTestCase):
             return True
 
         self.stealth_mock.MoveItem.side_effect = move
+        self.stealth_mock.FindFullQuantity.side_effect = [5, 0, 0, 9]
         moved = trainer._refill_resources((0x1BDD,), ((0x1BD7, 9),))
 
         self.assertEqual(moved, 9)
@@ -155,6 +159,7 @@ class CarpentryTests(TrainerTestCase):
         recipe = trainer._select_recipe()
         resource_types = trainer._recipe_resource_types(recipe)
         resource_amounts = recipe.resource_amounts
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 100, 0, 8]
         moved = trainer._refill_resources(resource_types, resource_amounts)
 
         self.assertEqual(resource_amounts, ((0x1BD7, 9),))
@@ -173,10 +178,21 @@ class CarpentryTests(TrainerTestCase):
     def test_carpentry_converts_only_retrieved_logs_to_boards(self):
         """Cut moved logs with an existing backpack axe and verify the boards."""
         from packages.crafting import Carpentry
+
+        self._assert_wood_refill(Carpentry)
+
+    def test_bowcraft_converts_logs_when_no_boards_are_available(self):
+        """Use the active Bowcraft recipe to retrieve and convert stored logs."""
+        from packages.crafting import BowcraftFletching
+
+        self._assert_wood_refill(BowcraftFletching)
+
+    def _assert_wood_refill(self, trainer_class):
         from packages.crafting.materials import BOARD_TYPES, LOG_CUTTER_TYPES, LOG_TYPES
 
         window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        trainer = trainer_class(window)
+        trainer._current = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
 
@@ -187,6 +203,7 @@ class CarpentryTests(TrainerTestCase):
             boards_id: 0x1BD7,
         }
         quantities = {log_id: 9, boards_id: 9}
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 9]
         converted = False
 
         def find_types(item_types_requested, _hues, containers, _recursive):
@@ -194,7 +211,7 @@ class CarpentryTests(TrainerTestCase):
             nonlocal converted
             requested = tuple(item_types_requested)
             if containers == [0xCAFE]:
-                found = [log_id]
+                found = [log_id] if item_types[log_id] in requested else []
             elif requested == tuple(LOG_TYPES):
                 found = []
             elif requested == tuple(LOG_CUTTER_TYPES):
@@ -218,12 +235,13 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.GetQuantity.side_effect = quantities.__getitem__
         self.stealth_mock.TargetToObject.side_effect = target_log
 
-        moved = trainer._refill_resources(
-            trainer._recipe_resource_types(trainer._select_recipe()),
-            ((0x1BD7, 9),),
-        )
+        recipe = trainer._select_recipe()
+        graphics = trainer._recipe_resource_types(recipe)
+        self.assertTrue(set(BOARD_TYPES + LOG_TYPES).issubset(graphics))
+        moved = trainer._refill_resources(graphics, recipe.resource_amounts)
 
         self.assertEqual(moved, 9)
+        self.stealth_mock.MoveItem.assert_called_once_with(log_id, 9, 0xAAAA, 0, 0, 0)
         self.stealth_mock.UseObject.assert_called_once_with(axe_id)
         self.stealth_mock.TargetToObject.assert_called_once_with(log_id)
         self.assertFalse(trainer._stop_event.is_set())
@@ -245,6 +263,7 @@ class CarpentryTests(TrainerTestCase):
             axe_id: 0x0F43,
         }
         quantities = {source_log: 9, existing_log: 5}
+        self.stealth_mock.FindFullQuantity.side_effect = [5, 14]
 
         def find_types(item_types_requested, _hues, containers, _recursive):
             """Return the bank log, existing pack log, or backpack axe."""
@@ -362,6 +381,7 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.GetQuantity.side_effect = get_quantity
         self.stealth_mock.Weight.side_effect = lambda: state["weight"]
         self.stealth_mock.MoveItem.side_effect = move_logs
+        self.stealth_mock.FindFullQuantity.side_effect = lambda: state["backpack_logs"]
         self.stealth_mock.TargetToObject.side_effect = cut_logs
         self.stealth_mock.ObjAtLayer.return_value = 0
 
@@ -389,6 +409,7 @@ class CarpentryTests(TrainerTestCase):
                 self.stealth_mock.GetFindedList.return_value = [0xA001]
                 self.stealth_mock.GetType.return_value = wood_type
                 self.stealth_mock.GetQuantity.return_value = 25
+                self.stealth_mock.FindFullQuantity.side_effect = [0, 25]
 
                 window, _ = _make_mock_window()
                 trainer = Carpentry(window)
@@ -425,5 +446,5 @@ class CarpentryTests(TrainerTestCase):
 
         self.assertTrue(trainer._stop_event.is_set())
         elements["status_bar"].Update.assert_called_with(
-            "Carpentry: out of resources for Foot Stool; trainer stopped"
+            "Carpentry: no source for Foot Stool; click Pick Resources or Use Bank"
         )

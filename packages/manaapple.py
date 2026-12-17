@@ -2,9 +2,10 @@
 
 import threading
 
-from stealth import Backpack, FindItem, FindTypeEx, UseObject
+from stealth import UseObject
 
 from logger import logger
+from packages.client.inventory import find_type
 
 
 class ManaApple(threading.Thread):
@@ -21,10 +22,7 @@ class ManaApple(threading.Thread):
     def run(self) -> None:
         """Periodically consume an Enchanted Apple until terminated."""
         while not self._stop_event.is_set():
-            apple_id = (
-                FindTypeEx(self._APPLE_TYPE, self._APPLE_COLOR, Backpack(), True)
-                or FindItem()
-            )
+            apple_id = find_type(self._APPLE_TYPE, hue=self._APPLE_COLOR)
             if apple_id:
                 UseObject(apple_id)
             else:

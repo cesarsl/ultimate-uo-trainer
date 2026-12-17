@@ -48,8 +48,9 @@ class ControllerTests(TrainerTestCase):
 
         # Crafting bracket data drives the collapsible training plan.
         app._on_skill_selected("Carpentry")
-        requirements = elements["requirements_text"].Update.call_args.args[0]
-        self.assertIn('"straw chair" appears as "chair"', requirements)
+        setup = elements["requirements_text"].Update.call_args
+        self.assertEqual(setup.args[0], "Saw/Plane & boards/logs in backpack")
+        self.assertIn('"straw chair" appears as "chair"', setup.kwargs["details"])
         elements["training_plan"].Update.assert_any_call(
             rows=[
                 (25.0, "Barrel Staves"),
@@ -161,7 +162,7 @@ class ControllerTests(TrainerTestCase):
         elements["resource_container"].Update.assert_called_with(
             visible=True,
             disabled=False,
-            text="Pick Resource Container",
+            text="Pick Resources",
         )
         elements["bank_resources"].Update.assert_called_with(
             visible=True, disabled=False
@@ -169,7 +170,7 @@ class ControllerTests(TrainerTestCase):
         elements["output_container"].Update.assert_called_with(
             visible=True,
             disabled=False,
-            text="Pick Output Container",
+            text="Pick Output",
         )
         elements["bank_output"].Update.assert_called_with(visible=True, disabled=False)
         self.stealth_mock.ClientTargetResponse.side_effect = [

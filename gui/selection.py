@@ -33,7 +33,7 @@ class ContainerChoice:
     @property
     def text(self) -> str:
         """Show a selected name or the original picker prompt."""
-        return f"{self.label}: {self.name}" if self.serial else f"Pick {self.prompt}"
+        return f"{self.label}: {self.name}" if self.serial else f"Pick {self.label}"
 
 
 def _in_backpack(serial: int) -> bool:

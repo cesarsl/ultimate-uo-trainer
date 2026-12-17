@@ -3,8 +3,6 @@
 from stealth import (
     BpackLayer,
     CancelTarget,
-    FindItem,
-    FindType,
     ObjAtLayerEx,
     TargetToObject,
     UseSkill,
@@ -13,6 +11,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import TargetedMobileTrainer
+from packages.client import inventory
 
 
 class Stealing(TargetedMobileTrainer):
@@ -35,7 +34,9 @@ class Stealing(TargetedMobileTrainer):
             return
 
         pack_id = ObjAtLayerEx(BpackLayer(), target_id)
-        item_id = (FindType(0xFFFF, pack_id) or FindItem()) if pack_id else 0
+        item_id = (
+            inventory.find_type(inventory.ANY, container=pack_id) if pack_id else 0
+        )
         if not item_id:
             logger.warning("Stealing: no stealable item found in target backpack.")
             self._window.Element("status_bar").Update(

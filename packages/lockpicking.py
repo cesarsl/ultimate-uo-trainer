@@ -1,11 +1,7 @@
 """Lockpicking skill trainer module."""
 
 from stealth import (
-    Backpack,
     CancelTarget,
-    FindItem,
-    FindType,
-    FindTypesArrayEx,
     TargetToObject,
     UseObject,
     WaitForTarget,
@@ -13,6 +9,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client.inventory import find_first, find_type
 
 
 class Lockpicking(BaseSkillTrainer):
@@ -28,7 +25,7 @@ class Lockpicking(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        pick_id = FindType(self._LOCKPICK_TYPE, Backpack()) or FindItem()
+        pick_id = find_type(self._LOCKPICK_TYPE)
         if not pick_id:
             logger.warning("Lockpicking: no lockpicks found in backpack.")
             self._window.Element("status_bar").Update(
@@ -36,10 +33,7 @@ class Lockpicking(BaseSkillTrainer):
             )
             return
 
-        box_id = (
-            FindTypesArrayEx(self._BOX_TYPES, [0xFFFF], [Backpack()], True)
-            or FindItem()
-        )
+        box_id = find_first(self._BOX_TYPES, fallback=True)
         if not box_id:
             logger.warning("Lockpicking: no lockbox/chest found in backpack.")
             self._window.Element("status_bar").Update(

@@ -332,10 +332,9 @@ class TrainerTests(TrainerTestCase):
 
         # Tracking uses skill and clicks gump button if gump opens
         self.stealth_mock.UseSkill.reset_mock()
-        self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
+        self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
         try:
             t = Tracking(window)
-            t._stop_event.set()
             t.perform_skill()
         finally:
             self.stealth_mock.GetGumpsCount.side_effect = None
@@ -630,3 +629,13 @@ class TrainerTests(TrainerTestCase):
         elements["skill_session"].Update.assert_called_with("+0.5")
         elements["char_stats"].Update.assert_called_with("102 / 80 / 45 (+2/+0/+0)")
         elements["stat_total"].Update.assert_called_with("227 / 255")
+
+        self.stealth_mock.Dex.return_value = 79
+        self.stealth_mock.Int.return_value = 44
+        hiding._update_stats()
+        elements["char_stats"].Update.assert_called_with("102 / 79 / 44 (+2/-1/-1)")
+        elements["stat_total"].Update.assert_called_with("225 / 255")
+
+        self.stealth_mock.Str.return_value = 99
+        hiding._update_stats()
+        elements["char_stats"].Update.assert_called_with("99 / 79 / 44 (-1/-1/-1)")

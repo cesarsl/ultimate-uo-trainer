@@ -1,14 +1,14 @@
 """Shared control updates for training and in-game selection."""
 
-# Key, initial label, and grid row in the instructions panel.
+# Key, label, row and column in the instructions panel.
 SELECTION_BUTTONS = (
-    ("pick_target", "Pick Target", 1),
-    ("resource_container", "Pick Resource Container", 1),
-    ("bank_resources", "Resources: Use Bank Box", 2),
-    ("output_container", "Pick Output Container", 3),
-    ("bank_output", "Output: Use Bank Box", 4),
+    ("pick_target", "Pick Target", 1, 0),
+    ("resource_container", "Pick Resources", 1, 0),
+    ("bank_resources", "Use Bank", 1, 1),
+    ("output_container", "Pick Output", 2, 0),
+    ("bank_output", "Use Bank", 2, 1),
 )
-SELECTION_KEYS = tuple(key for key, _, _ in SELECTION_BUTTONS)
+SELECTION_KEYS = tuple(key for key, *_ in SELECTION_BUTTONS)
 
 
 def lock_skill_controls(window, locked: bool) -> None:

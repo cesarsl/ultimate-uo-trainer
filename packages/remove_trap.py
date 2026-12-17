@@ -1,10 +1,7 @@
 """Remove Trap skill trainer module."""
 
 from stealth import (
-    Backpack,
     CancelTarget,
-    FindItem,
-    FindTypesArrayEx,
     TargetToObject,
     UseSkill,
     WaitForTarget,
@@ -12,6 +9,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client.inventory import find_first
 
 
 class RemoveTrap(BaseSkillTrainer):
@@ -26,10 +24,7 @@ class RemoveTrap(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        box_id = (
-            FindTypesArrayEx(self._BOX_TYPES, [0xFFFF], [Backpack()], True)
-            or FindItem()
-        )
+        box_id = find_first(self._BOX_TYPES, fallback=True)
         if not box_id:
             logger.warning("Remove Trap: no trapped box found in backpack.")
             self._window.Element("status_bar").Update(

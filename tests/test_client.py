@@ -1,0 +1,107 @@
+"""Regression tests for the shared Stealth search buffer and stack handling."""
+
+from threading import Event
+from unittest.mock import patch
+
+from tests.trainer_support import TrainerTestCase, _make_mock_window
+
+
+class InventoryTests(TrainerTestCase):
+    """Exercise the client boundary with stale, duplicate and replaced serials."""
+
+    def test_stack_scan_survives_an_intervening_search(self):
+        """Use the original serial snapshot even if the next search is for mobiles."""
+        from packages.client import inventory, targeting
+
+        client = self.stealth_mock
+        client.GetFindedList.side_effect = [[0, 1, 1, 2, 3, 4], [7, 8]]
+        client.GetType.side_effect = {1: 0x1BDD, 3: 0x1BF2, 4: 0x1BE0}.__getitem__
+        client.GetQuantity.side_effect = {1: 5, 4: 12}.__getitem__
+        stacks = inventory.stacks(0xCAFE, iter((0x1BDD, 0x1BE0)))
+        self.assertEqual(next(stacks).quantity, 5)
+        self.assertEqual(targeting.mobile_ids(1), (7, 8))
+        self.assertEqual(list(stacks), [inventory.Stack(4, 0x1BE0, 12)])
+
+    def test_tool_search_skips_retired_serials(self):
+        """A retired first tool must not hide another tool in the same bag."""
+        from packages.client.inventory import find_first
+
+        self.stealth_mock.FindTypesArrayEx.return_value = 10
+        self.stealth_mock.GetFindedList.return_value = [10, 11, 12]
+        self.assertEqual(find_first((0x1034,), exclude={10, 11}), 12)
+
+    def test_zero_quantity_does_not_move_an_entire_stack(self):
+        """Never pass an empty request to Stealth as a whole-stack transfer."""
+        from packages.client.inventory import move_stack
+
+        self.assertFalse(move_stack(1, 0, 2, stop_event=Event()))
+        self.stealth_mock.MoveItem.assert_not_called()
+
+    def test_unconfirmed_refill_stops_without_retrying(self):
+        """An accepted but partial transfer must not count as a full batch."""
+        from packages.crafting import Carpentry
+
+        window, elements = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._resource_container_id = 0xCAFE
+        client = self.stealth_mock
+        client.GetFindedList.return_value = [0xA001]
+        client.GetType.return_value = 0x1BD7
+        client.GetQuantity.return_value = 9
+        client.FindFullQuantity.side_effect = lambda: 4 if client.MoveItem.called else 0
+        with patch.object(trainer._stop_event, "wait", return_value=False):
+            self.assertEqual(trainer._refill_resources((0x1BD7,)), 0)
+        client.MoveItem.assert_called_once_with(0xA001, 9, 0xAAAA, 0, 0, 0)
+        self.assertTrue(trainer._stop_event.is_set())
+        self.assertIn(
+            "confirm receipt", elements["status_bar"].Update.call_args.args[0]
+        )
+
+    def test_last_output_can_disappear_into_trash(self):
+        """A missing graphic after depositing the last unit means zero remaining."""
+        from packages.client.inventory import move_stack
+
+        self.stealth_mock.FindTypeEx.side_effect = [0xA001, 0]
+        self.stealth_mock.FindFullQuantity.side_effect = [1]
+        stop = Event()
+        with patch.object(stop, "wait", return_value=False):
+            self.assertTrue(
+                move_stack(0xA001, 1, 0xCAFE, graphic=0x0B5E, stop_event=stop)
+            )
+
+
+class ClientTests(TrainerTestCase):
+    """Exercise shared character readings and dialog handling."""
+
+    def test_progress_uses_real_skill_and_handles_missing_cap(self):
+        """Temporary bonuses must not advance the training progress bar."""
+        from packages.client.character import skill_stats
+
+        self.stealth_mock.GetSkillCurrentValue.return_value = 80
+        self.assertEqual(skill_stats("Carpentry").progress, 50)
+        self.stealth_mock.GetSkillCap.return_value = 0
+        self.assertEqual(skill_stats("Carpentry").progress, 0)
+
+    def test_tracking_cancelled_during_wait(self):
+        """Stopping while the dialog opens must suppress the button click."""
+        from packages.tracking import Tracking
+
+        window, _ = _make_mock_window()
+        trainer = Tracking(window)
+        self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
+        with patch.object(
+            self.stealth_mock.UseSkill, "side_effect", lambda _: trainer.terminate()
+        ):
+            trainer.perform_skill()
+        self.stealth_mock.NumGumpButton.assert_not_called()
+
+    def test_dialog_retains_text_when_full_lines_fail(self):
+        """One unavailable text API must not hide a resource shortage."""
+        from packages.crafting.gumps import CraftGump
+
+        self.stealth_mock.GetGumpTextLines.return_value = [
+            "You do not have sufficient wood to make that."
+        ]
+        dialog = CraftGump()
+        with patch("packages.client.gumps.GetGumpFullLines", side_effect=OSError):
+            self.assertTrue(dialog.has_resource_shortage(dialog.craft_gump_text(0)))

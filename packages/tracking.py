@@ -1,8 +1,9 @@
 """Tracking skill trainer module."""
 
-from stealth import GetGumpsCount, NumGumpButton, UseSkill
+from stealth import UseSkill
 
 from packages.base import BaseSkillTrainer
+from packages.client import gumps
 
 
 class Tracking(BaseSkillTrainer):
@@ -13,8 +14,8 @@ class Tracking(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        before = GetGumpsCount()
+        before = gumps.count()
         UseSkill(self._skill)
-        self._stop_event.wait(0.3)
-        if GetGumpsCount() > before:
-            NumGumpButton(GetGumpsCount() - 1, 1)
+        index = gumps.wait_for_last(self._stop_event, 0.3, minimum=before + 1)
+        if index is not None:
+            gumps.click(index, 1, self._stop_event)

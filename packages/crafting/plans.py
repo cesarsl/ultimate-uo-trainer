@@ -9,6 +9,9 @@ from packages.servuo_data import (
 from .materials import BOARD_TYPES, LOG_TYPES
 from .trainer import make_crafting_trainer
 
+# ServUO board recipes also accept flipped boards and both log graphics.
+_WOOD_ALTERNATIVES = (*BOARD_TYPES[1:], *LOG_TYPES)
+
 # Recipe ranges, button IDs, output graphics, and material graphics are loaded
 # from the pinned ServUO catalog. The item classes here define the trainer plan.
 Alchemy = make_crafting_trainer(
@@ -49,7 +52,12 @@ Blacksmithy = make_crafting_trainer(
 BowcraftFletching = make_crafting_trainer(
     "Bowcraft/Fletching",
     tool_types=servuo_craft_tool_types("Bowcraft/Fletching", [0x1022, 0x1023]),
-    resource_types=servuo_craft_resource_types("Bowcraft/Fletching"),
+    resource_types=(
+        *servuo_craft_resource_types("Bowcraft/Fletching"),
+        *_WOOD_ALTERNATIVES,
+    ),
+    resource_aliases={BOARD_TYPES[0]: _WOOD_ALTERNATIVES},
+    convert_logs_to_boards=True,
     recipes=servuo_craft_plan(
         "Bowcraft/Fletching",
         (
@@ -78,13 +86,8 @@ Carpentry = make_crafting_trainer(
             0x1031,
         ],
     ),
-    # ServUO accepts Log as an alternative to Board when crafting.
-    resource_types=(
-        *servuo_craft_resource_types("Carpentry"),
-        *BOARD_TYPES[1:],
-        *LOG_TYPES,
-    ),
-    resource_aliases={BOARD_TYPES[0]: (*BOARD_TYPES[1:], *LOG_TYPES)},
+    resource_types=(*servuo_craft_resource_types("Carpentry"), *_WOOD_ALTERNATIVES),
+    resource_aliases={BOARD_TYPES[0]: _WOOD_ALTERNATIVES},
     convert_logs_to_boards=True,
     recipes=servuo_craft_plan(
         "Carpentry",

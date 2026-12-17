@@ -1,17 +1,11 @@
 """Gathering skill trainer module."""
 
 from stealth import (
-    Backpack,
     CancelTarget,
-    FindTypesArrayEx,
     GetStaticTilesArray,
-    GetType,
     GetX,
     GetY,
     GetZ,
-    LhandLayer,
-    ObjAtLayer,
-    RhandLayer,
     Self,
     TargetToXYZ,
     UseObject,
@@ -22,6 +16,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client.inventory import equipped, find_first
 
 
 class GatheringTrainer(BaseSkillTrainer):
@@ -37,11 +32,7 @@ class GatheringTrainer(BaseSkillTrainer):
         self._tool_id = 0
 
     def _find_tool(self) -> int:
-        for layer in (RhandLayer(), LhandLayer()):
-            item_id = ObjAtLayer(layer)
-            if item_id and GetType(item_id) in self._TOOL_TYPES:
-                return item_id
-        return FindTypesArrayEx(self._TOOL_TYPES, [0xFFFF], [Backpack()], True)
+        return equipped(self._TOOL_TYPES) or find_first(self._TOOL_TYPES)
 
     def _target_coordinates(self):
         me = Self()

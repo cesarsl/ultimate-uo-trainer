@@ -1,9 +1,10 @@
 """Stealth Skill skill trainer module."""
 
-from stealth import GetSkillValue, Hidden, UseSkill
+from stealth import Hidden, UseSkill
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client import character
 
 
 class StealthSkill(BaseSkillTrainer):
@@ -17,7 +18,7 @@ class StealthSkill(BaseSkillTrainer):
     def _can_continue(self) -> bool:
         if not super()._can_continue():
             return False
-        hiding_val = float(GetSkillValue("Hiding"))
+        hiding_val = character.skill_value("Hiding")
         if hiding_val < self._MIN_HIDING_SKILL:
             logger.warning(
                 "Stopping %s: Hiding must be at least %.1f (currently %.1f).",

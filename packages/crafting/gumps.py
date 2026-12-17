@@ -3,13 +3,7 @@
 import html
 import re
 
-from stealth import (
-    GetClilocByID,
-    GetGumpFullLines,
-    GetGumpTextLines,
-)
-
-from logger import logger
+from packages.client import gumps
 
 
 class CraftGump:
@@ -34,14 +28,7 @@ class CraftGump:
 
     def craft_gump_text(self, gump_index: int) -> str:
         """Return normalized text from the current craft gump."""
-        try:
-            lines = list(GetGumpFullLines(gump_index) or [])
-            lines.extend(GetGumpTextLines(gump_index) or [])
-        except (AttributeError, OSError, RuntimeError, TypeError, ValueError) as exc:
-            logger.debug("Could not read craft gump text: %s", exc)
-            return ""
-
-        return self._normalize_message(" ".join(str(line) for line in lines))
+        return self._normalize_message(gumps.text(gump_index))
 
     @staticmethod
     def _normalize_message(text: str) -> str:
@@ -60,22 +47,8 @@ class CraftGump:
             messages = set()
             for cliloc_id, fallback in self._NO_RESOURCE_MESSAGES:
                 messages.add(self._normalize_message(fallback))
-                try:
-                    localized = GetClilocByID(cliloc_id, [])
-                except (
-                    AttributeError,
-                    OSError,
-                    RuntimeError,
-                    TypeError,
-                    ValueError,
-                ) as exc:
-                    logger.debug(
-                        "Could not load craft shortage cliloc %d: %s",
-                        cliloc_id,
-                        exc,
-                    )
-                    continue
-                if isinstance(localized, str) and localized:
+                localized = gumps.localized_text(cliloc_id)
+                if localized:
                     messages.add(self._normalize_message(localized))
             self._resource_shortage_messages = tuple(sorted(messages))
         return self._resource_shortage_messages

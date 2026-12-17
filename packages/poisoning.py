@@ -1,10 +1,7 @@
 """Poisoning skill trainer module."""
 
 from stealth import (
-    Backpack,
     CancelTarget,
-    FindItem,
-    FindType,
     TargetToObject,
     UseSkill,
     WaitForTarget,
@@ -12,6 +9,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import TargetedItemTrainer
+from packages.client.inventory import find_type
 
 
 class Poisoning(TargetedItemTrainer):
@@ -24,7 +22,7 @@ class Poisoning(TargetedItemTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        potion_id = FindType(self._POISON_TYPE, Backpack()) or FindItem()
+        potion_id = find_type(self._POISON_TYPE)
         if not potion_id:
             logger.warning("Poisoning: no poison potion found in backpack.")
             self._window.Element("status_bar").Update(

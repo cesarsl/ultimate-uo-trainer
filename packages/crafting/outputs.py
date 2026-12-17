@@ -2,18 +2,15 @@
 
 from stealth import (
     Backpack,
-    FindTypeEx,
-    GetFindedList,
     GetQuantity,
     GetType,
     IsContainer,
-    MaxWeight,
-    Weight,
 )
 
 from logger import logger
+from packages.client import character
+from packages.client.inventory import find_ids, move_stack
 
-from .inventory import find_ids, move_stack
 from .materials import WEIGHT_LIMIT_RATIO
 
 
@@ -75,8 +72,7 @@ class OutputTracking:
             or "no exact searches"
         )
         try:
-            FindTypeEx(0xFFFF, 0xFFFF, Backpack(), True)
-            item_ids = tuple(int(item_id) for item_id in GetFindedList() or [])
+            item_ids = find_ids(Backpack())
             output_items = []
             for item_id in item_ids:
                 if not item_id:
@@ -127,9 +123,9 @@ class OutputTracking:
         """Deposit tracked crafted quantities at the weight or capacity limit."""
         if self._stop_event.is_set():
             return False
-        max_weight = int(MaxWeight())
+        max_weight = character.max_weight()
         if not force and (
-            max_weight <= 0 or Weight() < max_weight * WEIGHT_LIMIT_RATIO
+            max_weight <= 0 or character.weight() < max_weight * WEIGHT_LIMIT_RATIO
         ):
             return False
 
@@ -162,14 +158,22 @@ class OutputTracking:
         for item_id, amount in list(self._pending_outputs.items()):
             if self._stop_event.is_set():
                 return False
-            if not move_stack(item_id, amount, self._output_container_id):
-                self._stop_crafting(f"could not deposit crafted item 0x{item_id:X}")
+            graphic, _ = self._observed_outputs[item_id]
+            if not move_stack(
+                item_id,
+                amount,
+                self._output_container_id,
+                graphic=graphic,
+                stop_event=self._stop_event,
+            ):
+                if not self._stop_event.is_set():
+                    self._stop_crafting(
+                        f"could not confirm deposit of crafted item 0x{item_id:X}"
+                    )
                 return False
             self._pending_outputs.pop(item_id, None)
-            if self._stop_event.wait(0.3):
-                return False
 
-        if max_weight > 0 and Weight() >= max_weight * WEIGHT_LIMIT_RATIO:
+        if max_weight > 0 and character.weight() >= max_weight * WEIGHT_LIMIT_RATIO:
             self._set_status(
                 f"{self._skill}: crafted items deposited; backpack remains at 80%"
             )

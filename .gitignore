@@ -10,6 +10,7 @@ hotkeys.py
 stealth.py
 py_stealth/
 .uuot_state.json
+/logs/
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/

@@ -1,22 +1,12 @@
 """Coordinate the trainer window and the active skill session."""
 
-from stealth import (
-    CharName,
-    Dex,
-    GetSkillCap,
-    GetSkillCurrentValue,
-    GetSkillValue,
-    Int,
-    Str,
-)
-
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
 from gui.controls import set_training
 from gui.model import TrainerWindow
 from gui.selection import ClientSelection
 from gui.settings import Settings
 from logger import logger
-from packages.base import get_stat_cap
+from packages.client import character
 from packages.registry import (
     SKILL_TRAINERS,
     load_skill_info,
@@ -37,11 +27,11 @@ class UltimateUOTrainer:
         ]
         self._window.Element("skill_combo").Update(values=choices)
         self._window.Element("status_bar").Update("Ready")
-        self._window.Element("char_name").Update(CharName())
-        s_val, d_val, i_val = int(Str()), int(Dex()), int(Int())
+        self._window.Element("char_name").Update(character.name())
+        s_val, d_val, i_val = character.attributes()
         self._window.Element("char_stats").Update(f"{s_val} / {d_val} / {i_val}")
         self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {get_stat_cap()}"
+            f"{s_val + d_val + i_val} / {character.stat_cap()}"
         )
         self._thread = None
         self.selection = ClientSelection(self._window, self._is_running)
@@ -63,9 +53,9 @@ class UltimateUOTrainer:
         self._show_skill(choice)
 
     def _show_skill(self, choice: str) -> None:
-        value = float(GetSkillValue(choice)) if choice != CHOOSE_SKILL else 0.0
-        self._update_requirements(choice, value)
-        self._update_info(choice, value)
+        stats = character.skill_stats(choice) if choice != CHOOSE_SKILL else None
+        self._update_requirements(choice, stats.real if stats else 0.0)
+        self._update_info(choice, stats)
         self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
         self.selection.show_for(choice)
 
@@ -123,28 +113,38 @@ class UltimateUOTrainer:
     def _update_requirements(self, skill: str, value: float) -> None:
         rows = training_plan(skill)
         requirements = TEXTS["default_requirements"]
+        details = ""
         if skill != CHOOSE_SKILL:
-            requirements = self._skills_info[skill.casefold()]["requirements"]
+            raw = self._skills_info[skill.casefold()]["requirements"]
             if rows:
-                requirements = requirements.partition("\n\nSkill brackets:")[0]
+                raw = raw.partition("\n\nSkill brackets:")[0]
+            lines = [line.lstrip("* ").strip() for line in raw.splitlines()]
+            essentials = [
+                line
+                for line in lines
+                if line not in {"", "You", "Your time"}
+                and not line.startswith("Recipes are selected automatically")
+            ]
+            requirements = "\n".join(essentials) or "No setup needed."
             if supports_containers(skill):
-                requirements += TEXTS["crafting_requirements"]
+                details = TEXTS["crafting_requirements"]
+                if rows:
+                    details = "Recipes are selected automatically.\n\n" + details
+                if skill == "Carpentry":
+                    details += '\n\nIn your pack, "straw chair" appears as "chair".'
 
-        self._window.Element("requirements_text").Update(requirements)
+        self._window.Element("requirements_text").Update(requirements, details=details)
         self._window.Element("training_plan").Update(rows=rows, skill_value=value)
 
-    def _update_info(self, skill: str, real: float) -> None:
-        if skill != CHOOSE_SKILL:
+    def _update_info(self, skill: str, stats) -> None:
+        if stats is not None:
             self._window.Element("skill_flag").Update(
                 filename=self._skills_info[skill.casefold()].get("flag"),
             )
-            cap = float(GetSkillCap(skill))
-            pct = min(100.0, (real / cap) * 100.0) if cap > 0 else 0.0
-            current_val = float(GetSkillCurrentValue(skill))
-            self._window.Element("skill_current").Update(f"{current_val:.1f}")
-            self._window.Element("skill_real").Update(f"{real:.1f}")
-            self._window.Element("skill_cap").Update(f"{cap:.1f}")
-            self._window.Element("skill_progress").Update(pct)
+            self._window.Element("skill_current").Update(f"{stats.current:.1f}")
+            self._window.Element("skill_real").Update(f"{stats.real:.1f}")
+            self._window.Element("skill_cap").Update(f"{stats.cap:.1f}")
+            self._window.Element("skill_progress").Update(stats.progress)
         else:
             self._window.Element("skill_flag").Update(
                 filename=IMAGES.get("default_flag"),

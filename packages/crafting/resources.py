@@ -3,24 +3,18 @@
 from stealth import (
     Backpack,
     CancelTarget,
-    FindTypesArrayEx,
-    GetFindedList,
     GetQuantity,
     GetType,
     IsContainer,
-    LhandLayer,
-    MaxWeight,
-    ObjAtLayer,
-    RhandLayer,
     TargetToObject,
     UseObject,
     WaitForTarget,
-    Weight,
 )
 
-from logger import logger
+from logger import log_event, logger
+from packages.client import character
+from packages.client.inventory import equipped, find_ids, matches, move_stack, stacks
 
-from .inventory import find_ids, move_stack, stacks
 from .materials import (
     BOARD_TYPES,
     DEFAULT_RESOURCE_WEIGHT,
@@ -65,41 +59,11 @@ class ResourceRefill:
 
     def _find_log_cutting_tool(self) -> int:
         """Find an axe already in hand or the backpack; never pull one from storage."""
-        for layer in (RhandLayer(), LhandLayer()):
-            item_id = ObjAtLayer(layer)
-            if not item_id:
-                continue
-            try:
-                if int(GetType(item_id)) in LOG_CUTTER_TYPES:
-                    return int(item_id)
-            except (
-                AttributeError,
-                KeyError,
-                OSError,
-                RuntimeError,
-                TypeError,
-                ValueError,
-            ):
-                continue
-
-        found = FindTypesArrayEx(list(LOG_CUTTER_TYPES), [0xFFFF], [Backpack()], True)
-        candidates = ([int(found)] if found else []) + [
-            int(item) for item in GetFindedList() or [] if item
-        ]
-        for item_id in dict.fromkeys(candidates):
-            try:
-                if int(GetType(item_id)) in LOG_CUTTER_TYPES:
-                    return item_id
-            except (
-                AttributeError,
-                KeyError,
-                OSError,
-                RuntimeError,
-                TypeError,
-                ValueError,
-            ):
-                continue
-        return 0
+        held = equipped(LOG_CUTTER_TYPES)
+        if held:
+            return held
+        candidates = find_ids(Backpack(), LOG_CUTTER_TYPES, include_first=True)
+        return next((item for item in candidates if matches(item, LOG_CUTTER_TYPES)), 0)
 
     def _convert_retrieved_logs(self, log_types, axe_id: int) -> bool:
         """Convert newly retrieved log stacks and verify each board result."""
@@ -140,6 +104,14 @@ class ResourceRefill:
                         log_amount,
                     )
                     return False
+                log_event(
+                    "craft.logs_converted",
+                    "%s: converted %d logs to boards",
+                    self._skill,
+                    log_amount,
+                    logs=log_amount,
+                    boards_gained=boards_after - boards_before,
+                )
         return True
 
     def _refill_capacity(self, max_weight: float, weight_per_craft: float) -> int:
@@ -147,12 +119,27 @@ class ResourceRefill:
         if weight_per_craft <= 0:
             return 0
         target = max_weight * RESOURCE_REFILL_TARGET_RATIO
-        room = max(0.0, target - float(Weight()))
+        current = character.weight()
+        room = max(0.0, target - current)
         if room + 1e-9 < weight_per_craft and self._pending_outputs:
             if not self._deposit_outputs_if_overweight(force=True):
                 return 0
-            room = max(0.0, target - float(Weight()))
+            current = character.weight()
+            room = max(0.0, target - current)
         crafts = int((room + 1e-9) / weight_per_craft)
+        log_event(
+            "craft.capacity",
+            "%s: weight %.1f/%.1f, room for %d crafts",
+            self._skill,
+            current,
+            max_weight,
+            crafts,
+            weight=current,
+            maximum=max_weight,
+            target=target,
+            weight_per_craft=weight_per_craft,
+            crafts=crafts,
+        )
         if not crafts:
             self._stop_crafting(
                 f"refill needs {weight_per_craft:.1f} weight; only {room:.1f} "
@@ -197,8 +184,20 @@ class ResourceRefill:
             )
             return {}
         quantities = {}
-        for _, graphic, amount in source_items:
-            quantities[graphic] = quantities.get(graphic, 0) + amount
+        for stack in source_items:
+            quantities[stack.graphic] = (
+                quantities.get(stack.graphic, 0) + stack.quantity
+            )
+        stock = {hex(graphic): amount for graphic, amount in quantities.items()}
+        log_event(
+            "craft.stock",
+            "%s: materials in 0x%X: %s",
+            self._skill,
+            self._resource_container_id,
+            stock,
+            container=hex(self._resource_container_id),
+            quantities=stock,
+        )
         return quantities
 
     def _log_conversion(self, source_types):
@@ -239,7 +238,7 @@ class ResourceRefill:
         stock = self._source_quantities(tuple(resource_types))
         if not stock:
             return 0
-        max_weight = float(MaxWeight())
+        max_weight = character.max_weight()
         remaining_limit = RESOURCE_REFILL_LIMIT
         conversion_axe, convertible_log_types = 0, set()
         needs = {}
@@ -271,8 +270,7 @@ class ResourceRefill:
                 stack = next(stacks(self._resource_container_id, (item_type,)), None)
                 if stack is None:
                     break
-                source_stack, _, quantity = stack
-                amount = min(quantity, available, remaining_limit)
+                amount = min(stack.quantity, available, remaining_limit)
 
                 if max_weight > 0:
                     ratio = (
@@ -280,25 +278,29 @@ class ResourceRefill:
                         if item_type in convertible_log_types
                         else RESOURCE_REFILL_TARGET_RATIO
                     )
-                    room = max(0.0, max_weight * ratio - float(Weight()))
+                    room = max(0.0, max_weight * ratio - character.weight())
                     amount = min(amount, int((room + 1e-9) / unit_weight))
                 if amount <= 0:
                     break
 
-                if not move_stack(source_stack, amount, Backpack()):
-                    self._stop_crafting(
-                        f"could not move {amount} of type 0x{item_type:04X} "
-                        f"from 0x{self._resource_container_id:X}; "
-                        "check access and space"
-                    )
+                if not move_stack(
+                    stack.serial,
+                    amount,
+                    Backpack(),
+                    graphic=item_type,
+                    stop_event=self._stop_event,
+                ):
+                    if not self._stop_event.is_set():
+                        self._stop_crafting(
+                            f"could not confirm receipt of {amount} of type "
+                            f"0x{item_type:04X}; check backpack and container"
+                        )
                     return moved
                 moved += amount
                 available -= amount
                 remaining_limit -= amount
                 if needed_resource is not None:
                     needs[needed_resource] -= amount
-                if self._stop_event.wait(0.3):
-                    break
                 if (
                     item_type in convertible_log_types
                     and not self._convert_retrieved_logs((item_type,), conversion_axe)

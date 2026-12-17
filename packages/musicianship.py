@@ -1,9 +1,10 @@
 """Musicianship skill trainer module."""
 
-from stealth import Backpack, FindItem, FindTypesArrayEx, GetName, UseObject
+from stealth import GetName, UseObject
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client.inventory import find_first
 
 
 class Musicianship(BaseSkillTrainer):
@@ -27,13 +28,7 @@ class Musicianship(BaseSkillTrainer):
         self._instrument_id = 0
 
     def _find_instrument(self) -> int:
-        found = FindTypesArrayEx(
-            self._INSTRUMENT_TYPES,
-            [0xFFFF],
-            [Backpack()],
-            True,
-        )
-        return found or FindItem()
+        return find_first(self._INSTRUMENT_TYPES, fallback=True)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

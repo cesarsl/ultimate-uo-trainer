@@ -100,6 +100,33 @@ class CraftingTests(TrainerTestCase):
         )
         self.assertTrue(no_tool._stop_event.is_set())
 
+    def test_bowcraft_reselects_bow_after_shortage_at_bracket_change(self):
+        """A shortage on the first Bow must not repeat the last Shaft."""
+        from packages.crafting import BowcraftFletching
+
+        window, _ = _make_mock_window()
+        trainer = BowcraftFletching(window)
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        trainer._refill_resources = MagicMock(return_value=7)
+        client = self.stealth_mock
+        client.GetType.return_value = trainer._TOOL_TYPES[0]
+        client.GetGumpsCount.side_effect = [0, 1, 1] * 3 + [0, 1]
+        trainer._current = 39.9
+        trainer.perform_skill()
+
+        trainer._current = 40.2
+        client.GetGumpFullLines.return_value = [
+            "You do not have sufficient wood to make that."
+        ]
+        trainer.perform_skill()
+        trainer._refill_resources.assert_called_once()
+        client.GetGumpFullLines.return_value = []
+        trainer.perform_skill()
+        trainer.perform_skill()
+
+        buttons = [call.args[1] for call in client.NumGumpButton.call_args_list]
+        self.assertEqual(buttons, [1, 16, 15, 2, 15, 2, 21])
+
     def test_crafting_recipe_labels_match_servuo_menu_names(self):
         """Verify craft labels, skill thresholds, and setup notes."""
         catalog_path = ROOT_DIR / "assets/metadata/servuo_trainer_catalog.json"
@@ -154,6 +181,7 @@ class CraftingTests(TrainerTestCase):
         trainer = Carpentry(window)
         trainer._resource_container_id = 0xCAFE
         self.stealth_mock.ObjAtLayer.return_value = 0
+        self.stealth_mock.GetParent.side_effect = [0xCAFE, 0xAAAA]
         self.stealth_mock.FindTypesArrayEx.side_effect = (
             lambda _types, _colors, containers, _recursive: (
                 0 if containers[0] == 0xAAAA else 0xA002
@@ -220,7 +248,7 @@ class CraftingTests(TrainerTestCase):
 
         self.assertTrue(trainer._stop_event.is_set())
         elements["status_bar"].Update.assert_called_with(
-            "Carpentry: out of resources for Foot Stool; trainer stopped"
+            "Carpentry: no source for Foot Stool; click Pick Resources or Use Bank"
         )
         self.stealth_mock.GetGumpFullLines.assert_called_once_with(0)
 
@@ -241,7 +269,7 @@ class CraftingTests(TrainerTestCase):
                 self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
                 self.stealth_mock.GetGumpFullLines.return_value = [text]
                 with unittest.mock.patch(
-                    "packages.crafting.gumps.GetClilocByID",
+                    "packages.client.gumps.GetClilocByID",
                     side_effect=lambda key, _args, text=text, cliloc_id=cliloc_id: (
                         f"<b>{text.upper()}</b>" if key == cliloc_id else None
                     ),
@@ -267,6 +295,7 @@ class CraftingTests(TrainerTestCase):
         """Withdraw known materials from the selected container on shortage."""
         from packages.crafting import Carpentry
 
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 500]
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
         trainer._current = 25.0
@@ -305,6 +334,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.GetFindedList.return_value = [0xA001]
         self.stealth_mock.GetType.return_value = 0x0B5E
         self.stealth_mock.GetQuantity.return_value = 1
+        self.stealth_mock.FindFullQuantity.side_effect = [1, 0]
         self.stealth_mock.Weight.return_value = 85
         self.stealth_mock.MaxWeight.return_value = 100
 
@@ -347,6 +377,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.return_value = 74.1
         item_types = {0xA001: 0x0F7A, 0xA002: 0x0F7B}
         quantities = {0xA001: 4, 0xA002: 4}
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 4, 0, 4]
         self.stealth_mock.GetFindedList.return_value = list(item_types)
         self.stealth_mock.GetType.side_effect = item_types.__getitem__
         self.stealth_mock.GetQuantity.side_effect = quantities.__getitem__
@@ -377,6 +408,7 @@ class CraftingTests(TrainerTestCase):
             "Your backpack can't hold anything else."
         ]
         trainer._pending_outputs[0xA001] = 2
+        self.stealth_mock.FindFullQuantity.side_effect = [5, 3]
         trainer._observed_outputs[0xA001] = (0x0B5E, 5)
         self.stealth_mock.GetFindedList.return_value = [0xA001]
         self.stealth_mock.GetType.return_value = 0x0B5E
@@ -441,6 +473,7 @@ class CraftingTests(TrainerTestCase):
         trainer._current = 25.0
         trainer._output_container_id = 0xCAFE
         before = {0xA001: (0x0B5E, 10)}
+        self.stealth_mock.FindFullQuantity.side_effect = [14, 10]
         item_types = {0xA001: 0x0B5E, 0xA002: 0x1EB1, 0xA003: 0x1B7A}
         quantities = {0xA001: 14, 0xA002: 2, 0xA003: 1}
         self.stealth_mock.FindTypesArrayEx.return_value = 0xA001
@@ -464,6 +497,7 @@ class CraftingTests(TrainerTestCase):
         trainer = Carpentry(window)
         trainer._output_container_id = 0xCAFE
         trainer._pending_outputs[0xA001] = 4
+        self.stealth_mock.FindFullQuantity.side_effect = [4, 0]
         trainer._observed_outputs[0xA001] = (0x0B5E, 4)
         self.stealth_mock.GetFindedList.return_value = [0xA001]
         self.stealth_mock.GetType.return_value = 0x0B5E

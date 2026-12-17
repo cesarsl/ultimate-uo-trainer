@@ -1,10 +1,7 @@
 """Healing skill trainer module."""
 
 from stealth import (
-    Backpack,
     CancelTarget,
-    FindItem,
-    FindType,
     Self,
     TargetToObject,
     UseObject,
@@ -13,6 +10,7 @@ from stealth import (
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client.inventory import find_type
 
 
 class Healing(BaseSkillTrainer):
@@ -25,7 +23,7 @@ class Healing(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        bandage_id = FindType(self._BANDAGE_TYPE, Backpack()) or FindItem()
+        bandage_id = find_type(self._BANDAGE_TYPE)
         if not bandage_id:
             logger.warning("Healing: no bandages found in backpack.")
             self._window.Element("status_bar").Update(

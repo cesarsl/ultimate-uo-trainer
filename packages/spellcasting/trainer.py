@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from stealth import CancelTarget, Cast, Mana, MaxMana, UseSkill, WaitTargetSelf
+from stealth import CancelTarget, Cast, UseSkill, WaitTargetSelf
 
 from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client import character
 from packages.servuo_data import SpellBracket, servuo_spell_plan
 
 
@@ -23,9 +24,9 @@ class SpellCasterTrainer(BaseSkillTrainer):
     def perform_skill(self) -> None:
         """Queue self-targeting only when the selected spell needs it."""
         spell = self._select_spell()
-        current_mana = Mana()
+        current_mana = character.mana()
         if current_mana < spell.mana_cost:
-            maximum = MaxMana()
+            maximum = character.max_mana()
             logger.info(
                 "%s: low mana (%d/%d) for %s, meditating.",
                 self._skill,
