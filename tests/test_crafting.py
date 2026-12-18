@@ -100,12 +100,40 @@ class CraftingTests(TrainerTestCase):
         )
         self.assertTrue(no_tool._stop_event.is_set())
 
+    def test_blacksmithy_refills_before_selecting_buckler(self):
+        """Nine ingots cannot make a Buckler; fetch a batch before using the tool."""
+        from packages.crafting import Blacksmithy
+
+        window, _ = _make_mock_window()
+        trainer = Blacksmithy(window)
+        trainer._current = 0.0
+        trainer._resource_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.GetFindedList.return_value = [0xA001]
+        client.GetType.return_value = 0x1BF2
+        client.GetQuantity.return_value = 500
+        client.FindFullQuantity.side_effect = [9, 9, 509, 509]
+
+        trainer.perform_skill()
+        client.MoveItem.assert_called_once_with(0xA001, 500, 0xAAAA, 0, 0, 0)
+        client.UseObject.assert_not_called()
+        client.NumGumpButton.assert_not_called()
+
+        client.GetType.return_value = trainer._TOOL_TYPES[0]
+        client.GetGumpsCount.side_effect = [0, 1, 1]
+        trainer.perform_skill()
+        buttons = [c.args[1] for c in client.NumGumpButton.call_args_list]
+        self.assertEqual(buttons, [15, 2])
+        client.MoveItem.assert_called_once()
+
     def test_bowcraft_reselects_bow_after_shortage_at_bracket_change(self):
         """A shortage on the first Bow must not repeat the last Shaft."""
         from packages.crafting import BowcraftFletching
 
         window, _ = _make_mock_window()
         trainer = BowcraftFletching(window)
+        trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._refill_resources = MagicMock(return_value=7)
         client = self.stealth_mock
@@ -254,9 +282,10 @@ class CraftingTests(TrainerTestCase):
 
     def test_crafting_recognizes_localized_material_shortages(self):
         """Use client Cliloc text for specific shortages, with English fallback."""
-        from packages.crafting import Carpentry, Tailoring
+        from packages.crafting import Blacksmithy, Carpentry, Tailoring
 
         cases = (
+            (Blacksmithy, 1044037, "Il vous faut plus de métal."),
             (Carpentry, 1044351, "Il vous faut plus de bois."),
             (Tailoring, 1044287, "Il vous faut plus de tissu."),
             (Tailoring, 1044463, "Il vous faut plus de cuir."),
@@ -365,6 +394,51 @@ class CraftingTests(TrainerTestCase):
         trainer._record_crafted_outputs(late_output, (output_type,))
 
         self.assertEqual(trainer._pending_outputs, {0xA001: 1})
+
+    def test_cap_deposits_pending_and_late_products_below_weight_limit(self):
+        """Include a late Buckler but leave the pre-session Buckler alone."""
+        from packages.crafting import Blacksmithy
+
+        window, elements = _make_mock_window()
+        trainer = Blacksmithy(window)
+        trainer._output_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.GetType.return_value = 0x1B73
+        client.GetFindedList.return_value = [1, 2]
+        trainer._record_crafted_outputs({1: (0x1B73, 1)}, (0x1B73,))
+        client.MoveItem.assert_not_called()
+
+        client.GetFindedList.return_value = [1, 2, 3]
+        client.FindFullQuantity.side_effect = [3, 2, 2, 1]
+        client.GetSkillValue.return_value = 100.0
+        self.assertFalse(trainer._wait_cooldown())
+        self.assertEqual(
+            client.MoveItem.call_args_list,
+            [unittest.mock.call(i, 1, 0xCAFE, 0, 0, 0) for i in (2, 3)],
+        )
+        self.assertFalse(trainer._pending_outputs)
+        self.assertIn("reached cap", elements["status_bar"].Update.call_args.args[0])
+
+    def test_cap_keeps_final_transfer_failure_visible(self):
+        """Do not overwrite a failed final deposit with the normal cap summary."""
+        from packages.crafting import Carpentry
+
+        window, elements = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._output_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.GetType.return_value = 0x0B5E
+        client.GetFindedList.return_value = [1, 2]
+        trainer._record_crafted_outputs({}, (0x0B5E,))
+        client.FindFullQuantity.side_effect = lambda: 2
+        client.GetSkillValue.return_value = 100.0
+        self.assertFalse(trainer._wait_cooldown())
+        client.MoveItem.assert_called_once()
+        self.assertIn(
+            "could not confirm deposit", elements["status_bar"].Update.call_args.args[0]
+        )
 
     def test_crafting_refill_keeps_moving_fractional_weight_materials(self):
         """Do not stop when sub-one-weight ingredients still fit."""

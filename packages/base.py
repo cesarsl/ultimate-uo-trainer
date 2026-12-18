@@ -150,6 +150,9 @@ class BaseSkillTrainer(threading.Thread):
                 TargetToObject(Self())
             self._last_heal_time = now
 
+    def _on_skill_cap(self) -> None:
+        """Finish skill-specific work before the session stops at cap."""
+
     def _can_continue(self) -> bool:
         if not character.connected():
             logger.warning("Stopping %s: character disconnected.", self._skill)
@@ -177,6 +180,9 @@ class BaseSkillTrainer(threading.Thread):
                 "session.cap", "%s reached cap (%.1f).", self._skill, self._cap,
                 cap=self._cap,
             )
+            self._on_skill_cap()
+            if self._stop_event.is_set():
+                return False
             return self._stop_with_status(
                 f"{self._skill} reached cap ({self._cap:.1f}) "
                 f"({self._session_summary()})"

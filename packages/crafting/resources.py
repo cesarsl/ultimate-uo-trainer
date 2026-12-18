@@ -18,12 +18,13 @@ from packages.client.inventory import equipped, find_ids, matches, move_stack, s
 from .materials import (
     BOARD_TYPES,
     DEFAULT_RESOURCE_WEIGHT,
-    LOG_CONVERSION_TEMP_RATIO,
     LOG_CUTTER_TYPES,
     LOG_TYPES,
     RESOURCE_REFILL_LIMIT,
     RESOURCE_REFILL_TARGET_RATIO,
     RESOURCE_WEIGHT_PER_UNIT,
+    SINGLE_CRAFT_LIMIT_RATIO,
+    WEIGHT_LIMIT_RATIO,
 )
 
 
@@ -127,6 +128,11 @@ class ResourceRefill:
             current = character.weight()
             room = max(0.0, target - current)
         crafts = int((room + 1e-9) / weight_per_craft)
+        if not crafts:
+            # A heavy base load can still support one recipe, never a full batch.
+            target = max_weight * SINGLE_CRAFT_LIMIT_RATIO
+            room = max(0.0, target - current)
+            crafts = int(room + 1e-9 >= weight_per_craft)
         log_event(
             "craft.capacity",
             "%s: weight %.1f/%.1f, room for %d crafts",
@@ -143,7 +149,7 @@ class ResourceRefill:
         if not crafts:
             self._stop_crafting(
                 f"refill needs {weight_per_craft:.1f} weight; only {room:.1f} "
-                f"free to {RESOURCE_REFILL_TARGET_RATIO:.0%} target; "
+                f"free to {SINGLE_CRAFT_LIMIT_RATIO:.0%} limit; "
                 "clear backpack space"
             )
         return crafts
@@ -273,11 +279,13 @@ class ResourceRefill:
                 amount = min(stack.quantity, available, remaining_limit)
 
                 if max_weight > 0:
-                    ratio = (
-                        LOG_CONVERSION_TEMP_RATIO
-                        if item_type in convertible_log_types
-                        else RESOURCE_REFILL_TARGET_RATIO
-                    )
+                    # Planned quantities already enforce the batch target. Logs
+                    # temporarily weigh more than the boards they become.
+                    ratio = RESOURCE_REFILL_TARGET_RATIO
+                    if item_type in convertible_log_types:
+                        ratio = WEIGHT_LIMIT_RATIO
+                    elif required_resources:
+                        ratio = SINGLE_CRAFT_LIMIT_RATIO
                     room = max(0.0, max_weight * ratio - character.weight())
                     amount = min(amount, int((room + 1e-9) / unit_weight))
                 if amount <= 0:

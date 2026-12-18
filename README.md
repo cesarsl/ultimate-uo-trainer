@@ -40,8 +40,9 @@ click **Start** again, pick a replacement, or right-click the picker to clear it
 You can also focus the picker and press **Delete**.
 
 - **Woodworking:** For Carpentry and Bowcraft/Fletching, equip an axe or keep one in your backpack to convert logs from the source into boards. Existing log stacks of the same type are protected.
-- **Weight:** Refills target 75% of carrying capacity. At 80%, or sooner if the next craft won't fit, the trainer deposits tracked products. If it can't free enough space, it stops.
+- **Weight:** Refills target 60% of carrying capacity. At 80%, or sooner if the next craft won't fit, the trainer deposits tracked products. If one craft still won't fit at 60%, it can refill for just that craft up to 75%. Logs can temporarily reach 80% before conversion to lighter boards.
 - **Output tracking:** The trainer compares backpack contents before and after each craft. Leave the backpack alone during a run so it can identify products made in that session.
+- **At skill cap:** The trainer deposits all remaining products tracked during the run into the selected output container, regardless of weight. Stopping manually skips this final deposit.
 
 ## Spellcasting
 
@@ -52,12 +53,15 @@ with Bless, switches to Greater Heal at 45.0 and meditates when mana runs low.
 
 ## Supported skills
 
+**Live-tested in-game (3/58):** Blacksmithy, Bowcraft/Fletching, Carpentry.
+The other 55 skills are implemented and covered by unit tests, awaiting live testing.
+
 - **Magic & Mysticism:** Magery, Chivalry, Necromancy, Bushido, Ninjitsu, Spellweaving, Mysticism, Resisting Spells, Meditation, Evaluating Intelligence, Spirit Speak, Focus
 - **Combat & Healing:** Archery, Fencing, Mace Fighting, Parrying, Swordsmanship, Tactics, Throwing, Wrestling, Healing, Veterinary
 - **Rogue & Utility:** Hiding, Stealth, Detecting Hidden, Lockpicking, Remove Trap, Snooping, Stealing, Poisoning, Tracking, Camping, Herding, Begging
 - **Lore & Gathering:** Anatomy, Animal Lore, Animal Taming, Arms Lore, Forensic Evaluation, Item Identification, Taste Identification, Fishing, Lumberjacking, Mining
 - **Bard:** Musicianship, Peacemaking, Discordance, Provocation
-- **Crafting:** Alchemy, Blacksmithy, Bowcraft/Fletching, Carpentry, Cartography, Cooking, Imbuing, Inscription, Tailoring, Tinkering
+- **Crafting:** Alchemy, **Blacksmithy** (tested), **Bowcraft/Fletching** (tested), **Carpentry** (tested), Cartography, Cooking, Imbuing, Inscription, Tailoring, Tinkering
 
 ## Troubleshooting
 
@@ -116,7 +120,9 @@ Filter by `session` to follow one run. For a crafting shortage, check
 Crafting waits up to 1.5 seconds for the expected backpack quantity change
 or, for tools, the new parent container. `inventory.verified` records that
 observation. A deposit verifies removal from the backpack, including when using
-a trash barrel. If you see `inventory.unconfirmed`, training has stopped without
+a trash barrel. If a new item of the same type arrives during a deposit and
+the count stays flat, `backpack_serial` verifies that the selected item left
+and a new serial appeared. If you see `inventory.unconfirmed`, training has stopped without
 resending the move. Check both containers before restarting.
 `craft.logs_converted` records a verified decrease in logs and increase in boards.
 For example, to follow Carpentry in a terminal with `jq` installed:
@@ -207,6 +213,7 @@ are a source reference; shards can change recipes and localization.
 - Highlight the active spell or recipe in the compact training window.
 - Remember crafting containers by character and shard, and recheck them on start.
 - Verify inventory transfers and convert logs to boards for woodworking.
+- Proactively refill ingots, lower refill target weight to 60%, and deposit remaining crafted items at skill cap.
 
 ### 1.0.0
 

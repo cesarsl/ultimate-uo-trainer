@@ -119,6 +119,22 @@ class OutputTracking:
         self._last_output_types = tuple(output_types)
         self._deposit_outputs_if_overweight()
 
+    def _on_skill_cap(self) -> None:
+        """Include the final craft even if its inventory update follows the gain."""
+        if not self._output_container_id or not (
+            self._pending_outputs or self._last_output_types
+        ):
+            return
+        self._set_status(f"{self._skill} reached cap; checking final output")
+        if self._stop_event.wait(1.5):
+            return
+        self._observe_output_snapshot(
+            self._inventory_snapshot(self._last_output_types), self._last_output_types
+        )
+        if self._pending_outputs:
+            self._set_status(f"{self._skill} reached cap; depositing crafted items")
+            self._deposit_pending_outputs()
+
     def _deposit_outputs_if_overweight(self, force: bool = False) -> bool:
         """Deposit tracked crafted quantities at the weight or capacity limit."""
         if self._stop_event.is_set():
@@ -133,9 +149,6 @@ class OutputTracking:
             self._stop_crafting(
                 "backpack needs space; clear it and select an output container"
             )
-            return False
-        if not IsContainer(self._output_container_id):
-            self._stop_crafting("output container is no longer valid")
             return False
         tracked_types = tuple(
             item_type for item_type, _ in self._observed_outputs.values()
@@ -155,6 +168,19 @@ class OutputTracking:
             )
             return False
 
+        if not self._deposit_pending_outputs():
+            return False
+        if max_weight > 0 and character.weight() >= max_weight * WEIGHT_LIMIT_RATIO:
+            self._set_status(
+                f"{self._skill}: crafted items deposited; backpack remains at 80%"
+            )
+        return True
+
+    def _deposit_pending_outputs(self) -> bool:
+        """Move only confirmed production, stopping on the first uncertain move."""
+        if not IsContainer(self._output_container_id):
+            self._stop_crafting("output container is no longer valid")
+            return False
         for item_id, amount in list(self._pending_outputs.items()):
             if self._stop_event.is_set():
                 return False
@@ -173,8 +199,4 @@ class OutputTracking:
                 return False
             self._pending_outputs.pop(item_id, None)
 
-        if max_weight > 0 and character.weight() >= max_weight * WEIGHT_LIMIT_RATIO:
-            self._set_status(
-                f"{self._skill}: crafted items deposited; backpack remains at 80%"
-            )
         return True

@@ -10,8 +10,10 @@ TEXTS: dict[str, str] = {
     "crafting_requirements": (
         "Pick a supply source and an output container. "
         "Use Bank requires an open bank box. A trash barrel discards output."
-        "\n\nRefills target 75% weight. At 80%, or sooner to make room, "
-        "only items crafted this run are deposited."
+        "\n\nRefills target 60% weight (up to 75% for one craft). "
+        "At 80%, or sooner to make room, "
+        "only items crafted this run are deposited. Remaining products are "
+        "deposited at skill cap."
     ),
     "default_requirements": "Select a skill before proceeding.",
     "default_skill_current": "-",

@@ -142,7 +142,8 @@ def move_stack(
     """Send one move and wait for its backpack effect, never retrying the move.
 
     Stack serials may change or disappear on merge. Track the quantity delta on
-    the backpack side, even for deposits into a trash barrel. Tools without a
+    the backpack side, even for deposits into a trash barrel. A new craft can
+    replace a single deposited item before the next count. Tools without a
     graphic must arrive under their original serial.
     """
     if quantity <= 0 or not serial or not destination or stop_event.is_set():
@@ -150,6 +151,7 @@ def move_stack(
     backpack = Backpack()
     if not backpack:
         return False
+    original_ids = set()
     if graphic is None:
         before = GetParent(serial)
         expected = destination
@@ -163,6 +165,8 @@ def move_stack(
                 "Only %d units of 0x%X visible before deposit", before, graphic
             )
             return False
+        if destination != backpack and quantity == 1 and GetQuantity(serial) == 1:
+            original_ids = set(find_ids(backpack, (graphic,)))
     if stop_event.is_set():
         return False
     accepted = bool(MoveItem(serial, quantity, destination, 0, 0, 0))
@@ -192,6 +196,16 @@ def move_stack(
         )
         if observed == expected:
             break
+        if observed == before and serial in original_ids:
+            # A delayed nonstackable product can mask a successful deposit.
+            # Require the exact serial to leave and a replacement to appear.
+            current_ids = set(find_ids(backpack, (graphic,)))
+            if original_ids - current_ids == {serial} and current_ids - original_ids:
+                check = "backpack_serial"
+                before = serial in original_ids
+                expected = False
+                observed = serial in current_ids
+                break
     verified = observed == expected
     log_event(
         "inventory.verified" if verified else "inventory.unconfirmed",

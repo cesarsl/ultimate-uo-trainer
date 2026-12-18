@@ -18,6 +18,7 @@ from packages.client import gumps, inventory
 from packages.servuo_data import CraftRecipe
 
 from .gumps import CraftGump
+from .materials import INGOT_TYPE
 from .outputs import OutputTracking
 from .resources import ResourceRefill
 
@@ -129,8 +130,46 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         UseObject(self._tool_id)
         return True
 
+    def _request_materials(self, recipe: CraftRecipe | None) -> None:
+        """Refill once, then recheck the recipe on the next training tick."""
+        name = recipe.name if recipe else self._skill
+        log_event(
+            "craft.shortage",
+            "%s: requesting materials for %s",
+            self._skill,
+            name,
+            recipe=name,
+            container=hex(self._resource_container_id),
+        )
+        if not self._resource_container_id:
+            self._stop_crafting(
+                f"no source for {name}; click Pick Resources or Use Bank"
+            )
+            return
+        moved = self._refill_resources(
+            self._recipe_resource_types(recipe),
+            recipe.resource_amounts if recipe else (),
+        )
+        if self._stop_event.is_set():
+            return
+        if moved:
+            self._set_status(f"{self._skill}: resources retrieved; retrying {name}")
+        else:
+            self._stop_crafting(f"out of resources for {name}; trainer stopped")
+
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
+        recipe = self._select_recipe()
+        if (
+            self._resource_container_id
+            and recipe
+            and recipe.resource_types == (INGOT_TYPE,)
+            and inventory.count_units(Backpack(), INGOT_TYPE)
+            < recipe.resource_amounts[0][1]
+        ):
+            self._request_materials(recipe)
+            return
+
         previous_count = gumps.count()
         if not self._open_craft_gump():
             return
@@ -140,7 +179,6 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 self._replace_tool(self._tool_id, "tool did not open a crafting gump")
             return
 
-        recipe = self._select_recipe()
         recipe_name = recipe.name if recipe else self._skill
         output_types = recipe.output_types if recipe else ()
         if recipe is not None and recipe != self._last_bracket:
@@ -176,33 +214,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 )
             return
         if self._gump.has_resource_shortage(gump_text):
-            log_event(
-                "craft.shortage",
-                "%s: requesting materials for %s",
-                self._skill,
-                recipe_name,
-                recipe=recipe_name,
-                container=hex(self._resource_container_id),
-            )
-            moved = self._refill_resources(
-                self._recipe_resource_types(recipe),
-                recipe.resource_amounts if recipe else (),
-            )
-            if self._stop_event.is_set():
-                return
-            if moved:
-                self._set_status(
-                    f"{self._skill}: resources retrieved; retrying {recipe_name}"
-                )
-                return
-            if not self._resource_container_id:
-                self._stop_crafting(
-                    f"no source for {recipe_name}; click Pick Resources or Use Bank"
-                )
-            else:
-                self._stop_crafting(
-                    f"out of resources for {recipe_name}; trainer stopped"
-                )
+            self._request_materials(recipe)
             return
         # A blocked recipe selection can leave Make Last on the previous item.
         # Retry the category and recipe after refilling or clearing space.

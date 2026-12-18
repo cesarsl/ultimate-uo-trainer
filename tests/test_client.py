@@ -57,6 +57,22 @@ class InventoryTests(TrainerTestCase):
             "confirm receipt", elements["status_bar"].Update.call_args.args[0]
         )
 
+    def test_buckler_deposit_with_simultaneous_craft(self):
+        """A flat count is safe only if the deposited Buckler was replaced."""
+        from packages.client.inventory import move_stack
+
+        client = self.stealth_mock
+        client.FindFullQuantity.side_effect = lambda: 2
+        stop = Event()
+        for remaining, success in (([2, 3], True), ([1, 3], False), ([1, 2], False)):
+            with self.subTest(remaining=remaining):
+                client.MoveItem.reset_mock()
+                client.GetFindedList.side_effect = [[1, 2]] + [remaining] * 7
+                with patch.object(stop, "wait", return_value=False):
+                    result = move_stack(1, 1, 0xCAFE, graphic=0x1B73, stop_event=stop)
+                self.assertEqual(result, success)
+                client.MoveItem.assert_called_once()
+
     def test_last_output_can_disappear_into_trash(self):
         """A missing graphic after depositing the last unit means zero remaining."""
         from packages.client.inventory import move_stack

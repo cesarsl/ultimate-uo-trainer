@@ -13,6 +13,7 @@ class CraftGump:
     _NO_RESOURCE_MESSAGES = (
         (502925, "You don't have the resources required to make that item."),
         (1044253, "You don't have the components needed to make that."),
+        (1044037, "You do not have sufficient metal to make that."),
         (1044351, "You do not have sufficient wood to make that."),
         (1044287, "You do not have sufficient cloth to make that."),
         (1044463, "You do not have sufficient leather to make that item."),

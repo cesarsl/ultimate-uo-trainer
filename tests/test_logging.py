@@ -77,7 +77,7 @@ class LoggingTests(TrainerTestCase):
         }
         self.assertEqual(events["craft.recipe"]["recipe"], "Foot Stool")
         self.assertEqual(events["craft.stock"]["quantities"], {"0x1bdd": 9})
-        self.assertEqual(events["craft.capacity"]["target"], 75)
+        self.assertEqual(events["craft.capacity"]["target"], 60)
         self.assertIn("inventory.scan", events)
         self.assertEqual(events["inventory.move"]["quantity"], 9)
         self.assertTrue(events["inventory.move"]["accepted"])
