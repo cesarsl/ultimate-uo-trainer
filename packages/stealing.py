@@ -1,13 +1,6 @@
 """Stealing skill trainer module."""
 
-from stealth import (
-    BpackLayer,
-    CancelTarget,
-    ObjAtLayerEx,
-    TargetToObject,
-    UseSkill,
-    WaitForTarget,
-)
+from stealth import BpackLayer, CancelTarget, ObjAtLayerEx, UseSkill
 
 from logger import logger
 from packages.base import TargetedMobileTrainer
@@ -46,5 +39,4 @@ class Stealing(TargetedMobileTrainer):
 
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(item_id)
+        self._target_object(item_id)

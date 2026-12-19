@@ -1,11 +1,6 @@
 """Poisoning skill trainer module."""
 
-from stealth import (
-    CancelTarget,
-    TargetToObject,
-    UseSkill,
-    WaitForTarget,
-)
+from stealth import CancelTarget, UseSkill
 
 from logger import logger
 from packages.base import TargetedItemTrainer
@@ -30,9 +25,8 @@ class Poisoning(TargetedItemTrainer):
             )
             return
 
-        if not self._target_id:
-            self._target_id = self._find_target_item()
-        if not self._target_id:
+        target_id = self._get_target()
+        if not target_id:
             logger.warning("Poisoning: no target weapon/item found.")
             self._window.Element("status_bar").Update(
                 "Poisoning: no weapon/item found"
@@ -41,7 +35,5 @@ class Poisoning(TargetedItemTrainer):
 
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(potion_id)
-            if WaitForTarget(2000):
-                TargetToObject(self._target_id)
+        if self._target_object(potion_id):
+            self._target_object(target_id)

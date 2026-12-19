@@ -1,11 +1,6 @@
 """Veterinary skill trainer module."""
 
-from stealth import (
-    CancelTarget,
-    TargetToObject,
-    UseObject,
-    WaitForTarget,
-)
+from stealth import CancelTarget, UseObject
 
 from logger import logger
 from packages.base import TargetedMobileTrainer
@@ -44,5 +39,4 @@ class Veterinary(TargetedMobileTrainer):
 
         CancelTarget()
         UseObject(bandage_id)
-        if WaitForTarget(2000):
-            TargetToObject(target_id)
+        self._target_object(target_id)

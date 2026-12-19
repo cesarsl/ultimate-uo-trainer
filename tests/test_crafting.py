@@ -2,7 +2,7 @@
 
 import json
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
 
@@ -297,7 +297,7 @@ class CraftingTests(TrainerTestCase):
                 trainer._stop_event.wait = MagicMock(return_value=False)
                 self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
                 self.stealth_mock.GetGumpFullLines.return_value = [text]
-                with unittest.mock.patch(
+                with patch(
                     "packages.client.gumps.GetClilocByID",
                     side_effect=lambda key, _args, text=text, cliloc_id=cliloc_id: (
                         f"<b>{text.upper()}</b>" if key == cliloc_id else None
@@ -367,7 +367,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.return_value = 85
         self.stealth_mock.MaxWeight.return_value = 100
 
-        trainer._record_crafted_outputs({}, (0x0B5E,))
+        trainer._record_crafted_outputs((0x0B5E,))
 
         self.stealth_mock.FindTypesArrayEx.assert_any_call(
             [0x0B5E], [0xFFFF], [0xAAAA], True
@@ -384,14 +384,14 @@ class CraftingTests(TrainerTestCase):
         output_type = 0x0B5E
         self.stealth_mock.GetFindedList.return_value = []
 
-        trainer._record_crafted_outputs({}, (output_type,))
+        trainer._record_crafted_outputs((output_type,))
         self.assertEqual(trainer._pending_outputs, {})
 
-        late_output = {0xA001: (output_type, 1)}
         self.stealth_mock.GetFindedList.return_value = [0xA001]
         self.stealth_mock.GetType.return_value = output_type
         self.stealth_mock.GetQuantity.return_value = 1
-        trainer._record_crafted_outputs(late_output, (output_type,))
+        trainer._refresh_outputs(trainer._last_output_types)
+        trainer._record_crafted_outputs((output_type,))
 
         self.assertEqual(trainer._pending_outputs, {0xA001: 1})
 
@@ -405,8 +405,10 @@ class CraftingTests(TrainerTestCase):
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
         client.GetType.return_value = 0x1B73
+        client.GetFindedList.return_value = [1]
+        trainer._refresh_outputs((), baseline_types=(0x1B73,))
         client.GetFindedList.return_value = [1, 2]
-        trainer._record_crafted_outputs({1: (0x1B73, 1)}, (0x1B73,))
+        trainer._record_crafted_outputs((0x1B73,))
         client.MoveItem.assert_not_called()
 
         client.GetFindedList.return_value = [1, 2, 3]
@@ -431,7 +433,7 @@ class CraftingTests(TrainerTestCase):
         client = self.stealth_mock
         client.GetType.return_value = 0x0B5E
         client.GetFindedList.return_value = [1, 2]
-        trainer._record_crafted_outputs({}, (0x0B5E,))
+        trainer._record_crafted_outputs((0x0B5E,))
         client.FindFullQuantity.side_effect = lambda: 2
         client.GetSkillValue.return_value = 100.0
         self.assertFalse(trainer._wait_cooldown())
@@ -439,6 +441,23 @@ class CraftingTests(TrainerTestCase):
         self.assertIn(
             "could not confirm deposit", elements["status_bar"].Update.call_args.args[0]
         )
+
+    def test_refill_boundaries_follow_configured_ratios(self):
+        """Fit a fractional batch, one fallback craft, or nothing."""
+        from packages.crafting import Tinkering, materials
+
+        window, elements = _make_mock_window()
+        trainer = Tinkering(window)
+        with patch.multiple(
+            materials, RESOURCE_REFILL_TARGET_RATIO=0.50, SINGLE_CRAFT_LIMIT_RATIO=0.70
+        ):
+            self.stealth_mock.Weight.return_value = 49.7
+            self.assertEqual(trainer._refill_capacity(100, 0.1), 3)
+            self.stealth_mock.Weight.return_value = 69.9
+            self.assertEqual(trainer._refill_capacity(100, 0.1), 1)
+            self.stealth_mock.Weight.return_value = 70
+            self.assertEqual(trainer._refill_capacity(100, 0.1), 0)
+            self.assertIn("70% limit", elements["status_bar"].Update.call_args.args[0])
 
     def test_crafting_refill_keeps_moving_fractional_weight_materials(self):
         """Do not stop when sub-one-weight ingredients still fit."""
@@ -510,7 +529,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.GetType.return_value = 0x0B5E
         self.stealth_mock.GetQuantity.return_value = 5
 
-        self.assertFalse(trainer._deposit_outputs_if_overweight(force=True))
+        self.assertFalse(trainer._deposit_if_needed(force=True))
 
         self.stealth_mock.MoveItem.assert_not_called()
         self.assertTrue(trainer._stop_event.is_set())
@@ -546,7 +565,7 @@ class CraftingTests(TrainerTestCase):
         trainer = Carpentry(window)
         trainer._current = 25.0
         trainer._output_container_id = 0xCAFE
-        before = {0xA001: (0x0B5E, 10)}
+        trainer._observed_outputs = {0xA001: (0x0B5E, 10)}
         self.stealth_mock.FindFullQuantity.side_effect = [14, 10]
         item_types = {0xA001: 0x0B5E, 0xA002: 0x1EB1, 0xA003: 0x1B7A}
         quantities = {0xA001: 14, 0xA002: 2, 0xA003: 1}
@@ -557,7 +576,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.side_effect = [85, 50]
         self.stealth_mock.MaxWeight.return_value = 100
 
-        trainer._record_crafted_outputs(before, trainer._select_recipe().output_types)
+        trainer._record_crafted_outputs(trainer._select_recipe().output_types)
 
         self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 4, 0xCAFE, 0, 0, 0)
         self.assertEqual(trainer._pending_outputs, {})
@@ -579,7 +598,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.side_effect = [85, 85]
         self.stealth_mock.MaxWeight.return_value = 100
 
-        trainer._deposit_outputs_if_overweight()
+        trainer._deposit_if_needed()
 
         self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 4, 0xCAFE, 0, 0, 0)
         self.assertEqual(trainer._pending_outputs, {})
@@ -595,10 +614,161 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.return_value = 85
         self.stealth_mock.MaxWeight.return_value = 100
 
-        trainer._deposit_outputs_if_overweight()
+        trainer._deposit_if_needed()
 
         self.assertTrue(trainer._stop_event.is_set())
         self.stealth_mock.MoveItem.assert_not_called()
         elements["status_bar"].Update.assert_called_with(
             "Carpentry: backpack needs space; clear it and select an output container"
         )
+
+    def test_tinkering_plan_is_all_ingots_and_deposits_at_item_limit(self):
+        """Tinkering uses only ingots and deposits tracked pens at 100 items."""
+        from packages.crafting import Tinkering
+
+        self.assertEqual(Tinkering._RESOURCE_TYPES, (0x1BF2,))
+        self.assertEqual(
+            [recipe.name for recipe in Tinkering._RECIPES],
+            [
+                "Barrel Hoops",
+                "Scissors",
+                "Scribe's Pen",
+                "Lockpick",
+                "Spyglass",
+                "Wind Chimes",
+            ],
+        )
+
+        window, _ = _make_mock_window()
+        trainer = Tinkering(window)
+        trainer._current = 60.0
+        trainer._output_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.Weight.return_value = 30
+        client.MaxWeight.return_value = 100
+        client.GetType.return_value = 0x0FBF
+        client.GetQuantity.return_value = 1
+        client.GetFindedList.side_effect = [
+            [0xB001],  # _record_crafted_outputs after-scan
+            list(range(1, 101)),  # _backpack_item_count reaches 100
+            [0xB001],  # _deposit_if_needed refresh
+            [0xB001],  # move_stack original_ids snapshot
+            list(range(1, 100)),  # post-deposit _backpack_item_count
+        ]
+        client.FindFullQuantity.side_effect = [1, 0]
+
+        trainer._record_crafted_outputs((0x0FBF,))
+
+        client.MoveItem.assert_called_once_with(0xB001, 1, 0xCAFE, 0, 0, 0)
+        self.assertFalse(trainer._pending_outputs)
+        self.assertFalse(trainer._stop_event.is_set())
+
+    def test_switch_during_cap_wait_skips_final_inventory_scan(self):
+        """Do not adopt the next character's items during the last craft."""
+        from packages.crafting import Blacksmithy
+
+        window, elements = _make_mock_window()
+        trainer = Blacksmithy(window)
+        trainer._output_container_id = 0xCAFE
+        trainer._last_output_types = (0x1B73,)
+        trainer._current = trainer._cap
+        trainer._inventory_snapshot = MagicMock()
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        with patch(
+            "packages.client.character.Self",
+            side_effect=lambda: 123 if trainer._stop_event.wait.called else 0x99999,
+        ):
+            self.assertFalse(trainer._can_continue())
+        trainer._inventory_snapshot.assert_not_called()
+        self.stealth_mock.MoveItem.assert_not_called()
+        self.assertTrue(trainer._stop_event.is_set())
+        message = elements["status_bar"].Update.call_args.args[0]
+        self.assertIn("Character changed", message)
+
+    def test_switch_during_transfer_stops_batch_before_verification(self):
+        """Never verify a previous move against another player's inventory."""
+        from packages.crafting import Carpentry
+
+        window, elements = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._output_container_id = 0xCAFE
+        trainer._observed_outputs = {1: (0x0B5E, 1), 2: (0x0B5E, 1)}
+        trainer._pending_outputs = {1: 1, 2: 1}
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        with patch(
+            "packages.client.character.ShardName",
+            side_effect=lambda: "Other" if client.MoveItem.called else "TestShard",
+        ), patch(
+            "packages.client.inventory.count_units", return_value=2
+        ) as count:
+            self.assertFalse(trainer._deposit_pending_outputs())
+        count.assert_called_once()
+        client.MoveItem.assert_called_once_with(1, 1, 0xCAFE, 0, 0, 0)
+        self.assertTrue(trainer._stop_event.is_set())
+        message = elements["status_bar"].Update.call_args.args[0]
+        self.assertIn("Character changed", message)
+
+    def test_disconnect_during_refill_scan_prevents_move(self):
+        """Check the session after reading quantities and before sending MoveItem."""
+        from packages.crafting import Carpentry
+
+        window, elements = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._resource_container_id = 0xCAFE
+        client = self.stealth_mock
+        client.GetFindedList.return_value = [0xA001]
+        client.GetType.return_value = 0x1BD7
+        client.GetQuantity.return_value = 9
+
+        def disconnect():
+            """Simulate losing the connection during a quantity read."""
+            client.Connected.return_value = False
+            return 0
+
+        client.FindFullQuantity.side_effect = disconnect
+        self.assertEqual(trainer._refill_resources((0x1BD7,)), 0)
+        client.MoveItem.assert_not_called()
+        message = elements["status_bar"].Update.call_args.args[0]
+        self.assertIn("Disconnected", message)
+
+    def test_switch_in_recipe_menu_blocks_item_button(self):
+        """A category selected on one shard must not craft on another."""
+        from packages.crafting import Carpentry
+
+        window, _ = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.GetGumpsCount.side_effect = [0, 1, 1]
+        client.NumGumpButton.reset_mock()
+        with patch(
+            "packages.client.character.Self",
+            side_effect=lambda: 123 if client.NumGumpButton.called else 0x99999,
+        ):
+            trainer.perform_skill()
+        client.NumGumpButton.assert_called_once()
+        self.assertTrue(trainer._stop_event.is_set())
+
+    def test_stop_while_waiting_for_axe_prevents_log_target(self):
+        """A pending axe cursor must not consume logs after Stop."""
+        from packages.crafting import Carpentry
+
+        window, _ = _make_mock_window()
+        trainer = Carpentry(window)
+        client = self.stealth_mock
+        client.GetFindedList.return_value = [1]
+        client.GetType.return_value = 0x1BDD
+
+        def stop_during_wait(_timeout):
+            """Press Stop just before the axe cursor appears."""
+            trainer.terminate()
+            return True
+
+        with patch(
+            "packages.crafting.resources.WaitForTarget", side_effect=stop_during_wait
+        ) as wait:
+            self.assertFalse(trainer._convert_retrieved_logs((0x1BDD,), 2))
+        wait.assert_called_once()
+        client.TargetToObject.assert_not_called()

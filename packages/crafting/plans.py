@@ -184,13 +184,12 @@ Tinkering = make_crafting_trainer(
     recipes=servuo_craft_plan(
         "Tinkering",
         (
-            ("Axle", "Axle"),
+            ("BarrelHoops", "Barrel Hoops"),
             ("Scissors", "Scissors"),
             ("ScribesPen", "Scribe's Pen"),
             ("Lockpick", "Lockpick"),
             ("Spyglass", "Spyglass"),
-            ("Nunchaku", "Nunchaku"),
-            ("PersonalTelescope", "telescope"),
+            ("WindChimes", "Wind Chimes"),
         ),
     ),
 )

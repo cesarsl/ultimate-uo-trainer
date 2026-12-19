@@ -53,6 +53,7 @@ class BaseSkillTrainer(threading.Thread):
         target_id: int = 0,
     ) -> None:
         super().__init__(daemon=True)
+        self.character_id = character.identity()
         self._skill = skill_name
         self._wait_time = wait_time
         self._poll_interval = poll_interval
@@ -117,6 +118,21 @@ class BaseSkillTrainer(threading.Thread):
         self._set_status(message)
         return False
 
+    def _wait_for_target(self, timeout: int = 2000) -> bool:
+        """Check the session again after Stealth returns a targeting cursor."""
+        return (
+            not self._stop_event.is_set()
+            and WaitForTarget(timeout)
+            and self._can_act()
+        )
+
+    def _target_object(self, serial: int, timeout: int = 2000) -> bool:
+        """Report whether we sent a target so a second cursor can follow."""
+        if not serial or not self._wait_for_target(timeout):
+            return False
+        TargetToObject(serial)
+        return True
+
     def _try_auto_heal(self, hp: int, max_hp: int) -> None:
         if max_hp <= 0 or hp >= max_hp * self._HEAL_HP_RATIO:
             return
@@ -132,8 +148,7 @@ class BaseSkillTrainer(threading.Thread):
             logger.info("%s: auto-bandaging (HP %d/%d).", self._skill, hp, max_hp)
             CancelTarget()
             UseObject(bandage_id)
-            if WaitForTarget(2000):
-                TargetToObject(Self())
+            self._target_object(Self())
             self._last_heal_time = now
             return
 
@@ -146,19 +161,33 @@ class BaseSkillTrainer(threading.Thread):
             )
             CancelTarget()
             Cast("Greater Heal")
-            if WaitForTarget(3000):
-                TargetToObject(Self())
+            self._target_object(Self(), timeout=3000)
             self._last_heal_time = now
+
+    def _stop_disconnected(self) -> bool:
+        self._stop_event.set()
+        logger.warning("Stopping %s: character disconnected.", self._skill)
+        return self._stop_with_status(f"Disconnected ({self._session_summary()})")
+
+    def _can_act(self) -> bool:
+        """Reject stale actions after a wait or a change of character."""
+        if self._stop_event.is_set():
+            return False
+        current = character.identity()
+        if not current:
+            return self._stop_disconnected()
+        if current != self.character_id:
+            self._stop_event.set()
+            logger.warning("Stopping %s: character changed.", self._skill)
+            return self._stop_with_status(
+                f"Character changed ({self._session_summary()})"
+            )
+        return True
 
     def _on_skill_cap(self) -> None:
         """Finish skill-specific work before the session stops at cap."""
 
     def _can_continue(self) -> bool:
-        if not character.connected():
-            logger.warning("Stopping %s: character disconnected.", self._skill)
-            return self._stop_with_status(
-                f"Disconnected ({self._session_summary()})"
-            )
         if character.dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
             return self._stop_with_status(
@@ -175,6 +204,8 @@ class BaseSkillTrainer(threading.Thread):
                     f"({self._session_summary()})"
                 )
             self._try_auto_heal(hp, max_hp)
+            if self._stop_event.is_set():
+                return False
         if self._current >= self._cap:
             log_event(
                 "session.cap", "%s reached cap (%.1f).", self._skill, self._cap,
@@ -189,12 +220,17 @@ class BaseSkillTrainer(threading.Thread):
             )
         return True
 
+    def _poll_session(self) -> bool:
+        if not self._can_act():
+            return False
+        self._update_stats()
+        return self._can_continue()
+
     def _wait_cooldown(self) -> bool:
         """Wait for skill cooldown while polling stats; return False if stopped."""
         deadline = dt.datetime.now() + dt.timedelta(seconds=self._wait_time)
         while not self._stop_event.is_set() and dt.datetime.now() < deadline:
-            self._update_stats()
-            if not self._can_continue():
+            if not self._poll_session():
                 self._stop_event.set()
                 return False
             self._stop_event.wait(self._poll_interval)
@@ -220,12 +256,13 @@ class BaseSkillTrainer(threading.Thread):
                 cap=self._cap,
             )
             while not self._stop_event.is_set():
-                self._update_stats()
-                if not self._can_continue():
+                if not self._poll_session():
                     break
                 self.perform_skill()
                 if not self._wait_cooldown():
                     break
+        except ConnectionError:
+            self._stop_disconnected()
         except Exception as exc:  # noqa: BLE001
             logger.exception(
                 "Trainer %s failed.", self._skill, extra={"event": "session.error"}
@@ -317,8 +354,7 @@ class TargetedMobileTrainer(BaseSkillTrainer):
             return
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(target_id)
+        self._target_object(target_id)
 
 
 class TargetedItemTrainer(BaseSkillTrainer):
@@ -346,11 +382,10 @@ class TargetedItemTrainer(BaseSkillTrainer):
                 return item_id
         return inventory.find_type(inventory.ANY)
 
-    def perform_skill(self) -> None:
-        """Target an equipped or backpack item and apply the skill."""
+    def _get_target(self) -> int:
         if self._custom_target_id:
-            self._target_id = self._custom_target_id
-        elif not self._target_id:
+            return self._custom_target_id
+        if not self._target_id:
             self._target_id = self._find_target_item()
             if self._target_id:
                 logger.info(
@@ -359,7 +394,12 @@ class TargetedItemTrainer(BaseSkillTrainer):
                     GetName(self._target_id),
                     self._target_id,
                 )
-        if not self._target_id:
+        return self._target_id
+
+    def perform_skill(self) -> None:
+        """Target an equipped or backpack item and apply the skill."""
+        target_id = self._get_target()
+        if not target_id:
             logger.warning("%s: no item found in hands or backpack.", self._skill)
             self._window.Element("status_bar").Update(
                 f"{self._skill}: no item found in hands/backpack"
@@ -367,5 +407,4 @@ class TargetedItemTrainer(BaseSkillTrainer):
             return
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(self._target_id)
+        self._target_object(target_id)

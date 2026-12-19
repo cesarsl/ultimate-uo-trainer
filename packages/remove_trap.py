@@ -1,11 +1,6 @@
 """Remove Trap skill trainer module."""
 
-from stealth import (
-    CancelTarget,
-    TargetToObject,
-    UseSkill,
-    WaitForTarget,
-)
+from stealth import CancelTarget, UseSkill
 
 from logger import logger
 from packages.base import BaseSkillTrainer
@@ -34,5 +29,4 @@ class RemoveTrap(BaseSkillTrainer):
 
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(box_id)
+        self._target_object(box_id)

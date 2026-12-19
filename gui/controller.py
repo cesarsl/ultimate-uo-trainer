@@ -7,6 +7,7 @@ from gui.selection import ClientSelection
 from gui.settings import Settings
 from logger import logger
 from packages.client import character
+from packages.crafting import materials
 from packages.registry import (
     SKILL_TRAINERS,
     load_skill_info,
@@ -27,14 +28,11 @@ class UltimateUOTrainer:
         ]
         self._window.Element("skill_combo").Update(values=choices)
         self._window.Element("status_bar").Update("Ready")
-        self._window.Element("char_name").Update(character.name())
-        s_val, d_val, i_val = character.attributes()
-        self._window.Element("char_stats").Update(f"{s_val} / {d_val} / {i_val}")
-        self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {character.stat_cap()}"
-        )
         self._thread = None
-        self.selection = ClientSelection(self._window, self._is_running, self._settings)
+        self.selection = ClientSelection(
+            self._window, self._is_running, self._settings, self._update_character
+        )
+        self._update_character()
         self._window.bind_skill_selected(self._on_skill_selected)
         self._window.bind_toggle(self._on_toggle)
         self._window.bind_close(self._on_close)
@@ -43,6 +41,23 @@ class UltimateUOTrainer:
         if last_skill in choices:
             self._window.Element("skill_combo").Update(last_skill)
             self._show_skill(last_skill)
+
+    def _update_character(self, skill=None) -> None:
+        self._window.Element("skill_session").Update("+0.0")
+        self._window.Element("skill_gain_rate").Update("0.0")
+        if skill is not None:
+            self._refresh_skill(skill)
+        if not self.selection.character_id:
+            self._window.Element("char_name").Update("Disconnected")
+            self._window.Element("char_stats").Update("-")
+            self._window.Element("stat_total").Update("-")
+            return
+        self._window.Element("char_name").Update(character.name())
+        s_val, d_val, i_val = character.attributes()
+        self._window.Element("char_stats").Update(f"{s_val} / {d_val} / {i_val}")
+        self._window.Element("stat_total").Update(
+            f"{s_val + d_val + i_val} / {character.stat_cap()}"
+        )
 
     def start(self) -> None:
         """Start the trainer GUI event loop."""
@@ -53,11 +68,16 @@ class UltimateUOTrainer:
         self._show_skill(choice)
 
     def _show_skill(self, choice: str) -> None:
-        stats = character.skill_stats(choice) if choice != CHOOSE_SKILL else None
+        self.selection.show_for(choice)
+        self._refresh_skill(choice)
+
+    def _refresh_skill(self, choice: str) -> None:
+        stats = None
+        if self.selection.character_id and choice != CHOOSE_SKILL:
+            stats = character.skill_stats(choice)
         self._update_requirements(choice, stats.real if stats else 0.0)
         self._update_info(choice, stats)
         self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
-        self.selection.show_for(choice)
 
     def _is_running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
@@ -88,10 +108,15 @@ class UltimateUOTrainer:
             )
             return
         try:
-            if supports_containers(choice) and not self.selection.validate_containers():
+            if not self.selection.validate_start(choice):
+                return
+            trainer = trainer_cls(self._window)
+            if trainer.character_id != self.selection.character_id:
+                self._window.Element("status_bar").Update(
+                    "Character changed. Try again."
+                )
                 return
             set_training(self._window, True)
-            trainer = trainer_cls(self._window)
             self.selection.apply_to(trainer)
             self._thread = trainer
             trainer.start()
@@ -129,7 +154,12 @@ class UltimateUOTrainer:
             ]
             requirements = "\n".join(essentials) or "No setup needed."
             if supports_containers(skill):
-                details = TEXTS["crafting_requirements"]
+                details = TEXTS["crafting_requirements"].format(
+                    refill=materials.RESOURCE_REFILL_TARGET_RATIO,
+                    single=materials.SINGLE_CRAFT_LIMIT_RATIO,
+                    weight=materials.WEIGHT_LIMIT_RATIO,
+                    items=materials.BACKPACK_ITEM_LIMIT,
+                )
                 if rows:
                     details = "Recipes are selected automatically.\n\n" + details
                 if skill == "Carpentry":

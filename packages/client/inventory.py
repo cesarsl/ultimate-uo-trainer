@@ -1,6 +1,9 @@
 """Inventory queries, equipment checks and transfers for Stealth trainers."""
 
+from __future__ import annotations
+
 import logging
+from collections.abc import Callable
 from typing import NamedTuple
 
 from stealth import (
@@ -137,7 +140,13 @@ def count_units(container: int, graphic: int) -> int:
 
 
 def move_stack(
-    serial: int, quantity: int, destination: int, *, stop_event, graphic=None
+    serial: int,
+    quantity: int,
+    destination: int,
+    *,
+    stop_event,
+    graphic=None,
+    can_act: Callable[[], bool] | None = None,
 ) -> bool:
     """Send one move and wait for its backpack effect, never retrying the move.
 
@@ -167,7 +176,8 @@ def move_stack(
             return False
         if destination != backpack and quantity == 1 and GetQuantity(serial) == 1:
             original_ids = set(find_ids(backpack, (graphic,)))
-    if stop_event.is_set():
+    # Inventory scans and drag delays can span a character switch.
+    if stop_event.is_set() or (can_act is not None and not can_act()):
         return False
     accepted = bool(MoveItem(serial, quantity, destination, 0, 0, 0))
     log_event(
@@ -190,6 +200,8 @@ def move_stack(
     # Keep the original drag delay and allow delayed client updates to settle.
     for attempt in range(7):
         if stop_event.wait(0.3 if attempt == 0 else 0.2):
+            return False
+        if can_act is not None and not can_act():
             return False
         observed = (
             GetParent(serial) if graphic is None else count_units(backpack, graphic)

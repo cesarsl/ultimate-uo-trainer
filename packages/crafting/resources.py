@@ -15,17 +15,13 @@ from logger import log_event, logger
 from packages.client import character
 from packages.client.inventory import equipped, find_ids, matches, move_stack, stacks
 
-from .materials import (
-    BOARD_TYPES,
-    DEFAULT_RESOURCE_WEIGHT,
-    LOG_CUTTER_TYPES,
-    LOG_TYPES,
-    RESOURCE_REFILL_LIMIT,
-    RESOURCE_REFILL_TARGET_RATIO,
-    RESOURCE_WEIGHT_PER_UNIT,
-    SINGLE_CRAFT_LIMIT_RATIO,
-    WEIGHT_LIMIT_RATIO,
-)
+from . import materials
+from .materials import BOARD_TYPES, LOG_CUTTER_TYPES, LOG_TYPES
+
+
+def _units_that_fit(room: float, unit_weight: float) -> int:
+    """Allow for rounding when decimal weights fill the remaining space."""
+    return int((max(0.0, room) + 1e-9) / unit_weight)
 
 
 class ResourceRefill:
@@ -80,9 +76,14 @@ class ResourceRefill:
 
                 logs_before = self._count_backpack_resources((log_type,))
                 boards_before = self._count_backpack_resources(BOARD_TYPES)
+                if not self._can_act():
+                    return False
                 CancelTarget()
                 UseObject(axe_id)
-                if not WaitForTarget(2000):
+                ready = WaitForTarget(2000)
+                if not self._can_act():
+                    return False
+                if not ready:
                     CancelTarget()
                     logger.warning(
                         "%s: axe did not offer a log-conversion target",
@@ -119,20 +120,18 @@ class ResourceRefill:
         """Free tracked output early if even one craft would exceed the target."""
         if weight_per_craft <= 0:
             return 0
-        target = max_weight * RESOURCE_REFILL_TARGET_RATIO
+        target = max_weight * materials.RESOURCE_REFILL_TARGET_RATIO
         current = character.weight()
-        room = max(0.0, target - current)
-        if room + 1e-9 < weight_per_craft and self._pending_outputs:
-            if not self._deposit_outputs_if_overweight(force=True):
+        crafts = _units_that_fit(target - current, weight_per_craft)
+        if not crafts and self._pending_outputs:
+            if not self._deposit_if_needed(force=True):
                 return 0
             current = character.weight()
-            room = max(0.0, target - current)
-        crafts = int((room + 1e-9) / weight_per_craft)
+            crafts = _units_that_fit(target - current, weight_per_craft)
         if not crafts:
             # A heavy base load can still support one recipe, never a full batch.
-            target = max_weight * SINGLE_CRAFT_LIMIT_RATIO
-            room = max(0.0, target - current)
-            crafts = int(room + 1e-9 >= weight_per_craft)
+            target = max_weight * materials.SINGLE_CRAFT_LIMIT_RATIO
+            crafts = min(1, _units_that_fit(target - current, weight_per_craft))
         log_event(
             "craft.capacity",
             "%s: weight %.1f/%.1f, room for %d crafts",
@@ -147,9 +146,10 @@ class ResourceRefill:
             crafts=crafts,
         )
         if not crafts:
+            room = max(0.0, target - current)
             self._stop_crafting(
                 f"refill needs {weight_per_craft:.1f} weight; only {room:.1f} "
-                f"free to {SINGLE_CRAFT_LIMIT_RATIO:.0%} limit; "
+                f"free to {materials.SINGLE_CRAFT_LIMIT_RATIO:.0%} limit; "
                 "clear backpack space"
             )
         return crafts
@@ -166,11 +166,11 @@ class ResourceRefill:
             return {}
 
         source_items = list(stacks(self._resource_container_id, resource_types))
-        if not source_items and not self._stop_event.is_set():
+        if not source_items and self._can_act():
             # Stealth may not have received the container contents yet.
             UseObject(self._resource_container_id)
             for _ in range(4):
-                if self._stop_event.wait(0.25):
+                if self._stop_event.wait(0.25) or not self._can_act():
                     return {}
                 source_items = list(stacks(self._resource_container_id, resource_types))
                 if source_items:
@@ -228,10 +228,7 @@ class ResourceRefill:
             needs[accepted] = needs.get(accepted, 0) + amount
             candidates = accepted.intersection(stock) or accepted
             weight += amount * max(
-                RESOURCE_WEIGHT_PER_UNIT.get(
-                    BOARD_TYPES[0] if item in convertible else item,
-                    DEFAULT_RESOURCE_WEIGHT,
-                )
+                materials.unit_weight(BOARD_TYPES[0] if item in convertible else item)
                 for item in candidates
             )
         crafts = self._refill_capacity(max_weight, weight) if max_weight > 0 else 10
@@ -245,7 +242,7 @@ class ResourceRefill:
         if not stock:
             return 0
         max_weight = character.max_weight()
-        remaining_limit = RESOURCE_REFILL_LIMIT
+        remaining_limit = materials.RESOURCE_REFILL_LIMIT
         conversion_axe, convertible_log_types = 0, set()
         needs = {}
         if required_resources:
@@ -266,9 +263,7 @@ class ResourceRefill:
             )
             if required_resources and needed_resource is None:
                 continue
-            unit_weight = RESOURCE_WEIGHT_PER_UNIT.get(
-                item_type, DEFAULT_RESOURCE_WEIGHT
-            )
+            unit_weight = materials.unit_weight(item_type)
             if needed_resource is not None:
                 available = min(available, needs[needed_resource])
             while available and not self._stop_event.is_set():
@@ -281,13 +276,13 @@ class ResourceRefill:
                 if max_weight > 0:
                     # Planned quantities already enforce the batch target. Logs
                     # temporarily weigh more than the boards they become.
-                    ratio = RESOURCE_REFILL_TARGET_RATIO
+                    ratio = materials.RESOURCE_REFILL_TARGET_RATIO
                     if item_type in convertible_log_types:
-                        ratio = WEIGHT_LIMIT_RATIO
+                        ratio = materials.WEIGHT_LIMIT_RATIO
                     elif required_resources:
-                        ratio = SINGLE_CRAFT_LIMIT_RATIO
-                    room = max(0.0, max_weight * ratio - character.weight())
-                    amount = min(amount, int((room + 1e-9) / unit_weight))
+                        ratio = materials.SINGLE_CRAFT_LIMIT_RATIO
+                    room = max_weight * ratio - character.weight()
+                    amount = min(amount, _units_that_fit(room, unit_weight))
                 if amount <= 0:
                     break
 
@@ -297,6 +292,7 @@ class ResourceRefill:
                     Backpack(),
                     graphic=item_type,
                     stop_event=self._stop_event,
+                    can_act=self._can_act,
                 ):
                     if not self._stop_event.is_set():
                         self._stop_crafting(

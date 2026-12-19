@@ -55,16 +55,22 @@ def name() -> str:
 
 
 def identity() -> str:
-    """Scope saved containers to the current shard and character serial."""
+    """Return the shard and serial, or an empty key if the client drops."""
     if not connected():
         return ""
-    shard, serial = ShardName(), Self()
+    try:
+        shard, serial = ShardName(), Self()
+    except ConnectionError:
+        return ""
     return f"{shard}:{serial:X}" if shard and serial else ""
 
 
 def connected() -> bool:
     """Check the client connection before reading character state."""
-    return Connected()
+    try:
+        return Connected()
+    except ConnectionError:
+        return False
 
 
 def dead() -> bool:

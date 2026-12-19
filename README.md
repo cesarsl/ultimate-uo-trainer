@@ -20,8 +20,20 @@ Stealth Client (`Stealth.exe` on Windows or `UOStealth` with `py_astealth` on Li
 5. Click **Start**. Use **Stop** to end the session before changing skills or containers.
 
 Stealth remembers the script path if you set `LastScriptFullPath` under your
-profile in `Profiles.ini`. The trainer remembers your last skill. In-game targets
-last only for the current session.
+profile in `Profiles.ini`. The trainer remembers your last skill. Changing
+skills clears your picked target. For Poisoning, pick the item to poison.
+For Provocation, pick the first creature. The trainer selects a different
+nearby mobile as the second target.
+
+If you switch characters or shards, an active trainer stops at its next
+identity check. When you next select a skill, use a picker or click **Start**,
+the window refreshes your stats and clears the previous target. If **Start**
+detects the switch, review your containers or pick a new target before clicking
+**Start** again.
+
+Crafting checks your character before each transfer and again before verifying
+it. If you switch during a move, the server may already have accepted it.
+Check both containers before restarting.
 
 ## Crafting
 
@@ -40,8 +52,8 @@ click **Start** again, pick a replacement, or right-click the picker to clear it
 You can also focus the picker and press **Delete**.
 
 - **Woodworking:** For Carpentry and Bowcraft/Fletching, equip an axe or keep one in your backpack to convert logs from the source into boards. Existing log stacks of the same type are protected.
-- **Weight:** Refills target 60% of carrying capacity. At 80%, or sooner if the next craft won't fit, the trainer deposits tracked products. If one craft still won't fit at 60%, it can refill for just that craft up to 75%. Logs can temporarily reach 80% before conversion to lighter boards.
-- **Output tracking:** The trainer compares backpack contents before and after each craft. Leave the backpack alone during a run so it can identify products made in that session.
+- **Weight & capacity:** Refills target 60% of carrying capacity. At 80% weight or 100 backpack items (before UO's 125-item cap), or sooner if the next craft won't fit, the trainer deposits tracked products. If one craft still won't fit at 60%, it can refill for just that craft up to 75%. Logs can temporarily reach 80% before conversion to lighter boards.
+- **Output tracking:** The trainer compares backpack contents before and after each craft. When recipes change, it checks for late products from the previous recipe through the first craft of the new one. Leave the backpack alone during a run so it can identify products made in that session.
 - **At skill cap:** The trainer deposits all remaining products tracked during the run into the selected output container, regardless of weight. Stopping manually skips this final deposit.
 
 ## Spellcasting
@@ -64,6 +76,9 @@ The other 55 skills are implemented and covered by unit tests, awaiting live tes
 - **Crafting:** Alchemy, **Blacksmithy** (tested), **Bowcraft/Fletching** (tested), **Carpentry** (tested), Cartography, Cooking, Imbuing, Inscription, Tailoring, Tinkering
 
 ## Troubleshooting
+
+If Stealth disconnects, the trainer ends the session. Reconnect, check your
+character and containers, then click **Start** to begin a new session.
 
 Check `logs/trainer.jsonl` for the latest session. If you see
 `inventory.unconfirmed`, Stealth accepted a move but the trainer couldn't
@@ -160,7 +175,7 @@ or `python3 -m unittest discover -s tests` for the full suite.
 The app loads `assets/metadata/servuo_trainer_catalog.json` at runtime for
 ServUO skill names and IDs, spell mana costs, and crafting recipes. It contains
 all 58 skill definitions, 37 selected spell definitions, nine crafting plans
-with 50 selected recipes, 1,045 trainer-referenced item types, and 2,439
+with 49 selected recipes, 1,045 trainer-referenced item types, and 2,439
 referenced Cliloc IDs. Craft plans take their skill ranges, gump buttons,
 output graphics, material graphics, and tool graphics from ServUO. The app
 keeps its spell training thresholds and targeting choices, which ServUO does

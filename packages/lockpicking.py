@@ -1,11 +1,6 @@
 """Lockpicking skill trainer module."""
 
-from stealth import (
-    CancelTarget,
-    TargetToObject,
-    UseObject,
-    WaitForTarget,
-)
+from stealth import CancelTarget, UseObject
 
 from logger import logger
 from packages.base import BaseSkillTrainer
@@ -43,5 +38,4 @@ class Lockpicking(BaseSkillTrainer):
 
         CancelTarget()
         UseObject(pick_id)
-        if WaitForTarget(2000):
-            TargetToObject(box_id)
+        self._target_object(box_id)

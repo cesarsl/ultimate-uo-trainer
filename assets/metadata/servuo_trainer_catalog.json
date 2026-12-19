@@ -3314,38 +3314,35 @@
         7868
       ],
       "resource_type_ids": [
-        4185,
-        7127,
-        7154,
-        19328
+        7154
       ],
       "recipes": [
         {
-          "item_class": "Axle",
-          "trainer_label": "Axle",
-          "min_skill": -25.0,
-          "max_skill": 25.0,
-          "category_button_id": 8,
+          "item_class": "BarrelHoops",
+          "trainer_label": "Barrel Hoops",
+          "min_skill": -15.0,
+          "max_skill": 35.0,
+          "category_button_id": 22,
           "recipe_button_id": 37,
-          "output_item_id": 4187,
+          "output_item_id": 7607,
           "resources": [
             {
-              "item_class": "Board",
-              "name_cliloc_id": 1044041,
+              "item_class": "IronIngot",
+              "name_cliloc_id": 1044036,
               "name_text": null,
-              "amount": 2,
-              "failure_cliloc_id": 1044351,
+              "amount": 5,
+              "failure_cliloc_id": 1044037,
               "source": {
-                "name": "1044041",
-                "amount": "2",
-                "failure": "1044351"
+                "name": "1044036",
+                "amount": "5",
+                "failure": "1044037"
               },
-              "type_id": 7127
+              "type_id": 7154
             }
           ],
           "source": {
             "file": "Scripts/Services/Craft/DefTinkering.cs",
-            "line": 243
+            "line": 371
           }
         },
         {
@@ -3461,98 +3458,31 @@
           }
         },
         {
-          "item_class": "Nunchaku",
-          "trainer_label": "Nunchaku",
-          "min_skill": 70.0,
-          "max_skill": 120.0,
-          "category_button_id": 8,
-          "recipe_button_id": 2,
-          "output_item_id": 10158,
+          "item_class": "WindChimes",
+          "trainer_label": "Wind Chimes",
+          "min_skill": 80.0,
+          "max_skill": 130.0,
+          "category_button_id": 36,
+          "recipe_button_id": 79,
+          "output_item_id": 10290,
           "resources": [
             {
               "item_class": "IronIngot",
               "name_cliloc_id": 1044036,
               "name_text": null,
-              "amount": 3,
+              "amount": 15,
               "failure_cliloc_id": 1044037,
               "source": {
                 "name": "1044036",
-                "amount": "3",
+                "amount": "15",
                 "failure": "1044037"
               },
               "type_id": 7154
-            },
-            {
-              "item_class": "Board",
-              "name_cliloc_id": 1044041,
-              "name_text": null,
-              "amount": 8,
-              "failure_cliloc_id": 1044351,
-              "source": {
-                "name": "1044041",
-                "amount": "8",
-                "failure": "1044351"
-              },
-              "type_id": 7127
             }
           ],
           "source": {
             "file": "Scripts/Services/Craft/DefTinkering.cs",
-            "line": 235
-          }
-        },
-        {
-          "item_class": "PersonalTelescope",
-          "trainer_label": "telescope",
-          "min_skill": 95.0,
-          "max_skill": 196.0,
-          "category_button_id": 43,
-          "recipe_button_id": 142,
-          "output_item_id": 41260,
-          "resources": [
-            {
-              "item_class": "IronIngot",
-              "name_cliloc_id": 1044036,
-              "name_text": null,
-              "amount": 25,
-              "failure_cliloc_id": 1044037,
-              "source": {
-                "name": "1044036",
-                "amount": "25",
-                "failure": "1044037"
-              },
-              "type_id": 7154
-            },
-            {
-              "item_class": "WorkableGlass",
-              "name_cliloc_id": 1154170,
-              "name_text": null,
-              "amount": 1,
-              "failure_cliloc_id": 1154171,
-              "source": {
-                "name": "1154170",
-                "amount": "1",
-                "failure": "1154171"
-              },
-              "type_id": 19328
-            },
-            {
-              "item_class": "SextantParts",
-              "name_cliloc_id": 1044175,
-              "name_text": null,
-              "amount": 1,
-              "failure_cliloc_id": 1044253,
-              "source": {
-                "name": "1044175",
-                "amount": "1",
-                "failure": "1044253"
-              },
-              "type_id": 4185
-            }
-          ],
-          "source": {
-            "file": "Scripts/Services/Craft/DefTinkering.cs",
-            "line": 658
+            "line": 426
           }
         }
       ]

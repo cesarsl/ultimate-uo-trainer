@@ -17,10 +17,13 @@ class CraftGump:
         (1044351, "You do not have sufficient wood to make that."),
         (1044287, "You do not have sufficient cloth to make that."),
         (1044463, "You do not have sufficient leather to make that item."),
+        (1154171, "You need workable glass to make that."),
     )
     _BACKPACK_FULL_MESSAGES = (
         "Your backpack can't hold anything else.",
         "Your backpack cannot hold anything else.",
+        "Your backpack is too full.",
+        "You don't have enough room in your backpack!",
         "You cannot fit any more items in your backpack.",
     )
 

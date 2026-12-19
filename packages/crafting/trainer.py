@@ -75,7 +75,11 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         if self._stop_event.is_set():
             return 0
         if not inventory.move_stack(
-            tool_id, amount, backpack_id, stop_event=self._stop_event
+            tool_id,
+            amount,
+            backpack_id,
+            stop_event=self._stop_event,
+            can_act=self._can_act,
         ):
             if not self._stop_event.is_set():
                 self._stop_crafting(f"could not confirm tool transfer 0x{tool_id:X}")
@@ -127,6 +131,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             self._stop_crafting("no crafting tool found in backpack or container")
             return False
 
+        if not self._can_act():
+            return False
         UseObject(self._tool_id)
         return True
 
@@ -174,8 +180,10 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         if not self._open_craft_gump():
             return
         gump_idx = gumps.wait_for_last(self._stop_event, 0.4, minimum=previous_count)
+        if not self._can_act():
+            return
         if gump_idx is None:
-            if not self._stop_event.is_set() and self._tool_id:
+            if self._tool_id:
                 self._replace_tool(self._tool_id, "tool did not open a crafting gump")
             return
 
@@ -200,15 +208,14 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         else:
             button = self._MAKE_LAST_BUTTON
 
-        before = self._inventory_snapshot(output_types)
-        self._observe_output_snapshot(before, self._last_output_types)
-        if not gumps.click(gump_idx, button, self._stop_event):
+        self._refresh_outputs(self._last_output_types, baseline_types=output_types)
+        if not self._can_act() or not gumps.click(gump_idx, button, self._stop_event):
             return
-        if self._stop_event.wait(0.5):
+        if self._stop_event.wait(0.5) or not self._can_act():
             return
         gump_text = self._gump.craft_gump_text(gump_idx)
         if self._gump.has_backpack_full(gump_text):
-            if self._deposit_outputs_if_overweight(force=True):
+            if self._deposit_if_needed(force=True):
                 self._set_status(
                     f"{self._skill}: backpack full; crafted items deposited; retrying"
                 )
@@ -219,7 +226,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         # A blocked recipe selection can leave Make Last on the previous item.
         # Retry the category and recipe after refilling or clearing space.
         self._last_bracket = recipe
-        self._record_crafted_outputs(before, output_types)
+        self._record_crafted_outputs(output_types)
 
 
 def make_crafting_trainer(

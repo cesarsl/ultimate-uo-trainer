@@ -9,7 +9,6 @@ from stealth import (
     Self,
     TargetToXYZ,
     UseObject,
-    WaitForTarget,
     WaitTargetTile,
     WorldNum,
 )
@@ -61,7 +60,7 @@ class GatheringTrainer(BaseSkillTrainer):
 
         CancelTarget()
         UseObject(self._tool_id)
-        if WaitForTarget(2000):
+        if self._wait_for_target():
             self._send_target(target)
 
     def _send_target(self, target) -> None:

@@ -3,12 +3,47 @@
 import ast
 import json
 import time
+from unittest.mock import patch
 
 from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
 
 
 class TrainerTests(TrainerTestCase):
     """Exercise trainers behavior."""
+
+    def test_character_switch_stops_before_reading_new_skill_values(self):
+        """Do not credit a replacement character's skill to this session."""
+        from packages.anatomy import Anatomy
+
+        window, elements = _make_mock_window()
+        trainer = Anatomy(window)
+        with patch("packages.client.character.Self", return_value=123), patch(
+            "packages.client.character.GetSkillValue", return_value=90.0
+        ) as read:
+            self.assertFalse(trainer._poll_session())
+            read.assert_not_called()
+        self.assertTrue(trainer._stop_event.is_set())
+        message = elements["status_bar"].Update.call_args.args[0]
+        self.assertIn("Character changed", message)
+
+    def test_shard_switch_while_waiting_for_target_stops_action(self):
+        """Never send the previous shard's target to a new character."""
+        from packages.base import TargetedItemTrainer, TargetedMobileTrainer
+
+        window, _ = _make_mock_window()
+        for cls in (TargetedMobileTrainer, TargetedItemTrainer):
+            with self.subTest(cls=cls):
+                trainer = cls(window, "Anatomy")
+                trainer._custom_target_id = 0xCAFE
+                with patch("packages.base.WaitForTarget", return_value=True) as wait:
+                    with patch(
+                        "packages.client.character.ShardName",
+                        side_effect=lambda: "Other" if wait.called else "TestShard",
+                    ):
+                        trainer.perform_skill()
+                    wait.assert_called_once()
+                self.assertTrue(trainer._stop_event.is_set())
+                self.stealth_mock.TargetToObject.assert_not_called()
 
     def test_skills_metadata_and_registry(self):
         """Test skills metadata and registry."""

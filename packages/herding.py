@@ -7,9 +7,7 @@ from stealth import (
     ObjAtLayer,
     RhandLayer,
     Self,
-    TargetToObject,
     UseObject,
-    WaitForTarget,
 )
 
 from logger import logger
@@ -56,7 +54,5 @@ class Herding(TargetedMobileTrainer):
 
         CancelTarget()
         UseObject(self._crook_id)
-        if WaitForTarget(2000):
-            TargetToObject(target_id)
-            if WaitForTarget(2000):
-                TargetToObject(Self())
+        if self._target_object(target_id):
+            self._target_object(Self())
