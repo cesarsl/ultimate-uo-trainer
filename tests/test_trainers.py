@@ -349,6 +349,11 @@ class TrainerTests(TrainerTestCase):
         self.assertEqual(item.durability, {"current": 45, "total": 50})
         self.assertEqual(item.weight, 7)
 
+        self.stealth_mock.GetTooltipRec.return_value = [
+            {"Cliloc_ID": 1072788, "Params": ["1"]},
+        ]
+        self.assertEqual(Item("0x1234").weight, 1)
+
         # ManaApple uses found apple and stops cleanly
         self.stealth_mock.UseObject.reset_mock()
         apple = ManaApple(cooldown=0.05)
@@ -358,6 +363,10 @@ class TrainerTests(TrainerTestCase):
         apple.join(timeout=1.0)
         self.assertFalse(apple.is_alive())
         self.stealth_mock.UseObject.assert_called_with(0x66666)
+
+        # ManaApple exits cleanly on ConnectionError without raising
+        with patch("packages.manaapple.find_type", side_effect=ConnectionError):
+            ManaApple(cooldown=0.05).run()
 
     def test_taste_forensic_and_begging(self):
         """Test taste identification, forensic evaluation and begging."""

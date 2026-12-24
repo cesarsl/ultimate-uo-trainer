@@ -21,13 +21,16 @@ class ManaApple(threading.Thread):
 
     def run(self) -> None:
         """Periodically consume an Enchanted Apple until terminated."""
-        while not self._stop_event.is_set():
-            apple_id = find_type(self._APPLE_TYPE, hue=self._APPLE_COLOR)
-            if apple_id:
-                UseObject(apple_id)
-            else:
-                logger.warning("ManaApple: no enchanted apple found in backpack.")
-            self._stop_event.wait(self._cooldown)
+        try:
+            while not self._stop_event.is_set():
+                apple_id = find_type(self._APPLE_TYPE, hue=self._APPLE_COLOR)
+                if apple_id:
+                    UseObject(apple_id)
+                else:
+                    logger.warning("ManaApple: no enchanted apple found in backpack.")
+                self._stop_event.wait(self._cooldown)
+        except ConnectionError:
+            logger.warning("Stopping ManaApple: character disconnected.")
 
     def terminate(self) -> None:
         """Stop the background apple helper thread."""

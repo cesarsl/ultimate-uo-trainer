@@ -2,7 +2,6 @@
 
 from stealth import AddToSystemJournal, GetSkillID, SetSkillLockState
 
-
 SKILL_UP = 0
 LUMBERJACKING = GetSkillID("Lumberjacking")
 

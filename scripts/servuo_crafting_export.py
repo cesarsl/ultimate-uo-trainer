@@ -7,7 +7,6 @@ import re
 import subprocess
 from pathlib import Path
 
-
 _INSCRIPTION_CIRCLES = {
     0: (-25.0, 25.0, 1111691),
     1: (-10.8, 39.2, 1111691),
@@ -140,9 +139,9 @@ def _split_arguments(source):
         elif state in ("string", "char"):
             if char == "\\":
                 i += 1
-            elif state == "string" and char == '"':
-                state = "code"
-            elif state == "char" and char == "'":
+            elif (state == "string" and char == '"') or (
+                state == "char" and char == "'"
+            ):
                 state = "code"
         i += 1
     tail = source[start:].strip()
