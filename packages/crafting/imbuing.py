@@ -563,11 +563,13 @@ class ItemRotation(BulkUnravel):
             if not gumps.click(index, button, self._stop_event):
                 self._stop_crafting("could not adjust the Imbuing intensity")
                 return True
-            if not self._wait_for_intensity_refresh(intensity):
-                if not self._stop_event.is_set():
-                    self._stop_crafting(
-                        "Imbuing confirmation did not refresh after changing value"
-                    )
+            if (
+                not self._wait_for_intensity_refresh(intensity)
+                and not self._stop_event.is_set()
+            ):
+                self._stop_crafting(
+                    "Imbuing confirmation did not refresh after changing value"
+                )
             return True
 
         self._configuration_misses = 0

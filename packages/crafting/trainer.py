@@ -711,9 +711,12 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             return
         if self._skill == "Inscription" and not self._prepare_scroll(recipe):
             return
-        if self._skill == "Cooking" and recipe:
-            if not self._prepare_cooking_resources(recipe):
-                return
+        if (
+            self._skill == "Cooking"
+            and recipe
+            and not self._prepare_cooking_resources(recipe)
+        ):
+            return
         if (
             self._skill == "Cartography"
             and recipe

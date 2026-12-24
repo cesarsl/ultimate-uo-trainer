@@ -490,12 +490,14 @@ class ResourceRefill:
                     },
                 )
 
-            if any(stack.graphic in FISH_TYPES for stack in source_items):
-                if not self._find_fish_cutting_tool():
-                    self._stop_crafting(
-                        "whole fish found; put a dagger or knife in the backpack"
-                    )
-                    return False
+            if (
+                any(stack.graphic in FISH_TYPES for stack in source_items)
+                and not self._find_fish_cutting_tool()
+            ):
+                self._stop_crafting(
+                    "whole fish found; put a dagger or knife in the backpack"
+                )
+                return False
 
             steak_need = max(
                 0, target_steaks - count_units(backpack, RAW_FISH_STEAK_TYPE)
@@ -561,9 +563,10 @@ class ResourceRefill:
                 15000,
                 self._cooking_resource_room(1.0, materials.WEIGHT_LIMIT_RATIO),
             )
-            if self._count_backpack_resources(FISH_TYPES):
-                if not self._cut_backpack_fish(safe_fish):
-                    return False
+            if self._count_backpack_resources(
+                FISH_TYPES
+            ) and not self._cut_backpack_fish(safe_fish):
+                return False
 
         steaks = count_units(backpack, RAW_FISH_STEAK_TYPE)
         if steaks < required:

@@ -88,10 +88,14 @@ class ImbuingTests(TrainerTestCase):
         from packages.client import gumps
 
         self.stealth_mock.GetGumpFullLines.return_value = [
-            "XmfHTMLGumpColor: X Y Width Height ClilocID Background scrollbar "
-            "Hue Page ElemNum ClilocText",
-            "20:        295  270  150  18  1079702  0  0  32767  0  45  "
-            "Reflect Physical Damage",
+            (
+                "XmfHTMLGumpColor: X Y Width Height ClilocID Background scrollbar "
+                "Hue Page ElemNum ClilocText"
+            ),
+            (
+                "20:        295  270  150  18  1079702  0  0  32767  0  45  "
+                "Reflect Physical Damage"
+            ),
         ]
         self.stealth_mock.GetGumpButtonsDescription.return_value = [
             "GumpButtons: X Y Released_ID Pressed_ID Quit Page_ID Return_value Page",
@@ -148,9 +152,11 @@ class ImbuingTests(TrainerTestCase):
             (one, {**full, 1060448: ("7",)}, False),
             (one, {**full, 1080418: ()}, False),
         ):
-            with self.subTest(tier=tier.item_name, lines=lines):
-                with patch("packages.crafting.imbuing.tooltip", return_value=lines):
-                    self.assertEqual(is_fresh_tier_item(0xD2, tier), expected)
+            with (
+                self.subTest(tier=tier.item_name, lines=lines),
+                patch("packages.crafting.imbuing.tooltip", return_value=lines),
+            ):
+                self.assertEqual(is_fresh_tier_item(0xD2, tier), expected)
 
     def test_prefers_clean_daggers_for_hit_dispel(self):
         """Use a dagger with another property only when no clean one is left."""

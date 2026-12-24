@@ -6,11 +6,11 @@ import html
 import re
 
 from stealth import (
-    GetGumpButtonsDescription,
     GetClilocByID,
+    GetGumpButtonsDescription,
     GetGumpFullLines,
-    GetGumpSerial,
     GetGumpsCount,
+    GetGumpSerial,
     GetGumpTextLines,
     NumGumpButton,
 )

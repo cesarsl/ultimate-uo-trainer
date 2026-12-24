@@ -75,6 +75,7 @@ class SkillLockTests(TrainerTestCase):
     def test_selection_shows_the_state(self):
         """Selecting a skill shows its lock; no skill or connection shows a dash."""
         import uuot
+
         from gui.config.window import CHOOSE_SKILL
 
         window, elements = _make_mock_window()

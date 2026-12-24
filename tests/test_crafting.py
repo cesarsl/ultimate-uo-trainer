@@ -883,7 +883,7 @@ class MaterialPreflightTests(TrainerTestCase):
 
     def _trainer(self, name, effective, stacks=(), container=0xCAFE):
         """Create a trainer whose backpack holds (graphic, quantity, hue) piles."""
-        import packages.crafting as crafting
+        from packages import crafting
         from packages.client.inventory import Stack
 
         trainer = getattr(crafting, name)(_make_mock_window()[0])
@@ -958,7 +958,7 @@ class MaterialPreflightTests(TrainerTestCase):
 
     def test_every_ingredient_is_required(self):
         """One missing ingredient of several is a shortage."""
-        import packages.crafting as crafting
+        from packages import crafting
 
         for name in ("Alchemy", "Carpentry"):
             with self.subTest(skill=name):
