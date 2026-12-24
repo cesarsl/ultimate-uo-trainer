@@ -87,6 +87,8 @@ class OutputTracking:
                 if item_type in self._OUTPUT_TYPES:
                     output_items.append((item_id, item_type))
             wildcard = f"items={len(item_ids)}; outputs={describe(output_items)}"
+        except ConnectionError:
+            raise
         except (AttributeError, OSError, RuntimeError, TypeError, ValueError) as exc:
             wildcard = f"error={exc}"
         return f"expected={self._OUTPUT_TYPES}; exact=[{exact}]; wildcard=[{wildcard}]"
@@ -154,6 +156,8 @@ class OutputTracking:
             return False
         try:
             records = GetTooltipRec(serial) or ()
+        except ConnectionError:
+            raise
         except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
             return False
         if not records:
@@ -185,14 +189,18 @@ class OutputTracking:
             and self._submitted_at is None
         ):
             return
-        self._set_status(f"{self._skill} reached cap; checking final output")
+        self._set_running_status(
+            f"{self._skill} reached cap; checking final output"
+        )
         if self._stop_event.wait(1.5) or not self._can_act():
             return
         self._observe_final_craft()
         if not self._recycle_tailoring():
             return
         if self._output_container_id and self._pending_outputs:
-            self._set_status(f"{self._skill} reached cap; depositing crafted items")
+            self._set_running_status(
+                f"{self._skill} reached cap; depositing crafted items"
+            )
             self._deposit_pending_outputs()
 
     def _recycle_tailoring(self) -> bool:
@@ -301,12 +309,12 @@ class OutputTracking:
         if not self._deposit_pending_outputs():
             return False
         if weight_limit > 0 and character.weight() >= weight_limit:
-            self._set_status(
+            self._set_running_status(
                 f"{self._skill}: deposited products. Weight is still at or above "
                 f"{materials.WEIGHT_LIMIT_RATIO:.0%} of capacity."
             )
         elif check_items and self._backpack_item_count() >= item_limit:
-            self._set_status(
+            self._set_running_status(
                 f"{self._skill}: deposited products. Backpack still holds "
                 f"at least {item_limit} items."
             )

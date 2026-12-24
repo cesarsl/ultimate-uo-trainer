@@ -87,6 +87,8 @@ def exists(serial: int) -> bool:
     """Report whether Stealth still knows a consumed, sold or moved item."""
     try:
         return int(GetType(serial)) > 0
+    except ConnectionError:
+        raise
     except _STALE_ITEM:
         return False
 
@@ -96,6 +98,8 @@ def tooltip_ids(serial: int) -> frozenset[int]:
     try:
         records = GetTooltipRec(serial) or ()
         return frozenset(int(record["Cliloc_ID"]) for record in records)
+    except ConnectionError:
+        raise
     except _STALE_ITEM:
         return frozenset()
 
@@ -106,6 +110,8 @@ def weight(serial: int) -> float | None:
         for record in GetTooltipRec(serial) or ():
             if int(record["Cliloc_ID"]) in _WEIGHT_CLILOCS:
                 return float(record["Params"][0])
+    except ConnectionError:
+        raise
     except (IndexError, *_STALE_ITEM):
         pass
     return None
@@ -123,6 +129,8 @@ def matches(serial: int, graphics) -> bool:
     """Treat a depleted tool or stale serial as unavailable."""
     try:
         return int(GetType(serial)) in graphics
+    except ConnectionError:
+        raise
     except _STALE_ITEM:
         return False
 
@@ -169,6 +177,8 @@ def stacks(container, graphics, *, hue=None):
             if graphic not in graphics:
                 continue
             quantity = int(GetQuantity(serial))
+        except ConnectionError:
+            raise
         except _STALE_ITEM:
             logger.debug("Skipping stale inventory serial 0x%X", serial)
             continue

@@ -64,6 +64,8 @@ def tooltip(serial: int) -> dict:
             int(_field(record, "Cliloc_ID")): tuple(_field(record, "Params") or ())
             for record in GetTooltipRec(serial) or ()
         }
+    except ConnectionError:
+        raise
     except _READ_ERRORS:
         return {}
 
@@ -206,7 +208,7 @@ class BulkUnravel:
             self._next_bag_check = monotonic() + BAG_RETRY_SECONDS
             if not self._bag_hint_shown:
                 self._bag_hint_shown = True
-                self._set_status(
+                self._set_running_status(
                     f"{self._skill}: put an empty bag in your backpack to unravel "
                     f"used daggers; it can raise skill below {UNRAVEL_GAIN_LIMIT:g}"
                 )
@@ -223,7 +225,7 @@ class BulkUnravel:
         before = len(inventory.find_ids(bag))
         if not before or not self._bag_is_safe(bag):
             return False
-        self._set_status(
+        self._set_running_status(
             f"{self._skill}: unraveling {before} dagger(s) for skill gains "
             f"(possible below {UNRAVEL_GAIN_LIMIT:g} skill)"
         )

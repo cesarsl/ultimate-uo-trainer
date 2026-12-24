@@ -25,5 +25,7 @@ def level_four_map_state(serial: int) -> str:
         if label in (1041520, 1158979):
             return "decoded"
         return "other"
+    except ConnectionError:
+        raise
     except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError):
         return "unknown"

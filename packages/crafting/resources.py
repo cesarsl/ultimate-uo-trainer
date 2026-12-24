@@ -1,5 +1,7 @@
 """Recipe materials, refill capacity and log conversion."""
 
+from __future__ import annotations
+
 from stealth import (
     Backpack,
     CancelTarget,
@@ -188,6 +190,8 @@ class ResourceRefill:
             seen.add(current)
             try:
                 current = int(GetParent(current))
+            except ConnectionError:
+                raise
             except (
                 AttributeError,
                 KeyError,

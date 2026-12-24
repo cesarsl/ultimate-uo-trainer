@@ -229,8 +229,7 @@ class WalkingGatherer(BaseSkillTrainer):
 
     def _show(self, text: str) -> None:
         self._activity_text = text
-        if not self._stop_event.is_set():
-            self._set_status(self._activity())
+        self._set_running_status(self._activity())
 
     def _warn_once(self, message: str, status: str = "") -> None:
         """Log a lasting problem once, not every tick, and keep it visible."""
@@ -634,8 +633,9 @@ class WalkingGatherer(BaseSkillTrainer):
         """Return whether any lowercase journal line holds one of the messages."""
         for cliloc, fallback in messages:
             text = localized_text(cliloc) if cliloc else ""
-            phrase = (text or fallback).lower()
-            if any(phrase in line for line in lines):
+            if text and any(text.lower() in line for line in lines):
+                return True
+            if fallback and any(fallback.lower() in line for line in lines):
                 return True
         return False
 
