@@ -15,16 +15,17 @@ class Tooltip:
         self._popup = None
         widget.bind("<Enter>", self._schedule, add="+")
         for event in ("<Leave>", "<ButtonPress>", "<Unmap>", "<Destroy>"):
-            widget.bind(event, self._hide, add="+")
+            widget.bind(event, self.hide, add="+")
 
     def _schedule(self, event):
-        self._hide(event)
-        self._timer = self.widget.after(500, self._show)
+        self.hide(event)
+        self._timer = self.widget.after(500, self.show)
 
-    def _show(self):
-        self._timer = None
+    def show(self):
+        """Open immediately on activation or after the hover delay."""
+        self.hide()
         widget = self.widget
-        if not widget.winfo_viewable():
+        if not self.text or not widget.winfo_viewable():
             return
         popup = self._popup = tk.Toplevel(widget)
         popup.withdraw()
@@ -49,7 +50,8 @@ class Tooltip:
         popup.geometry(f"+{max(0, x)}+{max(0, y)}")
         popup.deiconify()
 
-    def _hide(self, _event):
+    def hide(self, _event=None):
+        """Cancel pending help and close any visible popup."""
         if self._timer is not None:
             self.widget.after_cancel(self._timer)
             self._timer = None

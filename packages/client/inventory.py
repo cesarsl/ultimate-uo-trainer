@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from time import sleep
 from typing import NamedTuple
 
 from stealth import (
@@ -86,7 +87,7 @@ def matches(serial: int, graphics) -> bool:
         return False
 
 
-def find_ids(container, graphics=None, *, include_first=False):
+def find_ids(container, graphics=None, *, include_first=False, hue=None):
     """Capture matching serials before another Stealth search replaces the list."""
     if graphics is not None:
         graphics = tuple(graphics)
@@ -95,6 +96,8 @@ def find_ids(container, graphics=None, *, include_first=False):
     with search_lock:
         if graphics is None:
             first = FindTypeEx(ANY, ANY, container, True)
+        elif hue is not None:
+            first = FindTypeEx(graphics[0], hue, container, True)
         else:
             first = FindTypesArrayEx(list(graphics), [ANY], [container], True)
         found = GetFindedList() or ()
@@ -111,14 +114,15 @@ def find_ids(container, graphics=None, *, include_first=False):
             container=hex(container),
             matches=len(ids),
             graphics=[hex(item) for item in graphics] if graphics else None,
+            hue=hue,
         )
     return ids
 
 
-def stacks(container, graphics):
+def stacks(container, graphics, *, hue=None):
     """Yield live stacks; a split or merge can invalidate a previously seen ID."""
     graphics = tuple(graphics)
-    for serial in find_ids(container, graphics):
+    for serial in find_ids(container, graphics, hue=hue):
         try:
             graphic = int(GetType(serial))
             if graphic not in graphics:
@@ -131,10 +135,13 @@ def stacks(container, graphics):
             yield Stack(serial, graphic, quantity)
 
 
-def count_units(container: int, graphic: int) -> int:
-    """Count units across matching stacks, including those in subcontainers."""
+def count_units(container: int, graphic: int, *, hue=None) -> int:
+    """Count units across matching stacks, including those in subcontainers.
+
+    None counts every hue; zero counts only uncoloured stacks.
+    """
     with search_lock:
-        if not FindTypeEx(graphic, ANY, container, True):
+        if not FindTypeEx(graphic, ANY if hue is None else hue, container, True):
             return 0
         return int(FindFullQuantity())
 
@@ -147,6 +154,7 @@ def move_stack(
     stop_event,
     graphic=None,
     can_act: Callable[[], bool] | None = None,
+    allow_after_stop: bool = False,
 ) -> bool:
     """Send one move and wait for its backpack effect, never retrying the move.
 
@@ -155,7 +163,12 @@ def move_stack(
     replace a single deposited item before the next count. Tools without a
     graphic must arrive under their original serial.
     """
-    if quantity <= 0 or not serial or not destination or stop_event.is_set():
+    if (
+        quantity <= 0
+        or not serial
+        or not destination
+        or (stop_event.is_set() and not allow_after_stop)
+    ):
         return False
     backpack = Backpack()
     if not backpack:
@@ -177,7 +190,9 @@ def move_stack(
         if destination != backpack and quantity == 1 and GetQuantity(serial) == 1:
             original_ids = set(find_ids(backpack, (graphic,)))
     # Inventory scans and drag delays can span a character switch.
-    if stop_event.is_set() or (can_act is not None and not can_act()):
+    if (stop_event.is_set() and not allow_after_stop) or (
+        can_act is not None and not can_act()
+    ):
         return False
     accepted = bool(MoveItem(serial, quantity, destination, 0, 0, 0))
     log_event(
@@ -199,7 +214,10 @@ def move_stack(
 
     # Keep the original drag delay and allow delayed client updates to settle.
     for attempt in range(7):
-        if stop_event.wait(0.3 if attempt == 0 else 0.2):
+        delay = 0.3 if attempt == 0 else 0.2
+        if allow_after_stop:
+            sleep(delay)
+        elif stop_event.wait(delay):
             return False
         if can_act is not None and not can_act():
             return False

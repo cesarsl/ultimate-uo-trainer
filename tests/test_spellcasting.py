@@ -1,6 +1,7 @@
 """Spell trainer behavior and catalog integration."""
 
 import json
+from unittest.mock import patch
 
 from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
 
@@ -13,12 +14,13 @@ class SpellcastingTests(TrainerTestCase):
         from uuot import SKILL_TRAINERS
 
         window, _ = _make_mock_window()
+        self.stealth_mock.ObjAtLayer.return_value = 0
         for skill, name, target, cooldown in (
             ("Bushido", "Confidence", False, 3.0),
             ("Chivalry", "Divine Fury", False, 3.0),
             ("Magery", "Greater Heal", True, 3.5),
             ("Mysticism", "Stone Form", False, 3.5),
-            ("Necromancy", "Horrific Beast", False, 3.5),
+            ("Necromancy", "Wraith Form", False, 3.5),
             ("Ninjitsu", "Mirror Image", False, 3.0),
             ("Resisting Spells", "Weaken", True, 3.5),
             ("Spellweaving", "Reaper Form", False, 3.5),
@@ -82,9 +84,184 @@ class SpellcastingTests(TrainerTestCase):
             with self.subTest(skill=skill, spell=row["name"]):
                 self.assertEqual(config, {key: row[key] for key in config})
                 trainer = SKILL_TRAINERS[skill](window)
-                trainer._current = lower_bounds.get(skill, 0.0)
+                trainer._effective = lower_bounds.get(
+                    skill, trainer._MIN_TRAINING_SKILL
+                )
                 spell = trainer._select_spell()
                 self.assertEqual(spell.name, row["name"])
                 self.assertEqual(spell.mana_cost, row["servuo"]["required_mana"])
                 self.assertEqual(spell.self_target, row["self_target"])
                 lower_bounds[skill] = row["trainer_max_skill"]
+
+    def test_minimum_and_ceiling_do_not_cast(self):
+        """An out-of-range character should get instructions before using mana."""
+        from packages.registry import SKILL_TRAINERS
+
+        for skill, value in (
+            ("Chivalry", 4.9),
+            ("Chivalry", 115),
+            ("Bushido", 24.9),
+            ("Ninjitsu", 19.9),
+            ("Magery", 120),
+        ):
+            with self.subTest(skill=skill, value=value):
+                trainer = SKILL_TRAINERS[skill](_make_mock_window()[0])
+                trainer._effective = value
+                trainer.perform_skill()
+                self.assertEqual(trainer._stop_reason, "spell")
+                self.assertIn("effective skill", trainer._stop_detail)
+        self.stealth_mock.Cast.assert_not_called()
+
+    def test_hp_and_tithing_guards(self):
+        """Check combat health and tithing before sending a cast."""
+        from packages.spellcasting import Chivalry, Necromancy
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.HP.return_value = 30
+        self.assertFalse(Necromancy(window)._can_continue())
+        self.stealth_mock.GetExtInfo.return_value = {"Tithing_points": 29}
+        chivalry = Chivalry(window)
+        chivalry._effective = 105
+        chivalry.perform_skill()
+        self.assertIn("30 tithing", chivalry._stop_detail)
+        self.stealth_mock.Cast.assert_not_called()
+
+    def test_word_of_death_only_attacks_selected_opponent(self):
+        """Never auto-select or self-target the final Spellweaving spell."""
+        from packages.registry import supports_target
+        from packages.spellcasting import Spellweaving
+
+        client = self.stealth_mock
+        self.assertTrue(supports_target("Spellweaving"))
+        client.WarTargetID.return_value = 52
+        for target in (0, 51, client.Self(), 52):
+            trainer = Spellweaving(_make_mock_window()[0])
+            trainer._effective = 85
+            trainer._custom_target_id = target
+            trainer.perform_skill()
+            if target != 52:
+                self.assertIn("Pick Target", trainer._stop_detail)
+                client.Cast.assert_not_called()
+        client.TargetToObject.assert_called_once_with(52)
+        client.WaitTargetSelf.assert_not_called()
+        client.Cast.assert_called_once_with("Word of Death")
+
+    def test_combat_moves_require_setup_and_do_not_toggle_off(self):
+        """Reject idle combat and avoid cancelling a move before the hit."""
+        from packages.spellcasting import Bushido, Ninjitsu
+
+        client = self.stealth_mock
+        window, _ = _make_mock_window()
+        idle = Bushido(window)
+        idle._effective = 95
+        idle.perform_skill()
+        self.assertIn("melee", idle._stop_detail)
+        ninja = Ninjitsu(window)
+        ninja._effective = 65
+        ninja.perform_skill()
+        self.assertIn("stealth", ninja._stop_detail)
+        client.Cast.assert_not_called()
+
+        active = Bushido(window)
+        active._effective = 95
+        client.WarTargetID.return_value = 11
+        client.GetDistance.return_value = 1
+        active.perform_skill()
+        client.IsActiveSpellAbility.return_value = True
+        active.perform_skill()
+        client.Cast.assert_called_once_with("Lightning Strike")
+
+    @patch("packages.spellcasting.trainer.monotonic")
+    def test_spell_specific_cooldown(self, clock):
+        """Wait out Evasion without delaying the next eligible spell."""
+        from packages.spellcasting import Bushido
+
+        trainer = Bushido(_make_mock_window()[0])
+        trainer._effective = 80
+        for now in (0, 3, 19):
+            clock.return_value = now
+            trainer.perform_skill()
+        self.stealth_mock.Cast.assert_called_once_with("Evasion")
+        trainer._effective = 70
+        trainer.perform_skill()
+        self.stealth_mock.Cast.assert_called_with("Counter Attack")
+
+    @patch("packages.spellcasting.trainer.monotonic")
+    def test_renewal_waits_after_buff(self, clock):
+        """Gift of Renewal stays locked for a minute after the visible buff."""
+        from packages.spellcasting import Spellweaving
+
+        trainer = Spellweaving(_make_mock_window()[0])
+        trainer._effective = 5
+        client = self.stealth_mock
+        clock.return_value = 0
+        client.GetBuffBarInfo.return_value = [{"ClilocID1": 1031602}]
+        trainer.perform_skill()
+        client.GetBuffBarInfo.return_value = []
+        clock.return_value = 55
+        trainer.perform_skill()
+        client.Cast.assert_not_called()
+        clock.return_value = 65
+        trainer.perform_skill()
+        client.Cast.assert_called_once_with("Gift of Renewal")
+
+    def test_summons_and_mana(self):
+        """Wait for temporary summons and stop on insufficient maximum mana."""
+        from packages.spellcasting import Magery
+
+        window, _ = _make_mock_window()
+        client = self.stealth_mock
+        client.GetExtInfo.return_value = {"PetsMax": 5, "PetsCurrent": 3}
+        trainer = Magery(window)
+        trainer._effective = 100
+        trainer.perform_skill()
+        client.GetExtInfo.return_value["PetsCurrent"] = 5
+        trainer.perform_skill()
+        self.assertFalse(trainer._stop_event.is_set())
+        self.assertIn("follower slots", trainer._activity())
+        client.Cast.assert_called_once_with("Summon Air Elemental")
+        client.Mana.return_value = client.MaxMana.return_value = 10
+        trainer._effective = 50
+        trainer.perform_skill()
+        self.assertIn("needs 11 mana", trainer._stop_detail)
+        client.UseSkill.assert_not_called()
+
+    def test_missing_spell_stops_on_journal_feedback(self):
+        """Do not keep casting a spell the server says is missing."""
+        from packages.spellcasting import Magery
+
+        trainer = Magery(_make_mock_window()[0])
+        trainer.perform_skill()
+        self.stealth_mock.HighJournal.return_value = 1
+        self.stealth_mock.Journal.return_value = "You do not have that spell!"
+        trainer.perform_skill()
+        self.assertIn("Greater Heal", trainer._stop_detail)
+        self.stealth_mock.Cast.assert_called_once_with("Greater Heal")
+
+    def test_opponent_changes_during_word_of_death(self):
+        """Verify the picked opponent again before submitting a harmful target."""
+        from packages.spellcasting import Spellweaving
+
+        client = self.stealth_mock
+        trainer = Spellweaving(_make_mock_window()[0])
+        trainer._effective = 90
+        trainer._custom_target_id = 52
+        with patch(
+            "packages.spellcasting.requirements.WarTargetID", side_effect=[52, 53]
+        ):
+            trainer.perform_skill()
+        client.Cast.assert_called_once_with("Word of Death")
+        client.TargetToObject.assert_not_called()
+        self.assertIn("Pick Target", trainer._stop_detail)
+
+    def test_lightning_strike_checks_personal_cap(self):
+        """An equipment bonus can prevent a roll below the plan's 120 limit."""
+        from packages.spellcasting import Bushido
+
+        client = self.stealth_mock
+        client.GetSkillValue.return_value = 95
+        client.GetSkillCurrentValue.return_value = 100
+        trainer = Bushido(_make_mock_window()[0])
+        trainer.perform_skill()
+        self.assertIn("remove Bushido bonuses", trainer._stop_detail)
+        client.Cast.assert_not_called()

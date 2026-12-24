@@ -16,6 +16,6 @@ class Tracking(BaseSkillTrainer):
         """Execute one skill-training action."""
         before = gumps.count()
         UseSkill(self._skill)
-        index = gumps.wait_for_last(self._stop_event, 0.3, minimum=before + 1)
+        index = gumps.wait_for_last(self._stop_event, 2.0, minimum=before + 1)
         if index is not None:
             gumps.click(index, 1, self._stop_event)

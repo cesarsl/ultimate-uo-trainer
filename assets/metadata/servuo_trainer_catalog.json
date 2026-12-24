@@ -813,7 +813,7 @@
     {
       "skill": "Bushido",
       "name": "Evasion",
-      "trainer_max_skill": 105.0,
+      "trainer_max_skill": 95.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 10,
@@ -836,50 +836,50 @@
     },
     {
       "skill": "Bushido",
-      "name": "Momentum Strike",
+      "name": "Lightning Strike",
       "trainer_max_skill": 120.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 10,
       "servuo": {
-        "name": "Momentum Strike",
+        "name": "Lightning Strike",
         "kind": "special_move",
-        "class": "MomentumStrike",
+        "class": "LightningStrike",
         "base_class": "SamuraiMove",
         "circle": null,
-        "required_skill": 70.0,
+        "required_skill": 50.0,
         "required_mana": 10,
         "required_tithing": null,
         "mantra_cliloc_id": null,
-        "ability_message_cliloc_id": 1070757,
+        "ability_message_cliloc_id": 1063167,
         "reagents": [],
         "source": {
-          "file": "Scripts/Spells/Bushido/MomentumStrike.cs",
-          "line": 7
+          "file": "Scripts/Spells/Bushido/LightningStrike.cs",
+          "line": 6
         }
       }
     },
     {
       "skill": "Chivalry",
-      "name": "Consecrate Weapon",
-      "trainer_max_skill": 45.0,
-      "self_target": false,
+      "name": "Remove Curse",
+      "trainer_max_skill": 35.0,
+      "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 10,
+      "trainer_mana_cost": 20,
       "servuo": {
-        "name": "Consecrate Weapon",
+        "name": "Remove Curse",
         "kind": "spell",
-        "class": "ConsecrateWeaponSpell",
+        "class": "RemoveCurseSpell",
         "base_class": "PaladinSpell",
         "circle": null,
-        "required_skill": 15.0,
-        "required_mana": 10,
+        "required_skill": 5.0,
+        "required_mana": 20,
         "required_tithing": 10,
-        "mantra_cliloc_id": 1060720,
+        "mantra_cliloc_id": 1060726,
         "reagents": [],
         "source": {
-          "file": "Scripts/Spells/Chivalry/ConsecrateWeapon.cs",
-          "line": 7
+          "file": "Scripts/Spells/Chivalry/RemoveCurse.cs",
+          "line": 11
         }
       }
     },
@@ -934,7 +934,7 @@
     {
       "skill": "Chivalry",
       "name": "Holy Light",
-      "trainer_max_skill": 90.0,
+      "trainer_max_skill": 105.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 10,
@@ -958,7 +958,7 @@
     {
       "skill": "Chivalry",
       "name": "Noble Sacrifice",
-      "trainer_max_skill": 120.0,
+      "trainer_max_skill": 115.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 20,
@@ -976,6 +976,34 @@
         "source": {
           "file": "Scripts/Spells/Chivalry/NobleSacrifice.cs",
           "line": 9
+        }
+      }
+    },
+    {
+      "skill": "Magery",
+      "name": "Reactive Armor",
+      "trainer_max_skill": 10.0,
+      "self_target": false,
+      "trainer_source": "packages/spellcasting/plans.py",
+      "trainer_mana_cost": 4,
+      "servuo": {
+        "name": "Reactive Armor",
+        "kind": "spell",
+        "class": "ReactiveArmorSpell",
+        "base_class": "MagerySpell",
+        "circle": "First",
+        "required_skill": null,
+        "required_mana": 4,
+        "required_tithing": null,
+        "mantra_cliloc_id": null,
+        "reagents": [
+          "Garlic",
+          "SpidersSilk",
+          "SulfurousAsh"
+        ],
+        "source": {
+          "file": "Scripts/Spells/First/ReactiveArmor.cs",
+          "line": 6
         }
       }
     },
@@ -1009,7 +1037,7 @@
     {
       "skill": "Magery",
       "name": "Greater Heal",
-      "trainer_max_skill": 65.0,
+      "trainer_max_skill": 60.0,
       "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 11,
@@ -1038,7 +1066,7 @@
     {
       "skill": "Magery",
       "name": "Magic Reflection",
-      "trainer_max_skill": 80.0,
+      "trainer_max_skill": 75.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 14,
@@ -1066,7 +1094,7 @@
     {
       "skill": "Magery",
       "name": "Invisibility",
-      "trainer_max_skill": 95.0,
+      "trainer_max_skill": 85.0,
       "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 20,
@@ -1092,15 +1120,15 @@
     },
     {
       "skill": "Magery",
-      "name": "Polymorph",
-      "trainer_max_skill": 120.0,
-      "self_target": false,
+      "name": "Mass Dispel",
+      "trainer_max_skill": 100.0,
+      "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 40,
       "servuo": {
-        "name": "Polymorph",
+        "name": "Mass Dispel",
         "kind": "spell",
-        "class": "PolymorphSpell",
+        "class": "MassDispelSpell",
         "base_class": "MagerySpell",
         "circle": "Seventh",
         "required_skill": null,
@@ -1108,20 +1136,49 @@
         "required_tithing": null,
         "mantra_cliloc_id": null,
         "reagents": [
-          "Bloodmoss",
-          "SpidersSilk",
-          "MandrakeRoot"
+          "Garlic",
+          "MandrakeRoot",
+          "BlackPearl",
+          "SulfurousAsh"
         ],
         "source": {
-          "file": "Scripts/Spells/Seventh/Polymorph.cs",
+          "file": "Scripts/Spells/Seventh/MassDispel.cs",
           "line": 9
+        }
+      }
+    },
+    {
+      "skill": "Magery",
+      "name": "Air Elemental",
+      "trainer_max_skill": 120.0,
+      "self_target": false,
+      "trainer_source": "packages/spellcasting/plans.py",
+      "trainer_mana_cost": 50,
+      "servuo": {
+        "name": "Air Elemental",
+        "kind": "spell",
+        "class": "AirElementalSpell",
+        "base_class": "MagerySpell",
+        "circle": "Eighth",
+        "required_skill": null,
+        "required_mana": 50,
+        "required_tithing": null,
+        "mantra_cliloc_id": null,
+        "reagents": [
+          "Bloodmoss",
+          "MandrakeRoot",
+          "SpidersSilk"
+        ],
+        "source": {
+          "file": "Scripts/Spells/Eighth/AirElemental.cs",
+          "line": 6
         }
       }
     },
     {
       "skill": "Mysticism",
       "name": "Healing Stone",
-      "trainer_max_skill": 30.0,
+      "trainer_max_skill": 15.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 4,
@@ -1144,6 +1201,34 @@
         "source": {
           "file": "Scripts/Spells/Mysticism/SpellDefinitions/HealingStoneSpell.cs",
           "line": 10
+        }
+      }
+    },
+    {
+      "skill": "Mysticism",
+      "name": "Sleep",
+      "trainer_max_skill": 30.0,
+      "self_target": true,
+      "trainer_source": "packages/spellcasting/plans.py",
+      "trainer_mana_cost": 9,
+      "servuo": {
+        "name": "Sleep",
+        "kind": "spell",
+        "class": "SleepSpell",
+        "base_class": "MysticSpell",
+        "circle": "Third",
+        "required_skill": null,
+        "required_mana": 9,
+        "required_tithing": null,
+        "mantra_cliloc_id": null,
+        "reagents": [
+          "Nightshade",
+          "SpidersSilk",
+          "BlackPearl"
+        ],
+        "source": {
+          "file": "Scripts/Spells/Mysticism/SpellDefinitions/SleepSpell.cs",
+          "line": 9
         }
       }
     },
@@ -1178,7 +1263,7 @@
     {
       "skill": "Mysticism",
       "name": "Cleansing Winds",
-      "trainer_max_skill": 80.0,
+      "trainer_max_skill": 85.0,
       "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 20,
@@ -1206,30 +1291,30 @@
     },
     {
       "skill": "Mysticism",
-      "name": "Spell Trigger",
+      "name": "Nether Cyclone",
       "trainer_max_skill": 120.0,
-      "self_target": false,
+      "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 14,
+      "trainer_mana_cost": 50,
       "servuo": {
-        "name": "Spell Trigger",
+        "name": "Nether Cyclone",
         "kind": "spell",
-        "class": "SpellTriggerSpell",
+        "class": "NetherCycloneSpell",
         "base_class": "MysticSpell",
-        "circle": "Fifth",
+        "circle": "Eighth",
         "required_skill": null,
-        "required_mana": 14,
+        "required_mana": 50,
         "required_tithing": null,
         "mantra_cliloc_id": null,
         "reagents": [
-          "Garlic",
           "MandrakeRoot",
-          "SpidersSilk",
-          "DragonBlood"
+          "Nightshade",
+          "SulfurousAsh",
+          "Bloodmoss"
         ],
         "source": {
-          "file": "Scripts/Spells/Mysticism/SpellDefinitions/SpellTriggerSpell.cs",
-          "line": 10
+          "file": "Scripts/Spells/Mysticism/SpellDefinitions/NetherCycloneSpell.cs",
+          "line": 8
         }
       }
     },
@@ -1261,55 +1346,28 @@
     },
     {
       "skill": "Necromancy",
-      "name": "Pain Spike",
-      "trainer_max_skill": 50.0,
-      "self_target": true,
+      "name": "Wraith Form",
+      "trainer_max_skill": 60.0,
+      "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 5,
+      "trainer_mana_cost": 17,
       "servuo": {
-        "name": "Pain Spike",
+        "name": "Wraith Form",
         "kind": "spell",
-        "class": "PainSpikeSpell",
-        "base_class": "NecromancerSpell",
+        "class": "WraithFormSpell",
+        "base_class": "TransformationSpell",
         "circle": null,
         "required_skill": 20.0,
-        "required_mana": 5,
+        "required_mana": 17,
         "required_tithing": null,
         "mantra_cliloc_id": null,
         "reagents": [
-          "GraveDust",
+          "NoxCrystal",
           "PigIron"
         ],
         "source": {
-          "file": "Scripts/Spells/Necromancy/PainSpike.cs",
-          "line": 10
-        }
-      }
-    },
-    {
-      "skill": "Necromancy",
-      "name": "Horrific Beast",
-      "trainer_max_skill": 70.0,
-      "self_target": false,
-      "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 11,
-      "servuo": {
-        "name": "Horrific Beast",
-        "kind": "spell",
-        "class": "HorrificBeastSpell",
-        "base_class": "TransformationSpell",
-        "circle": null,
-        "required_skill": 40.0,
-        "required_mana": 11,
-        "required_tithing": null,
-        "mantra_cliloc_id": null,
-        "reagents": [
-          "BatWing",
-          "DaemonBlood"
-        ],
-        "source": {
-          "file": "Scripts/Spells/Necromancy/HorrificBeast.cs",
-          "line": 5
+          "file": "Scripts/Spells/Necromancy/WraithForm.cs",
+          "line": 7
         }
       }
     },
@@ -1400,7 +1458,7 @@
     {
       "skill": "Ninjitsu",
       "name": "Mirror Image",
-      "trainer_max_skill": 60.0,
+      "trainer_max_skill": 55.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 10,
@@ -1424,7 +1482,7 @@
     {
       "skill": "Ninjitsu",
       "name": "Focus Attack",
-      "trainer_max_skill": 85.0,
+      "trainer_max_skill": 65.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 10,
@@ -1448,25 +1506,25 @@
     },
     {
       "skill": "Ninjitsu",
-      "name": "Ki Attack",
-      "trainer_max_skill": 100.0,
+      "name": "Surprise Attack",
+      "trainer_max_skill": 85.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 25,
+      "trainer_mana_cost": 20,
       "servuo": {
-        "name": "Ki Attack",
+        "name": "Surprise Attack",
         "kind": "special_move",
-        "class": "KiAttack",
+        "class": "SurpriseAttack",
         "base_class": "NinjaMove",
         "circle": null,
-        "required_skill": 80.0,
-        "required_mana": 25,
+        "required_skill": 60.0,
+        "required_mana": 20,
         "required_tithing": null,
         "mantra_cliloc_id": null,
-        "ability_message_cliloc_id": 1063099,
+        "ability_message_cliloc_id": 1063128,
         "reagents": [],
         "source": {
-          "file": "Scripts/Spells/Ninjitsu/KiAttack.cs",
+          "file": "Scripts/Spells/Ninjitsu/SurpriseAttack.cs",
           "line": 7
         }
       }
@@ -1526,7 +1584,7 @@
     {
       "skill": "Resisting Spells",
       "name": "Weaken",
-      "trainer_max_skill": 60.0,
+      "trainer_max_skill": 120.0,
       "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 4,
@@ -1551,90 +1609,9 @@
       }
     },
     {
-      "skill": "Resisting Spells",
-      "name": "Curse",
-      "trainer_max_skill": 80.0,
-      "self_target": true,
-      "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 11,
-      "servuo": {
-        "name": "Curse",
-        "kind": "spell",
-        "class": "CurseSpell",
-        "base_class": "MagerySpell",
-        "circle": "Fourth",
-        "required_skill": null,
-        "required_mana": 11,
-        "required_tithing": null,
-        "mantra_cliloc_id": null,
-        "reagents": [
-          "Nightshade",
-          "Garlic",
-          "SulfurousAsh"
-        ],
-        "source": {
-          "file": "Scripts/Spells/Fourth/Curse.cs",
-          "line": 8
-        }
-      }
-    },
-    {
-      "skill": "Resisting Spells",
-      "name": "Mana Vampire",
-      "trainer_max_skill": 120.0,
-      "self_target": true,
-      "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 40,
-      "servuo": {
-        "name": "Mana Vampire",
-        "kind": "spell",
-        "class": "ManaVampireSpell",
-        "base_class": "MagerySpell",
-        "circle": "Seventh",
-        "required_skill": null,
-        "required_mana": 40,
-        "required_tithing": null,
-        "mantra_cliloc_id": null,
-        "reagents": [
-          "BlackPearl",
-          "Bloodmoss",
-          "MandrakeRoot",
-          "SpidersSilk"
-        ],
-        "source": {
-          "file": "Scripts/Spells/Seventh/ManaVampire.cs",
-          "line": 6
-        }
-      }
-    },
-    {
-      "skill": "Spellweaving",
-      "name": "Arcane Circle",
-      "trainer_max_skill": 25.0,
-      "self_target": false,
-      "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 24,
-      "servuo": {
-        "name": "Arcane Circle",
-        "kind": "spell",
-        "class": "ArcaneCircleSpell",
-        "base_class": "ArcanistSpell",
-        "circle": null,
-        "required_skill": 0.0,
-        "required_mana": 24,
-        "required_tithing": null,
-        "mantra_cliloc_id": null,
-        "reagents": [],
-        "source": {
-          "file": "Scripts/Spells/Spellweaving/ArcaneCircle.cs",
-          "line": 10
-        }
-      }
-    },
-    {
       "skill": "Spellweaving",
       "name": "Gift of Renewal",
-      "trainer_max_skill": 50.0,
+      "trainer_max_skill": 10.0,
       "self_target": true,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 24,
@@ -1657,8 +1634,32 @@
     },
     {
       "skill": "Spellweaving",
+      "name": "Thunderstorm",
+      "trainer_max_skill": 35.0,
+      "self_target": false,
+      "trainer_source": "packages/spellcasting/plans.py",
+      "trainer_mana_cost": 32,
+      "servuo": {
+        "name": "Thunderstorm",
+        "kind": "spell",
+        "class": "ThunderstormSpell",
+        "base_class": "ArcanistSpell",
+        "circle": null,
+        "required_skill": 10.0,
+        "required_mana": 32,
+        "required_tithing": null,
+        "mantra_cliloc_id": null,
+        "reagents": [],
+        "source": {
+          "file": "Scripts/Spells/Spellweaving/Thunderstorm.cs",
+          "line": 10
+        }
+      }
+    },
+    {
+      "skill": "Spellweaving",
       "name": "Reaper Form",
-      "trainer_max_skill": 70.0,
+      "trainer_max_skill": 60.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 34,
@@ -1682,7 +1683,7 @@
     {
       "skill": "Spellweaving",
       "name": "Essence of Wind",
-      "trainer_max_skill": 90.0,
+      "trainer_max_skill": 85.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 40,
@@ -1705,25 +1706,25 @@
     },
     {
       "skill": "Spellweaving",
-      "name": "Gift of Life",
+      "name": "Word of Death",
       "trainer_max_skill": 120.0,
-      "self_target": true,
+      "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 70,
+      "trainer_mana_cost": 50,
       "servuo": {
-        "name": "Gift of Life",
+        "name": "Word of Death",
         "kind": "spell",
-        "class": "GiftOfLifeSpell",
+        "class": "WordOfDeathSpell",
         "base_class": "ArcanistSpell",
         "circle": null,
-        "required_skill": 38.0,
-        "required_mana": 70,
+        "required_skill": 83.0,
+        "required_mana": 50,
         "required_tithing": null,
         "mantra_cliloc_id": null,
         "reagents": [],
         "source": {
-          "file": "Scripts/Spells/Spellweaving/GiftOfLife.cs",
-          "line": 9
+          "file": "Scripts/Spells/Spellweaving/WordOfDeath.cs",
+          "line": 7
         }
       }
     }
@@ -2657,34 +2658,6 @@
       ],
       "recipes": [
         {
-          "item_class": "StarChart",
-          "trainer_label": "Star Chart",
-          "min_skill": 0.0,
-          "max_skill": 60.0,
-          "category_button_id": 1,
-          "recipe_button_id": 51,
-          "output_item_id": 41444,
-          "resources": [
-            {
-              "item_class": "BlankMap",
-              "name_cliloc_id": 1044449,
-              "name_text": null,
-              "amount": 1,
-              "failure_cliloc_id": 1044450,
-              "source": {
-                "name": "1044449",
-                "amount": "1",
-                "failure": "1044450"
-              },
-              "type_id": 5356
-            }
-          ],
-          "source": {
-            "file": "Scripts/Services/Craft/DefCartography.cs",
-            "line": 116
-          }
-        },
-        {
           "item_class": "LocalMap",
           "trainer_label": "Local Map",
           "min_skill": 10.0,
@@ -3217,6 +3190,34 @@
           "source": {
             "file": "Scripts/Services/Craft/DefTailoring.cs",
             "line": 295
+          }
+        },
+        {
+          "item_class": "FancyDress",
+          "trainer_label": "Fancy Dress",
+          "min_skill": 33.1,
+          "max_skill": 58.1,
+          "category_button_id": 15,
+          "recipe_button_id": 44,
+          "output_item_id": 7936,
+          "resources": [
+            {
+              "item_class": "Cloth",
+              "name_cliloc_id": 1044455,
+              "name_text": null,
+              "amount": 12,
+              "failure_cliloc_id": 1044287,
+              "source": {
+                "name": "1044455",
+                "amount": "12",
+                "failure": "1044287"
+              },
+              "type_id": 5990
+            }
+          ],
+          "source": {
+            "file": "Scripts/Services/Craft/DefTailoring.cs",
+            "line": 299
           }
         },
         {
@@ -4713,6 +4714,10 @@
       "type_id": "0x097A",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "RAW_FISH_STEAK_TYPE"
+        },
+        {
           "trainer": "Cooking",
           "role": "craft_resource"
         }
@@ -5295,6 +5300,134 @@
           "type_id": 2505,
           "label_cliloc_id": null,
           "source_file": "Scripts/Items/Consumables/Food.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x09CC",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "MudPuppy",
+          "type_id": 2508,
+          "label_cliloc_id": 1095117,
+          "source_file": "Scripts/Items/Quest/MudPuppy.cs"
+        },
+        {
+          "class": "RedHerring",
+          "type_id": 2508,
+          "label_cliloc_id": 1095046,
+          "source_file": "Scripts/Items/Quest/RedHerring.cs"
+        },
+        {
+          "class": "BigFish",
+          "type_id": 2508,
+          "label_cliloc_id": 1041112,
+          "source_file": "Scripts/Items/Resource/BigFish.cs"
+        },
+        {
+          "class": "BlueFish",
+          "type_id": 2508,
+          "label_cliloc_id": 1116406,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "BrookTrout",
+          "type_id": 2508,
+          "label_cliloc_id": 1116415,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "Haddock",
+          "type_id": 2508,
+          "label_cliloc_id": 1116394,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "OrcBass",
+          "type_id": 2508,
+          "label_cliloc_id": 1116430,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x09CD",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "RedSnook",
+          "type_id": 2509,
+          "label_cliloc_id": 1116398,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "SmallmouthBass",
+          "type_id": 2509,
+          "label_cliloc_id": 1116419,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x09CE",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "BlackSeabass",
+          "type_id": 2510,
+          "label_cliloc_id": 1116396,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "LurkerFish",
+          "type_id": 2510,
+          "label_cliloc_id": 1116435,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "UncommonShiner",
+          "type_id": 2510,
+          "label_cliloc_id": 1116420,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x09CF",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "SnaggletoothBass",
+          "type_id": 2511,
+          "label_cliloc_id": 1116426,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
+        },
+        {
+          "class": "Walleye",
+          "type_id": 2511,
+          "label_cliloc_id": 1116422,
+          "source_file": "Scripts/Services/Expansions/High Seas/Items/Fish/Fish.cs"
         }
       ]
     },
@@ -8646,8 +8779,29 @@
       ]
     },
     {
+      "type_id": "0x0EC2",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "Cleaver",
+          "type_id": 3778,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/Cleaver.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x0EC3",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        },
         {
           "trainer": "Tinkering",
           "role": "craft_output"
@@ -8672,6 +8826,10 @@
       "type_id": "0x0EC4",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        },
+        {
           "trainer": "Tinkering",
           "role": "craft_output"
         }
@@ -8686,6 +8844,23 @@
         {
           "class": "SkinningKnife",
           "type_id": 3780,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/SkinningKnife.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x0EC5",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "SkinningKnife",
+          "type_id": 3781,
           "label_cliloc_id": null,
           "source_file": "Scripts/Items/Equipment/Weapons/SkinningKnife.cs"
         }
@@ -9212,10 +9387,6 @@
       "type_id": "0x0F0F",
       "uses": [
         {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
-        {
           "trainer": "Tinkering",
           "role": "craft_resource"
         }
@@ -9232,10 +9403,6 @@
     {
       "type_id": "0x0F10",
       "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
         {
           "trainer": "Cooking",
           "role": "craft_output"
@@ -9291,10 +9458,6 @@
       "type_id": "0x0F13",
       "uses": [
         {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
-        {
           "trainer": "Tinkering",
           "role": "craft_resource"
         }
@@ -9312,10 +9475,6 @@
       "type_id": "0x0F15",
       "uses": [
         {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
-        {
           "trainer": "Tinkering",
           "role": "craft_resource"
         }
@@ -9332,10 +9491,6 @@
     {
       "type_id": "0x0F16",
       "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
@@ -9357,6 +9512,10 @@
     {
       "type_id": "0x0F18",
       "uses": [
+        {
+          "trainer": "Imbuing",
+          "role": "resource_types"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
@@ -9386,22 +9545,8 @@
       ]
     },
     {
-      "type_id": "0x0F19",
-      "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        }
-      ],
-      "servuo_classes": []
-    },
-    {
       "type_id": "0x0F25",
       "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
         {
           "trainer": "Tinkering",
           "role": "craft_resource"
@@ -9425,10 +9570,6 @@
     {
       "type_id": "0x0F26",
       "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
         {
           "trainer": "Tinkering",
           "role": "craft_resource"
@@ -9467,16 +9608,6 @@
           "source_file": "Scripts/Services/Revamped Dungeons/TheExodusEncounter/Resources/SmallPieceofBlackrock.cs"
         }
       ]
-    },
-    {
-      "type_id": "0x0F2D",
-      "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        }
-      ],
-      "servuo_classes": []
     },
     {
       "type_id": "0x0F39",
@@ -9526,6 +9657,10 @@
       "type_id": "0x0F43",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
+        {
           "trainer": "Lumberjacking",
           "role": "_TOOL_TYPES"
         },
@@ -9558,6 +9693,10 @@
     {
       "type_id": "0x0F44",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Lumberjacking",
           "role": "_TOOL_TYPES"
@@ -9634,6 +9773,10 @@
       "type_id": "0x0F49",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
+        {
           "trainer": "Lumberjacking",
           "role": "_TOOL_TYPES"
         },
@@ -9654,6 +9797,10 @@
     {
       "type_id": "0x0F4B",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Lumberjacking",
           "role": "_TOOL_TYPES"
@@ -9731,8 +9878,29 @@
       ]
     },
     {
+      "type_id": "0x0F51",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "Dagger",
+          "type_id": 3921,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/Dagger.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x0F52",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_output"
@@ -13750,6 +13918,10 @@
       "type_id": "0x13F6",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        },
+        {
           "trainer": "Tinkering",
           "role": "craft_output"
         }
@@ -13766,6 +13938,23 @@
           "type_id": 5110,
           "label_cliloc_id": 1071499,
           "source_file": "Scripts/Items/StoreBought/SmugglersEdge.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x13F7",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "FISH_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "ButcherKnife",
+          "type_id": 5111,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/ButcherKnife.cs"
         }
       ]
     },
@@ -13825,6 +14014,10 @@
     {
       "type_id": "0x13FA",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Lumberjacking",
           "role": "_TOOL_TYPES"
@@ -14767,6 +14960,10 @@
     {
       "type_id": "0x1443",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Lumberjacking",
           "role": "_TOOL_TYPES"
@@ -20266,6 +20463,10 @@
       "type_id": "0x1BD7",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "BOARD_TYPES"
+        },
+        {
           "trainer": "Alchemy",
           "role": "craft_resource"
         },
@@ -20342,8 +20543,111 @@
       ]
     },
     {
+      "type_id": "0x1BDA",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "BOARD_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "BaseWoodBoard",
+          "type_id": 7130,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Board.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x1BDD",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "BaseLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "Log",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "HeartwoodLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "BloodwoodLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "FrostwoodLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "OakLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "AshLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "YewLog",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        },
+        {
+          "class": "TreefellowWood",
+          "type_id": 7133,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Quests/TreefellowWood.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x1BE0",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "BaseLog",
+          "type_id": 7136,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Log.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x1BF2",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "INGOT_TYPE"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
@@ -26963,40 +27267,6 @@
           "type_id": 11636,
           "label_cliloc_id": 1031635,
           "source_file": "Scripts/Items/Decorative/TatteredWallMap.cs"
-        }
-      ]
-    },
-    {
-      "type_id": "0x2DB1",
-      "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        }
-      ],
-      "servuo_classes": [
-        {
-          "class": "MagicalResidue",
-          "type_id": 11697,
-          "label_cliloc_id": 1031697,
-          "source_file": "Scripts/Items/Quest/SAQuestItems.cs"
-        }
-      ]
-    },
-    {
-      "type_id": "0x2DB2",
-      "uses": [
-        {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        }
-      ],
-      "servuo_classes": [
-        {
-          "class": "EnchantedEssence",
-          "type_id": 11698,
-          "label_cliloc_id": 1031698,
-          "source_file": "Scripts/Items/Quest/SAQuestItems.cs"
         }
       ]
     },
@@ -102443,8 +102713,6 @@
     1031635,
     1031677,
     1031696,
-    1031697,
-    1031698,
     1031699,
     1031702,
     1031705,
@@ -102508,6 +102776,7 @@
     1041061,
     1041072,
     1041111,
+    1041112,
     1041113,
     1041114,
     1041116,
@@ -102964,11 +103233,11 @@
     1060024,
     1060141,
     1060206,
-    1060720,
     1060722,
     1060723,
     1060724,
     1060725,
+    1060726,
     1060740,
     1060834,
     1060860,
@@ -103038,8 +103307,9 @@
     1062921,
     1063091,
     1063095,
-    1063099,
+    1063128,
     1063165,
+    1063167,
     1063214,
     1063453,
     1063467,
@@ -103063,7 +103333,6 @@
     1070691,
     1070692,
     1070693,
-    1070757,
     1070799,
     1070817,
     1070818,
@@ -103622,9 +103891,11 @@
     1094943,
     1094999,
     1095000,
+    1095046,
     1095049,
     1095058,
     1095066,
+    1095117,
     1095147,
     1095154,
     1095236,
@@ -103982,6 +104253,17 @@
     1116351,
     1116353,
     1116354,
+    1116394,
+    1116396,
+    1116398,
+    1116406,
+    1116415,
+    1116419,
+    1116420,
+    1116422,
+    1116426,
+    1116430,
+    1116435,
     1116491,
     1116619,
     1116621,

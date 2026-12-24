@@ -1,7 +1,10 @@
 """Base classes for Ultima Online skill trainer threads."""
 
 import datetime as dt
+import logging
 import threading
+from math import ceil
+from time import monotonic
 
 from stealth import (
     CancelTarget,
@@ -20,7 +23,7 @@ from stealth import (
     WaitForTarget,
 )
 
-from gui.controls import set_training
+from gui.controls import lock_state_name, set_training, stat_rows
 from logger import log_event, logger, training_session
 from packages.client import character, inventory, targeting
 
@@ -37,9 +40,15 @@ def _format_duration(seconds: float) -> str:
     return f"{secs}s"
 
 
+_STAT_LABELS = {"str": "Strength", "dex": "Dexterity", "int": "Intelligence"}
+
+
 class BaseSkillTrainer(threading.Thread):
     """Base thread for training a UO skill with periodic UI updates."""
 
+    _PROGRESS_SECONDS = 60
+    _STALL_SECONDS = 600
+    _RATE_HALF_LIFE = 180
     _CHECK_LOW_HP = False
     _MIN_HP_RATIO = 0.4
     _HEAL_HP_RATIO = 0.7
@@ -62,68 +71,287 @@ class BaseSkillTrainer(threading.Thread):
         skill = character.skill_stats(self._skill)
         self._initial = skill.real
         self._current = self._initial
+        self._effective = skill.current
         self._gain = 0.0
         self._cap = skill.cap
         self._stop_event = threading.Event()
-        self._time_start = dt.datetime.now()
+        self._stop_reason = None
+        self._stop_detail = None
+        self._reset_clock()
         self._initial_stats = character.attributes()
         self._last_heal_time = None
+        self._stat_limits = {}
+        self._lowering_stats = set()
+        self._locked_stats = set()
+        self._stat_states = {}
+
+    def set_stat_limits(self, limits: dict) -> None:
+        """Set positive STR, DEX and INT targets for this session."""
+        self._stat_limits = {
+            key: value
+            for key, value in limits.items()
+            if key in {"str", "dex", "int"} and type(value) is int and 1 <= value <= 255
+        }
+        # Only stats that start above target go down. A buff that lifts a stat
+        # past its target later must not cost real points.
+        self._lowering_stats = {
+            key
+            for key, value in zip(_STAT_LABELS, self._initial_stats)
+            if value > self._stat_limits.get(key, value)
+        }
+
+    def _reset_clock(self) -> None:
+        self._time_start = self._last_gain = self._last_report = monotonic()
+        self._stalled = False
+        self._rate_time = self._time_start
+        self._rate_skill = self._current
+        self._weighted_rate = 0.0
 
     def _session_summary(self) -> str:
-        elapsed = (dt.datetime.now() - self._time_start).total_seconds()
-        return f"+{self._gain:.1f} in {_format_duration(elapsed)}"
+        elapsed = monotonic() - self._time_start
+        return f"{self._gain:+.1f} in {_format_duration(elapsed)}"
+
+    def _gain_rate(self, elapsed: float) -> float:
+        return self._gain * 3600 / elapsed if elapsed >= 1 else 0.0
+
+    def _sample_rate(self, now: float) -> None:
+        """Weight each interval by its duration, including polls with no gain."""
+        seconds = now - self._rate_time
+        if seconds <= 0:
+            return
+        decay = 2 ** (-seconds / self._RATE_HALF_LIFE)
+        rate = (self._current - self._rate_skill) * 3600 / seconds
+        self._weighted_rate = decay * self._weighted_rate + (1 - decay) * rate
+        self._rate_time = now
+        self._rate_skill = self._current
+
+    def _recent_rate(self):
+        """Remove startup bias once a minute of observations is available."""
+        elapsed = self._rate_time - self._time_start
+        if elapsed < 60:
+            return None
+        weight = 1 - 2 ** (-elapsed / self._RATE_HALF_LIFE)
+        return round(self._weighted_rate / weight, 1)
+
+    def _minutes_to_cap(self):
+        if self._current >= self._cap:
+            return 0
+        rate = self._recent_rate()
+        idle = self._rate_time - self._last_gain
+        if not rate or rate < 0 or idle >= self._STALL_SECONDS:
+            return None
+        return ceil(round(self._cap - self._current, 4) * 60 / rate)
+
+    def _session_fields(self, now: float) -> dict:
+        elapsed = now - self._time_start
+        return {
+            "initial": self._initial,
+            "current": self._current,
+            "effective": self._effective,
+            "cap": self._cap,
+            "gain": self._gain,
+            "gain_per_hour": round(self._gain_rate(elapsed), 1),
+            "recent_gain_per_hour": self._recent_rate(),
+            "estimated_minutes_to_cap": self._minutes_to_cap(),
+            "elapsed_seconds": int(elapsed),
+            "seconds_since_gain": int(now - self._last_gain),
+            "stat_limits": dict(self._stat_limits),
+            "locked_stats": sorted(self._locked_stats),
+        }
+
+    def _apply_stat_limits(self, values: dict) -> bool:
+        """Move configured stats up or down to their targets, then lock them."""
+        for stat, limit in self._stat_limits.items():
+            value = values[stat]
+            if value <= limit:
+                self._lowering_stats.discard(stat)
+            if value < limit:
+                desired = character.STAT_UP
+            elif stat in self._lowering_stats:
+                desired = character.STAT_DOWN
+            else:
+                desired = character.STAT_LOCKED
+            state = character.stat_lock_state(stat)
+            if state != desired:
+                character.set_stat_lock_state(stat, desired)
+                for _ in range(5):
+                    if self._stop_event.wait(0.1):
+                        return False
+                    state = character.stat_lock_state(stat)
+                    if state == desired:
+                        break
+            if state != desired:
+                log_event(
+                    "session.stat_limit.error",
+                    "%s: could not set %s stat state to %s",
+                    self._skill,
+                    _STAT_LABELS[stat],
+                    lock_state_name(desired).lower(),
+                    stat=stat,
+                    target=limit,
+                    value=value,
+                    observed_state=state,
+                )
+                return self._stop_with_status(
+                    "stat_limit",
+                    f"{self._skill}: could not set {_STAT_LABELS[stat]} stat state",
+                )
+
+            self._stat_states[stat] = state
+            if desired == character.STAT_LOCKED and stat not in self._locked_stats:
+                self._locked_stats.add(stat)
+                log_event(
+                    "session.stat_limit",
+                    "%s: %s reached %d and was locked",
+                    self._skill,
+                    _STAT_LABELS[stat],
+                    limit,
+                    stat=stat,
+                    target=limit,
+                    value=value,
+                    state="locked",
+                )
+            elif desired != character.STAT_LOCKED:
+                self._locked_stats.discard(stat)
+        return True
+
+    def _ensure_skill_up(self) -> bool:
+        """Set the trained skill to Up before the first training action."""
+        previous = state = character.skill_lock_state(self._skill)
+        if state == character.STAT_UP:
+            return True
+        if state is not None:
+            character.set_skill_lock_state(self._skill, character.STAT_UP)
+            for _ in range(5):
+                if self._stop_event.wait(0.1):
+                    return False
+                state = character.skill_lock_state(self._skill)
+                if state == character.STAT_UP:
+                    break
+        if state != character.STAT_UP:
+            log_event(
+                "session.skill_lock.error",
+                "%s: could not set the skill to Up",
+                self._skill,
+                level=logging.WARNING,
+                skill=self._skill,
+                observed_state=state,
+            )
+            return self._stop_with_status(
+                "skill_lock", f"{self._skill}: could not set the skill to Up"
+            )
+        self._window.Element("skill_state").Update(lock_state_name(state))
+        previous_name = lock_state_name(previous).lower()
+        log_event(
+            "session.skill_lock",
+            "%s: skill state changed from %s to up",
+            self._skill,
+            previous_name,
+            skill=self._skill,
+            previous_state=previous_name,
+            state="up",
+        )
+        return self._can_act()
+
+    def _report_progress(self, now: float) -> None:
+        stalled = (
+            self._current < self._cap and now - self._last_gain >= self._STALL_SECONDS
+        )
+        if stalled and not self._stalled:
+            log_event(
+                "session.stalled",
+                "%s: no skill gain for %s. Training continues.",
+                self._skill,
+                _format_duration(now - self._last_gain),
+                level=logging.WARNING,
+                **self._session_fields(now),
+            )
+        self._stalled = stalled
+        if now - self._last_report >= self._PROGRESS_SECONDS:
+            self._last_report = now
+            log_event(
+                "session.progress",
+                "%s: %.1f/%.1f (%s)",
+                self._skill,
+                self._current,
+                self._cap,
+                self._session_summary(),
+                **self._session_fields(now),
+            )
 
     def _update_stats(self) -> None:
         skill = character.skill_stats(self._skill)
+        now = monotonic()
+        if skill.real > self._current:
+            self._last_gain = now
         self._current = skill.real
+        self._effective = skill.current
+        self._sample_rate(now)
         self._cap = skill.cap
-        elapsed = max(0.0, (dt.datetime.now() - self._time_start).total_seconds())
-
-        self._window.Element("status_bar").Update(
-            f"Running ({_format_duration(elapsed)})"
-        )
+        self._gain = round(self._current - self._initial, 1)
+        elapsed = now - self._time_start
         self._window.Element("skill_current").Update(f"{skill.current:.1f}")
         self._window.Element("skill_real").Update(f"{self._current:.1f}")
         self._window.Element("skill_cap").Update(f"{self._cap:.1f}")
-        self._window.Element("training_plan").Update(
-            skill_value=self._current
-        )
+        self._window.Element("training_plan").Update(skill_value=self._effective)
         self._window.Element("skill_progress").Update(skill.progress)
-
-        if self._current > self._initial:
-            self._gain = self._current - self._initial
-        self._window.Element("skill_session").Update(f"+{self._gain:.1f}")
-        gain_per_hr = (
-            (self._gain / elapsed) * 3600.0
-            if elapsed >= 1.0 and self._gain > 0
-            else 0.0
+        self._window.Element("skill_state").Update(
+            lock_state_name(character.shown_skill_lock_state(self._skill))
         )
-        self._window.Element("skill_gain_rate").Update(f"{gain_per_hr:.1f}")
+
+        self._window.Element("skill_session").Update(f"{self._gain:+.1f}")
+        recent = self._recent_rate()
+        self._window.Element("skill_gain_rate").Update(
+            "—" if recent is None else f"{recent:.1f}"
+        )
+        minutes = self._minutes_to_cap()
+        eta = "—"
+        if minutes is not None:
+            hours, mins = divmod(minutes, 60)
+            eta = f"{hours}h {mins:02d}m" if hours else f"{mins}m"
+        self._window.Element("skill_eta").Update(eta)
         s_val, d_val, i_val = character.attributes()
-        ds = s_val - self._initial_stats.strength
-        dd = d_val - self._initial_stats.dexterity
-        di = i_val - self._initial_stats.intelligence
-        stats_text = f"{s_val} / {d_val} / {i_val}"
-        if ds or dd or di:
-            stats_text += f" ({ds:+d}/{dd:+d}/{di:+d})"
-        self._window.Element("char_stats").Update(stats_text)
         self._window.Element("stat_total").Update(
             f"{s_val + d_val + i_val} / {character.stat_cap()}"
         )
+        if not self._apply_stat_limits({"str": s_val, "dex": d_val, "int": i_val}):
+            return
+        for key in _STAT_LABELS:
+            if key not in self._stat_limits:
+                self._stat_states[key] = character.stat_lock_state(key)
+        self._window.Element("char_stats").Update(
+            stat_rows((s_val, d_val, i_val), self._initial_stats, self._stat_states)
+        )
+        self._report_progress(now)
+        self._window.Element("session_clock").Update(
+            f"Running {_format_duration(elapsed)}"
+        )
+        hint = "Rate estimates available after 1 minute" if elapsed < 60 else ""
+        self._window.Element("rate_hint").Update(hint)
+        status = self._activity()
+        if self._stalled:
+            status += f" - No skill gain for {_format_duration(now - self._last_gain)}"
+        self._set_status(status)
+
+    def _activity(self) -> str:
+        return f"Training {self._skill}"
 
     def _set_status(self, message: str) -> None:
         self._window.Element("status_bar").Update(message)
 
-    def _stop_with_status(self, message: str) -> bool:
-        self._set_status(message)
+    def _stop_with_status(self, reason: str, message: str) -> bool:
+        """Keep the first stop cause even if cleanup encounters another issue."""
+        if self._stop_reason is None:
+            self._stop_reason = reason
+            self._stop_detail = message
+            self._stop_event.set()
+            self._set_status(message)
         return False
 
     def _wait_for_target(self, timeout: int = 2000) -> bool:
         """Check the session again after Stealth returns a targeting cursor."""
         return (
-            not self._stop_event.is_set()
-            and WaitForTarget(timeout)
-            and self._can_act()
+            not self._stop_event.is_set() and WaitForTarget(timeout) and self._can_act()
         )
 
     def _target_object(self, serial: int, timeout: int = 2000) -> bool:
@@ -165,9 +393,15 @@ class BaseSkillTrainer(threading.Thread):
             self._last_heal_time = now
 
     def _stop_disconnected(self) -> bool:
-        self._stop_event.set()
-        logger.warning("Stopping %s: character disconnected.", self._skill)
-        return self._stop_with_status(f"Disconnected ({self._session_summary()})")
+        log_event(
+            "session.disconnected",
+            "Stopping %s: character disconnected.",
+            self._skill,
+            level=logging.WARNING,
+        )
+        return self._stop_with_status(
+            "disconnected", f"Disconnected ({self._session_summary()})"
+        )
 
     def _can_act(self) -> bool:
         """Reject stale actions after a wait or a change of character."""
@@ -177,9 +411,9 @@ class BaseSkillTrainer(threading.Thread):
         if not current:
             return self._stop_disconnected()
         if current != self.character_id:
-            self._stop_event.set()
             logger.warning("Stopping %s: character changed.", self._skill)
             return self._stop_with_status(
+                "character_changed",
                 f"Character changed ({self._session_summary()})"
             )
         return True
@@ -191,30 +425,33 @@ class BaseSkillTrainer(threading.Thread):
         if character.dead():
             logger.warning("Stopping %s: character is dead.", self._skill)
             return self._stop_with_status(
+                "dead",
                 f"Character is dead ({self._session_summary()})"
             )
         if self._CHECK_LOW_HP:
             hp, max_hp = character.health()
             if max_hp > 0 and hp < max_hp * self._MIN_HP_RATIO:
-                logger.warning(
-                    "Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp
-                )
+                logger.warning("Stopping %s: low HP (%d/%d).", self._skill, hp, max_hp)
                 return self._stop_with_status(
-                    f"{self._skill}: low HP ({hp}/{max_hp}) "
-                    f"({self._session_summary()})"
+                    "low_hp",
+                    f"{self._skill}: low HP ({hp}/{max_hp}) ({self._session_summary()})"
                 )
             self._try_auto_heal(hp, max_hp)
             if self._stop_event.is_set():
                 return False
         if self._current >= self._cap:
             log_event(
-                "session.cap", "%s reached cap (%.1f).", self._skill, self._cap,
+                "session.cap",
+                "%s reached cap (%.1f).",
+                self._skill,
+                self._cap,
                 cap=self._cap,
             )
             self._on_skill_cap()
             if self._stop_event.is_set():
                 return False
             return self._stop_with_status(
+                "skill_cap",
                 f"{self._skill} reached cap ({self._cap:.1f}) "
                 f"({self._session_summary()})"
             )
@@ -224,11 +461,19 @@ class BaseSkillTrainer(threading.Thread):
         if not self._can_act():
             return False
         self._update_stats()
+        if self._stop_event.is_set():
+            return False
         return self._can_continue()
+
+    def _cooldown_seconds(self) -> float:
+        """Return the wait before the next skill action."""
+        return self._wait_time
 
     def _wait_cooldown(self) -> bool:
         """Wait for skill cooldown while polling stats; return False if stopped."""
-        deadline = dt.datetime.now() + dt.timedelta(seconds=self._wait_time)
+        deadline = dt.datetime.now() + dt.timedelta(
+            seconds=self._cooldown_seconds()
+        )
         while not self._stop_event.is_set() and dt.datetime.now() < deadline:
             if not self._poll_session():
                 self._stop_event.set()
@@ -242,7 +487,7 @@ class BaseSkillTrainer(threading.Thread):
 
     def run(self) -> None:
         """Run the skill training loop until stopped or cap is reached."""
-        self._time_start = dt.datetime.now()
+        self._reset_clock()
         with training_session(self._skill):
             self._run_session()
 
@@ -254,10 +499,16 @@ class BaseSkillTrainer(threading.Thread):
                 self._skill,
                 initial=self._initial,
                 cap=self._cap,
+                stat_limits=dict(self._stat_limits),
             )
+            skill_checked = False
             while not self._stop_event.is_set():
                 if not self._poll_session():
                     break
+                if not skill_checked:
+                    if not self._ensure_skill_up():
+                        break
+                    skill_checked = True
                 self.perform_skill()
                 if not self._wait_cooldown():
                     break
@@ -270,27 +521,31 @@ class BaseSkillTrainer(threading.Thread):
             detail = str(exc).strip().replace("\n", " ")
             if len(detail) > 80:
                 detail = f"{detail[:77]}..."
-            self._window.Element("status_bar").Update(
-                f"{self._skill}: error ({detail or type(exc).__name__})"
+            self._stop_with_status(
+                "error", f"{self._skill}: error ({detail or type(exc).__name__})"
             )
         finally:
+            try:
+                self._finish_session()
+            except Exception:  # noqa: BLE001 - always release the GUI controls
+                logger.exception("Could not finalize %s session", self._skill)
             set_training(self._window, False)
             log_event(
                 "session.end",
                 "%s: %s",
                 self._skill,
                 self._session_summary(),
-                current=self._current,
-                gain=self._gain,
-                cap=self._cap,
+                stop_reason=self._stop_reason or "interrupted",
+                stop_detail=self._stop_detail,
+                **self._session_fields(monotonic()),
             )
 
-    def terminate(self) -> None:
+    def _finish_session(self) -> None:
+        """Finalize skill-specific counters before writing the session summary."""
+
+    def terminate(self, reason="manual") -> None:
         """Signal the trainer thread to stop and update the status bar."""
-        self._stop_event.set()
-        self._window.Element("status_bar").Update(
-            f"Stopped ({self._session_summary()})"
-        )
+        self._stop_with_status(reason, f"Stopped ({self._session_summary()})")
 
 
 class TargetedMobileTrainer(BaseSkillTrainer):

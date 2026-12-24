@@ -1,12 +1,14 @@
 """Skill-specific crafting plans read by the ServUO exporter."""
 
 from packages.servuo_data import (
+    CraftRecipe,
     servuo_craft_plan,
     servuo_craft_resource_types,
     servuo_craft_tool_types,
 )
 
-from .materials import BOARD_TYPES, LOG_TYPES
+from .imbuing import ItemRotation
+from .materials import BOARD_TYPES, FISH_TYPES, LOG_TYPES, RAW_FISH_STEAK_TYPE
 from .trainer import make_crafting_trainer
 
 # ServUO board recipes also accept flipped boards and both log graphics.
@@ -104,6 +106,7 @@ Carpentry = make_crafting_trainer(
         ),
     ),
 )
+# World Maps stop checking at 99.5; treasure map decoding is inserted below.
 Cartography = make_crafting_trainer(
     "Cartography",
     tool_types=servuo_craft_tool_types("Cartography", [0x0FBF, 0x0FC0]),
@@ -111,7 +114,6 @@ Cartography = make_crafting_trainer(
     recipes=servuo_craft_plan(
         "Cartography",
         (
-            ("StarChart", "Star Chart"),
             ("LocalMap", "Local Map"),
             ("CityMap", "City Map"),
             ("SeaChart", "Sea Chart"),
@@ -119,33 +121,50 @@ Cartography = make_crafting_trainer(
         ),
     ),
 )
+Cartography._RECIPES = (
+    *Cartography._RECIPES,
+    CraftRecipe(99.5, 121.0, 0, 0, "Decode Treasure Map", (), ()),
+)
 Cooking = make_crafting_trainer(
     "Cooking",
     tool_types=servuo_craft_tool_types("Cooking", [0x097F, 0x103E, 0x1043]),
-    resource_types=servuo_craft_resource_types("Cooking"),
+    resource_types=(*servuo_craft_resource_types("Cooking"), *FISH_TYPES),
+    resource_aliases={RAW_FISH_STEAK_TYPE: FISH_TYPES},
     recipes=servuo_craft_plan("Cooking", (("FishSteak", "Fish Steak"),)),
 )
-Imbuing = make_crafting_trainer(
+_ImbuingBase = make_crafting_trainer(
     "Imbuing",
     [],
     wait_time=3.0,
-    make_last_button=2,
+    make_last_button=10006,
     use_skill_to_open=True,
-    resource_types=(
-        0x0F0F,
-        0x0F10,
-        0x0F13,
-        0x0F15,
-        0x0F16,
-        0x0F19,
-        0x0F25,
-        0x0F26,
-        0x0F2D,
-        0x2DB1,
-        0x2DB2,
-        0x2DB3,
-    ),
+    resource_types=(0x2DB1, 0x2DB2, 0x0F15, 0x0F25, 0x5746, 0x5749),
+    resource_hues={
+        0x2DB1: 0,  # Magical Residue
+        0x2DB2: 0,  # Enchanted Essence
+        0x0F15: 0,  # Citrine
+        0x0F25: 0,  # Amber
+        0x5746: 0,  # Slith Tongue
+        0x5749: 0,  # Reflective Wolf Eye
+    },
 )
+
+
+class Imbuing(ItemRotation, _ImbuingBase):
+    """Imbuing Skill Trainer Thread."""
+
+    # The below-23.4 legacy property uses Essence and Citrine.
+    _RESOURCE_AMOUNTS = ((0x2DB2, 1), (0x0F15, 1))
+
+
+# Daggers replace missing plates, so the plate rows never block training.
+Imbuing._TRAINING_PLAN = (
+    (23.4, "Unravel or repeat last imbue"),
+    (80.0, "Dagger or Butcher Knife · Hit Dispel"),
+    (110.0, "Plate Jingasa +15 resist · Reflect Physical"),
+    (120.0, "Plate Jingasa +15/+15 resists · Reflect Physical"),
+)
+Imbuing._TRAINING_PLAN_KIND = "imbuing_tiers"
 Inscription = make_crafting_trainer(
     "Inscription",
     tool_types=servuo_craft_tool_types("Inscription", [0x0FBF, 0x0FC0]),
@@ -165,12 +184,17 @@ Inscription = make_crafting_trainer(
 Tailoring = make_crafting_trainer(
     "Tailoring",
     tool_types=servuo_craft_tool_types("Tailoring", [0x0F9D]),
-    resource_types=servuo_craft_resource_types("Tailoring"),
+    resource_types=(*servuo_craft_resource_types("Tailoring"), 0x1767, 0x1079, 0x1078),
+    resource_aliases={
+        0x1766: (0x1767,),  # Cloth or uncut cloth
+        0x1081: (0x1079, 0x1078),  # Leather or either orientation of hides
+    },
     recipes=servuo_craft_plan(
         "Tailoring",
         (
             ("SkullCap", "Skullcap"),
             ("FancyShirt", "Fancy Shirt"),
+            ("FancyDress", "Fancy Dress"),
             ("LeatherGorget", "Leather Gorget"),
             ("StuddedGorget", "Studded Gorget"),
             ("GargishClothChestArmor", "gargish cloth chest"),

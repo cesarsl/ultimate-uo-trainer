@@ -15,7 +15,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
@@ -33,8 +33,8 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.MoveItem.assert_not_called()
         self.assertIn("75% limit", elements["status_bar"].Update.call_args.args[0])
 
-    def test_heavy_backpack_only_refills_one_recipe_above_batch_target(self):
-        """At 61/100, take one seven-board recipe even though many would fit."""
+    def test_heavy_backpack_refills_a_batch_above_target(self):
+        """At 61/100, twenty seven-board recipes fit under the 75% limit."""
         from packages.crafting import BowcraftFletching
 
         window, _ = _make_mock_window()
@@ -44,11 +44,11 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.Weight.return_value = 61
         self.stealth_mock.GetFindedList.return_value = [0xA001]
         self.stealth_mock.GetType.return_value = 0x1BD7
-        self.stealth_mock.GetQuantity.return_value = 100
-        self.stealth_mock.FindFullQuantity.side_effect = [0, 7]
+        self.stealth_mock.GetQuantity.return_value = 200
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 140]
 
-        self.assertEqual(trainer._refill_resources((0x1BD7,), ((0x1BD7, 7),)), 7)
-        self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 7, 0xAAAA, 0, 0, 0)
+        self.assertEqual(trainer._refill_resources((0x1BD7,), ((0x1BD7, 7),)), 140)
+        self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 140, 0xAAAA, 0, 0, 0)
 
     def test_carpentry_switches_from_staves_to_foot_stool_at_25(self):
         """Switch from Barrel Staves to Foot Stool at 25 skill."""
@@ -56,9 +56,9 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 24.9
+        trainer._effective = 24.9
         self.assertEqual(trainer._select_recipe().name, "Barrel Staves")
-        trainer._current = 25.0
+        trainer._effective = 25.0
         self.assertEqual(trainer._select_recipe().name, "Foot Stool")
 
     def test_carpentry_refills_only_materials_for_the_active_recipe(self):
@@ -67,7 +67,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         item_types = {0xA001: 0x1BD7, 0xA002: 0x1BF2}
@@ -163,7 +163,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.MaxWeight.return_value = 300
@@ -209,7 +209,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = trainer_class(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
 
@@ -452,7 +452,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
         self.stealth_mock.GetGumpFullLines.return_value = [

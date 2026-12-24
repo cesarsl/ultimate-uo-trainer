@@ -20,7 +20,12 @@ from stealth import (
 from gui.controls import lock_skill_controls
 from logger import logger
 from packages.client import character
-from packages.registry import supports_containers, supports_target
+from packages.registry import (
+    supports_containers,
+    supports_output_container,
+    supports_target,
+    supports_walk_radius,
+)
 
 
 @dataclass
@@ -103,8 +108,15 @@ class ClientSelection:
             choice.reference = saved.get(choice.key, 0)
             choice.serial, choice.name = 0, ""
 
-    def _refresh_containers(self, *, visible=True) -> None:
+    def _containers_for(self, skill) -> tuple:
+        if supports_containers(skill):
+            return self._containers
+        return (self.output,) if supports_output_container(skill) else ()
+
+    def _refresh_containers(self, skill) -> None:
+        used = self._containers_for(skill)
         for choice in self._containers:
+            visible = choice in used
             if visible:
                 choice.resolve()
             self._window.Element(choice.key).Update(
@@ -117,8 +129,8 @@ class ClientSelection:
             return False
         self._load_character(current)
         self._update_character(skill)
-        if skill and supports_containers(skill):
-            self._refresh_containers()
+        if skill and self._containers_for(skill):
+            self._refresh_containers(skill)
         return True
 
     def validate_start(self, skill: str) -> bool:
@@ -130,10 +142,11 @@ class ClientSelection:
         if changed:
             self._status("Character changed. Review your selections and start again.")
             return False
-        if not supports_containers(skill):
+        used = self._containers_for(skill)
+        if not used:
             return True
-        self._refresh_containers()
-        for choice in self._containers:
+        self._refresh_containers(skill)
+        for choice in used:
             if choice.reference and not choice.serial:
                 self._status(
                     f"{choice.label} unavailable. Open it, pick again or right-click "
@@ -171,7 +184,11 @@ class ClientSelection:
         self._window.Element("pick_target").Update(
             visible=targeted, disabled=not targeted, text="Pick Target"
         )
-        self._refresh_containers(visible=crafting)
+        self._refresh_containers(skill)
+        radius = supports_walk_radius(skill)
+        self._window.Element("walk_radius").Update(
+            visible=radius, disabled=not radius
+        )
         for key in ("bank_resources", "bank_output"):
             self._window.Element(key).Update(visible=crafting, disabled=not crafting)
 
@@ -180,6 +197,7 @@ class ClientSelection:
         trainer._custom_target_id = self.target_id
         if supports_containers(trainer._skill):
             trainer._resource_container_id = self.resources.serial
+        if supports_output_container(trainer._skill):
             trainer._output_container_id = self.output.serial
 
     def _status(self, message: str) -> None:
@@ -199,7 +217,10 @@ class ClientSelection:
         if container is None and not supports_target(skill):
             self._status("Target selection is not available for this skill.")
             return False
-        if container is not None and not supports_containers(skill):
+        if container is not None and (
+            container not in self._containers_for(skill)
+            or (bank and not supports_containers(skill))
+        ):
             self._status(
                 "Bank containers are only available for crafting skills."
                 if bank

@@ -88,7 +88,7 @@ class TrainingPlanTests(unittest.TestCase):
         self.assertTrue(plan.update(rows=rows, skill_value=24.9))
         self.assertEqual(
             [item.kwargs["values"][0] for item in tree.insert.call_args_list],
-            ["0.0–<25.0", "25.0–<36.0", "36.0+"],
+            ["0.0–<25.0", "25.0–<36.0", "36.0–<46.0"],
         )
         tree.item.assert_called_once_with("staves", tags=("active",))
         tree.reset_mock()
@@ -100,7 +100,13 @@ class TrainingPlanTests(unittest.TestCase):
         )
         tree.insert.assert_not_called()
         tree.delete.assert_not_called()
-        plan.update(skill_value=100)
+        plan.update(skill_value=45.9)
         tree.item.assert_called_with("chair", tags=("active",))
+        plan.update(skill_value=46)
+        tree.item.assert_called_with("chair", tags=())
+        self.assertIsNone(plan._active)
+        tree.insert.side_effect = ["staves", "stool", "chair"]
+        plan.update(skill_value=5, minimum_skill=10)
+        self.assertIsNone(plan._active)
         self.assertTrue(plan.update(rows=[]))
         self.assertFalse(plan.visible)

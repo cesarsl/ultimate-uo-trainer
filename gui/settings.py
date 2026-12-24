@@ -8,10 +8,15 @@ from tempfile import NamedTemporaryFile
 from logger import logger
 
 STATE_FILE = Path(__file__).resolve().parent.parent / ".uuot_state.json"
+STAT_LIMIT_KEYS = ("str", "dex", "int")
+MAX_STAT_VALUE = 255
+DEFAULT_WALK_RADIUS = 20
+MIN_WALK_RADIUS = 2
+MAX_WALK_RADIUS = 50
 
 
 class Settings:
-    """Store the last skill and character-specific crafting containers."""
+    """Store the last skill and character-specific training preferences."""
 
     def __init__(self, path: Path = STATE_FILE) -> None:
         self.path = path
@@ -81,4 +86,56 @@ class Settings:
             choices.pop(key, None)
             if not choices:
                 profiles.pop(character)
+        return self._write(data)
+
+    def stat_limits(self, character: str) -> dict:
+        """Return configured stat targets for one character."""
+        profiles = self._read().get("stat_limits")
+        limits = profiles.get(character) if isinstance(profiles, dict) else None
+        if not character or not isinstance(limits, dict):
+            return {}
+        return {
+            key: value
+            for key in STAT_LIMIT_KEYS
+            if type(value := limits.get(key)) is int and 1 <= value <= MAX_STAT_VALUE
+        }
+
+    def save_stat_limits(self, character: str, limits: dict) -> bool:
+        """Save positive targets and remove unset stat limits."""
+        if not character:
+            return False
+        data = self._read()
+        profiles = data.get("stat_limits")
+        if not isinstance(profiles, dict):
+            profiles = data["stat_limits"] = {}
+        saved = {
+            key: value
+            for key in STAT_LIMIT_KEYS
+            if type(value := limits.get(key)) is int and 1 <= value <= MAX_STAT_VALUE
+        }
+        if saved:
+            profiles[character] = saved
+        else:
+            profiles.pop(character, None)
+            if not profiles:
+                data.pop("stat_limits", None)
+        return self._write(data)
+
+    def walk_radius(self, character: str) -> int:
+        """Return one character's walking radius, or the default."""
+        profiles = self._read().get("walk_radius")
+        value = profiles.get(character) if isinstance(profiles, dict) else None
+        if type(value) is int and MIN_WALK_RADIUS <= value <= MAX_WALK_RADIUS:
+            return value
+        return DEFAULT_WALK_RADIUS
+
+    def save_walk_radius(self, character: str, value: int) -> bool:
+        """Save a valid walking radius for one character."""
+        if not character or not MIN_WALK_RADIUS <= value <= MAX_WALK_RADIUS:
+            return False
+        data = self._read()
+        profiles = data.get("walk_radius")
+        if not isinstance(profiles, dict):
+            profiles = data["walk_radius"] = {}
+        profiles[character] = value
         return self._write(data)

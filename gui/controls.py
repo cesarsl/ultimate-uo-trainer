@@ -11,9 +11,28 @@ SELECTION_BUTTONS = (
 SELECTION_KEYS = tuple(key for key, *_ in SELECTION_BUTTONS)
 
 
+def lock_state_name(state) -> str:
+    """Name a skill or stat lock state; unknown values show a dash."""
+    return {0: "Up", 1: "Down", 2: "Locked"}.get(state, "—")
+
+
+def stat_rows(values=None, initial=None, states=None):
+    """Keep observed locks separate from configured limits."""
+    rows = {}
+    for i, key in enumerate(("str", "dex", "int")):
+        text = str(values[i]) if values else "—"
+        if initial and values and values[i] != initial[i]:
+            text += f" ({values[i] - initial[i]:+d})"
+        rows[key] = text
+        state = states.get(key) if states else None
+        rows[key + "_state"] = lock_state_name(state)
+    return rows
+
+
 def lock_skill_controls(window, locked: bool) -> None:
     """Prevent changing skills, targets or containers during an operation."""
-    for key in ("skill_combo", *SELECTION_KEYS):
+    stat_limits = tuple(f"stat_limit_{key}" for key in ("str", "dex", "int"))
+    for key in ("skill_combo", "walk_radius", *SELECTION_KEYS, *stat_limits):
         window.Element(key).Update(disabled=locked)
 
 

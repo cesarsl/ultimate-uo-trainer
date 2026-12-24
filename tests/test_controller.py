@@ -30,7 +30,7 @@ class ControllerTests(TrainerTestCase):
         with patch.multiple(
             materials,
             RESOURCE_REFILL_TARGET_RATIO=0.51,
-            SINGLE_CRAFT_LIMIT_RATIO=0.62,
+            REFILL_LIMIT_RATIO=0.62,
             WEIGHT_LIMIT_RATIO=0.73,
             BACKPACK_ITEM_LIMIT=84,
             RESOURCE_REFILL_LIMIT=95,
@@ -68,10 +68,14 @@ class ControllerTests(TrainerTestCase):
             visible=False, disabled=True, text="Pick Target"
         )
 
-        # Crafting bracket data drives the collapsible training plan.
+        # The plan follows bonuses even before the session starts.
+        self.stealth_mock.GetSkillCurrentValue.return_value = 56.0
         app._on_skill_selected("Carpentry")
         setup = elements["requirements_text"].Update.call_args
-        self.assertEqual(setup.args[0], "Saw/Plane & boards/logs in backpack")
+        self.assertEqual(
+            setup.args[0],
+            "Saw or plane, and boards\nLogs also work with an axe in hand or backpack",
+        )
         self.assertIn('"straw chair" appears as "chair"', setup.kwargs["details"])
         elements["training_plan"].Update.assert_any_call(
             rows=[
@@ -85,18 +89,22 @@ class ControllerTests(TrainerTestCase):
                 (103.9, "Gnarled Staff"),
                 (125.0, "pentagram"),
             ],
-            skill_value=50.0,
+            skill_value=56.0,
+            minimum_skill=0.0,
         )
         app._on_skill_selected("Magery")
         elements["training_plan"].Update.assert_any_call(
             rows=[
+                (10.0, "Reactive Armor"),
                 (45.0, "Bless"),
-                (65.0, "Greater Heal"),
-                (80.0, "Magic Reflection"),
-                (95.0, "Invisibility"),
-                (120.0, "Polymorph"),
+                (60.0, "Greater Heal"),
+                (75.0, "Magic Reflection"),
+                (85.0, "Invisibility"),
+                (100.0, "Mass Dispel"),
+                (120.0, "Air Elemental"),
             ],
-            skill_value=50.0,
+            skill_value=56.0,
+            minimum_skill=0.0,
         )
 
         # Selecting a targeted skill shows Pick Target
@@ -108,7 +116,7 @@ class ControllerTests(TrainerTestCase):
         # Selecting "Choose a skill..." resets fields and disables toggle
         app._on_skill_selected("Choose a skill...")
         elements["skill_current"].Update.assert_called_with("-")
-        elements["skill_gain_rate"].Update.assert_called_with("0.0")
+        elements["skill_gain_rate"].Update.assert_called_with("—")
         elements["toggle"].Update.assert_called_with(disabled=True)
 
         # Toggle starts and stops the trainer thread

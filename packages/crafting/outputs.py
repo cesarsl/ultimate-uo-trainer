@@ -2,14 +2,19 @@
 
 from stealth import (
     Backpack,
+    CancelTarget,
+    GetParent,
     GetQuantity,
     GetType,
     IsContainer,
+    TargetToObject,
+    UseObject,
+    WaitForTarget,
 )
 
 from logger import logger
-from packages.client import character
-from packages.client.inventory import find_ids, move_stack
+from packages.client import character, inventory
+from packages.client.inventory import count_units, find_first, find_ids, move_stack
 
 from . import materials
 
@@ -86,6 +91,8 @@ class OutputTracking:
 
             # Count losses against our production first to protect existing stock.
             delta = quantity - previous
+            if delta > 0 and graphic in crafted_types:
+                self._craft_stats.observe_product(graphic)
             if delta < 0 or graphic in crafted_types:
                 amount += delta
             if amount > 0:
@@ -102,17 +109,74 @@ class OutputTracking:
 
     def _on_skill_cap(self) -> None:
         """Include the final craft even if its inventory update follows the gain."""
-        if not self._output_container_id or not (
-            self._pending_outputs or self._last_output_types
+        if (
+            not self._pending_outputs
+            and not self._last_output_types
+            and self._submitted_at is None
         ):
             return
         self._set_status(f"{self._skill} reached cap; checking final output")
         if self._stop_event.wait(1.5) or not self._can_act():
             return
-        self._refresh_outputs(self._last_output_types)
-        if self._pending_outputs:
+        self._observe_final_craft()
+        if not self._recycle_tailoring():
+            return
+        if self._output_container_id and self._pending_outputs:
             self._set_status(f"{self._skill} reached cap; depositing crafted items")
             self._deposit_pending_outputs()
+
+    def _recycle_tailoring(self) -> bool:
+        """Cut tracked garments when scissors are present, preserving other items."""
+        if self._skill != "Tailoring" or not self._pending_outputs:
+            return True
+        scissors = find_first((0x0F9F, 0x0F9E))
+        if not scissors:
+            return True
+        for serial, amount in list(self._pending_outputs.items()):
+            graphic, quantity = self._observed_outputs[serial]
+            if amount != 1 or quantity != 1:
+                continue
+            recipe = next(r for r in self._RECIPES if graphic in r.output_types)
+            material, cost = recipe.resource_amounts[0]
+            if not self._cut_garment(scissors, serial, graphic, material, cost // 2):
+                if not self._stop_event.is_set():
+                    self._stop_crafting(f"could not verify recycling 0x{serial:X}")
+                return False
+            del self._pending_outputs[serial]
+            del self._observed_outputs[serial]
+            self._craft_stats.recycled[hex(graphic)] += 1
+        return True
+
+    def _cut_garment(self, scissors, serial, graphic, material, expected):
+        """Verify both garment removal and the returned material before continuing."""
+        if not self._can_act():
+            return False
+        backpack = Backpack()
+        before = count_units(backpack, material)
+        CancelTarget()
+        UseObject(scissors)
+        ready = WaitForTarget(2000)
+        if not self._can_act():
+            return False
+        if (
+            not ready
+            or GetParent(serial) != backpack
+            or GetType(serial) != graphic
+            or GetQuantity(serial) != 1
+        ):
+            CancelTarget()
+            return False
+        TargetToObject(serial)
+        for _ in range(15):
+            if self._stop_event.wait(0.1) or not self._can_act():
+                return False
+            if GetParent(serial) == backpack:
+                continue
+            recovered = count_units(backpack, material) - before
+            if recovered >= expected:
+                self._craft_stats.recovered[hex(material)] += recovered
+                return True
+        return False
 
     def _backpack_item_count(self) -> int:
         """Count distinct items in the backpack, including nested containers."""
@@ -131,12 +195,19 @@ class OutputTracking:
         ):
             return False
 
+        if self._output_container_id or self._skill == "Tailoring":
+            self._refresh_outputs(self._last_output_types)
+        if self._pending_outputs and self._skill == "Tailoring":
+            if not self._recycle_tailoring():
+                return False
+            if not self._pending_outputs:
+                return True
+
         if not self._output_container_id:
             self._stop_crafting(
                 "backpack needs space; clear it and select an output container"
             )
             return False
-        self._refresh_outputs(self._last_output_types)
         if not self._pending_outputs:
             logger.warning(
                 "%s: output scan diagnostic: %s",
@@ -162,14 +233,56 @@ class OutputTracking:
             )
         return True
 
-    def _deposit_pending_outputs(self) -> bool:
+    def _store_item(
+        self, serial: int, destination: int, label: str, *, allow_after_stop=False
+    ) -> bool:
+        """Move one used item out of the backpack, including to a trash barrel."""
+        if self._stop_event.is_set() and not allow_after_stop:
+            return False
+        backpack = Backpack()
+        if not serial or not destination or destination == backpack:
+            return True
+        graphic = int(GetType(serial))
+        if not graphic or serial not in inventory.find_ids(backpack, (graphic,)):
+            return True
+        unconfirmed = f"could not confirm storage of {label} 0x{serial:X}"
+        if serial in self._attempted_stores:
+            problem = unconfirmed
+        elif not IsContainer(destination):
+            problem = f"container 0x{destination:X} for the {label} is unavailable"
+        else:
+            self._attempted_stores.add(serial)
+            if inventory.move_stack(
+                serial,
+                1,
+                destination,
+                graphic=graphic,
+                stop_event=self._stop_event,
+                can_act=(
+                    self._can_finalize_action if allow_after_stop else self._can_act
+                ),
+                allow_after_stop=allow_after_stop,
+            ):
+                self._attempted_stores.discard(serial)
+                return True
+            problem = unconfirmed
+        if not self._stop_event.is_set():
+            self._stop_crafting(problem)
+        elif allow_after_stop:
+            logger.warning("%s: %s", self._skill, problem)
+            self._set_status(f"Stopped; {problem}.")
+        return False
+
+    def _deposit_pending_outputs(self, *, allow_after_stop: bool = False) -> bool:
         """Move only confirmed production, stopping on the first uncertain move."""
         if not IsContainer(self._output_container_id):
             self._stop_crafting("output container is no longer valid")
             return False
         split_stack = False
         for item_id, amount in list(self._pending_outputs.items()):
-            if self._stop_event.is_set():
+            if self._stop_event.is_set() and not allow_after_stop:
+                return False
+            if item_id in self._uncertain_output_ids:
                 return False
             graphic, quantity = self._observed_outputs[item_id]
             if not move_stack(
@@ -178,13 +291,18 @@ class OutputTracking:
                 self._output_container_id,
                 graphic=graphic,
                 stop_event=self._stop_event,
-                can_act=self._can_act,
+                can_act=(
+                    self._can_finalize_action if allow_after_stop else self._can_act
+                ),
+                allow_after_stop=allow_after_stop,
             ):
+                self._uncertain_output_ids.add(item_id)
                 if not self._stop_event.is_set():
                     self._stop_crafting(
                         f"could not confirm deposit of crafted item 0x{item_id:X}"
                     )
                 return False
+            self._craft_stats.deposited[hex(graphic)] += amount
             del self._pending_outputs[item_id]
             if amount < quantity:
                 split_stack = True

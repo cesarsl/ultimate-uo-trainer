@@ -3,6 +3,8 @@
 from stealth import (
     Backpack,
     CancelTarget,
+    GetColor,
+    GetParent,
     GetQuantity,
     GetType,
     IsContainer,
@@ -12,11 +14,25 @@ from stealth import (
 )
 
 from logger import log_event, logger
-from packages.client import character
-from packages.client.inventory import equipped, find_ids, matches, move_stack, stacks
+from packages.client import character, inventory, wood
+from packages.client.inventory import (
+    count_units,
+    equipped,
+    find_ids,
+    matches,
+    move_stack,
+    stacks,
+)
 
 from . import materials
-from .materials import BOARD_TYPES, LOG_CUTTER_TYPES, LOG_TYPES
+from .materials import (
+    BOARD_TYPES,
+    FISH_CUTTER_TYPES,
+    FISH_TYPES,
+    LOG_CUTTER_TYPES,
+    LOG_TYPES,
+    RAW_FISH_STEAK_TYPE,
+)
 
 
 def _units_that_fit(room: float, unit_weight: float) -> int:
@@ -26,6 +42,162 @@ def _units_that_fit(room: float, unit_weight: float) -> int:
 
 class ResourceRefill:
     """Plan and retrieve materials for the active recipe."""
+
+    def _resource_hue(self, item_type: int) -> int | None:
+        """Return the only hue a recipe accepts, or None when any hue works."""
+        return self._RESOURCE_HUES.get(
+            item_type, materials.PLAIN_MATERIAL_HUES.get(item_type)
+        )
+
+    def _resource_stacks(self, container, resource_types):
+        """Find usable stacks of each material, filtering hue where it matters."""
+        any_hue = []
+        for item_type in resource_types:
+            hue = self._RESOURCE_HUES.get(item_type)
+            if hue is None:
+                any_hue.append(item_type)
+            else:
+                # Stealth filters by hue only one graphic at a time.
+                yield from stacks(container, (item_type,), hue=hue)
+        for stack in stacks(container, any_hue):
+            hue = materials.PLAIN_MATERIAL_HUES.get(stack.graphic)
+            if hue is None or GetColor(stack.serial) == hue:
+                yield stack
+
+    def _count_units(self, container: int, item_type: int) -> int:
+        """Count the units of one material that a recipe can consume."""
+        hue = self._resource_hue(item_type)
+        if hue is None:
+            return count_units(container, item_type)
+        return count_units(container, item_type, hue=hue)
+
+    def _short_of_materials(self, recipe) -> bool:
+        """Whether the backpack lacks a material for one craft of the recipe."""
+        needs = {}
+        for graphic, amount in recipe.resource_amounts:
+            accepted = (graphic, *self._RESOURCE_ALIASES.get(graphic, ()))
+            needs[accepted] = needs.get(accepted, 0) + amount
+        return any(
+            self._usable_units(Backpack(), accepted, amount) < amount
+            for accepted, amount in needs.items()
+        )
+
+    def _usable_units(self, container: int, accepted, amount: int) -> int:
+        """Count what the server can combine towards one requirement.
+
+        ServUO adds up the interchangeable forms in CraftItem.ItemTypesTable,
+        but only within one hue (CraftItem.CheckHueGrouping). Only cloth is
+        accepted in several hues; the other materials count a single hue.
+        """
+        flipped = materials.FLIPPED_MATERIAL_TYPES
+        if not set(accepted).isdisjoint(materials.CLOTH_TYPES):
+            graphics = (*accepted, *(flipped[g] for g in accepted if g in flipped))
+            by_hue = {}
+            for stack in self._resource_stacks(container, graphics):
+                hue = GetColor(stack.serial)
+                by_hue[hue] = by_hue.get(hue, 0) + stack.quantity
+            return max(by_hue.values(), default=0)
+
+        total = sum(self._count_units(container, graphic) for graphic in accepted)
+        for graphic in accepted:
+            if total >= amount or graphic not in flipped:
+                continue
+            total += count_units(
+                container, flipped[graphic], hue=self._resource_hue(graphic)
+            )
+        return total
+
+    def _source_container(self) -> int:
+        """Return the selected supply container, or 0 when it cannot be searched."""
+        source = self._resource_container_id
+        if not source or source == Backpack() or not IsContainer(source):
+            return 0
+        return source
+
+    def _search_source(self, find):
+        """Search the supply container, opening it once if nothing is visible.
+
+        Stealth may not have received the contents yet. Callers must recheck
+        the session after an empty result, since Stop also ends the search.
+        """
+        source = self._source_container()
+        if not source:
+            return None
+        found = find(source)
+        if found or not self._can_act():
+            return found
+        UseObject(source)
+        for _ in range(4):
+            if self._stop_event.wait(0.25) or not self._can_act():
+                return None
+            found = find(source)
+            if found:
+                break
+        return found
+
+    def _has_fetch_room(self, label: str) -> bool:
+        """Apply the deposit limits before adding one more item to the backpack."""
+        for retry in (False, True):
+            weight_limit = character.max_weight() * materials.WEIGHT_LIMIT_RATIO
+            if (
+                self._backpack_item_count() < materials.BACKPACK_ITEM_LIMIT
+                and (weight_limit <= 0 or character.weight() < weight_limit)
+            ):
+                return True
+            if retry or not (self._pending_outputs and self._output_container_id):
+                break
+            if not self._deposit_if_needed(force=True):
+                return False
+        self._stop_crafting(f"clear backpack space before fetching a {label}")
+        return False
+
+    def _fetch_item(self, find, label: str) -> int:
+        """Use a backpack item first, then move one from the supply container."""
+        backpack = Backpack()
+        serial = find(backpack)
+        if serial:
+            return serial
+        serial = self._search_source(find)
+        if (
+            not serial
+            or self._stop_event.is_set()
+            or not self._has_fetch_room(label)
+        ):
+            return 0
+        if inventory.move_stack(
+            serial,
+            max(1, int(GetQuantity(serial))),
+            backpack,
+            stop_event=self._stop_event,
+            can_act=self._can_act,
+        ):
+            return serial
+        if not self._stop_event.is_set():
+            self._stop_crafting(f"could not confirm {label} transfer 0x{serial:X}")
+        return 0
+
+    @staticmethod
+    def _inside_backpack(container_id: int) -> bool:
+        """Whether a selected source is the backpack or one of its bags."""
+        backpack = Backpack()
+        current = container_id
+        seen = set()
+        while current and current not in seen:
+            if current == backpack:
+                return True
+            seen.add(current)
+            try:
+                current = int(GetParent(current))
+            except (
+                AttributeError,
+                KeyError,
+                OSError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+            ):
+                return False
+        return False
 
     def _recipe_resource_types(self, recipe) -> tuple:
         """Return only this recipe's materials, including valid substitutes."""
@@ -44,14 +216,10 @@ class ResourceRefill:
         return tuple(ordered)
 
     def _count_backpack_resources(self, item_types) -> int:
-        """Count matching items without changing or adopting them."""
-        item_types = tuple(item_types)
-        if not item_types:
-            return 0
+        """Count usable items without changing or adopting them."""
         return sum(
-            max(0, int(GetQuantity(item_id)))
-            for item_id in find_ids(Backpack(), item_types)
-            if int(GetType(item_id)) in item_types
+            stack.quantity
+            for stack in self._resource_stacks(Backpack(), tuple(item_types))
         )
 
     def _find_log_cutting_tool(self) -> int:
@@ -64,74 +232,384 @@ class ResourceRefill:
 
     def _convert_retrieved_logs(self, log_types, axe_id: int) -> bool:
         """Convert newly retrieved log stacks and verify each board result."""
-        for log_type in log_types:
-            for log_id in find_ids(Backpack(), (log_type,)):
-                if self._stop_event.is_set():
-                    return False
-                if int(GetType(log_id)) != log_type:
-                    continue
-                log_amount = max(0, int(GetQuantity(log_id)))
-                if not log_amount:
-                    continue
+        return wood.convert_logs(
+            log_types,
+            axe_id,
+            skill=self._skill,
+            stop_event=self._stop_event,
+            can_act=self._can_act,
+            count=self._count_backpack_resources,
+            use_object=UseObject,
+            wait_for_target=WaitForTarget,
+        )
 
-                logs_before = self._count_backpack_resources((log_type,))
-                boards_before = self._count_backpack_resources(BOARD_TYPES)
-                if not self._can_act():
-                    return False
+    def _find_fish_cutting_tool(self) -> int:
+        """Find a ServUO bladed item in hand or in the backpack."""
+        held = equipped(FISH_CUTTER_TYPES)
+        if held:
+            return held
+        candidates = find_ids(Backpack(), FISH_CUTTER_TYPES, include_first=True)
+        return next(
+            (item for item in candidates if matches(item, FISH_CUTTER_TYPES)), 0
+        )
+
+    def _cut_backpack_fish(self, max_fish: int | None = None) -> bool:
+        """Carve a safely sized whole-fish stack into raw fish steaks."""
+        fish_stacks = list(stacks(Backpack(), FISH_TYPES))
+        if not fish_stacks:
+            return True
+        if (
+            max_fish is not None
+            and sum(stack.quantity for stack in fish_stacks) > max_fish
+        ):
+            self._stop_crafting(
+                "whole fish stack is too large to carve safely; select a bank "
+                "or resource container so the trainer can split it"
+            )
+            return False
+        cutter = self._find_fish_cutting_tool()
+        if not cutter:
+            self._stop_crafting(
+                "whole fish found; put a dagger or knife in the backpack"
+            )
+            return False
+
+        for stack in fish_stacks:
+            if self._stop_event.is_set():
+                return False
+            fish_before = count_units(Backpack(), stack.graphic)
+            steaks_before = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
+            if not self._can_act():
+                return False
+            CancelTarget()
+            UseObject(cutter)
+            if not WaitForTarget(2000):
                 CancelTarget()
-                UseObject(axe_id)
-                ready = WaitForTarget(2000)
-                if not self._can_act():
-                    return False
-                if not ready:
-                    CancelTarget()
-                    logger.warning(
-                        "%s: axe did not offer a log-conversion target",
-                        self._skill,
+                self._stop_crafting("dagger did not offer a fish-cutting target")
+                return False
+            if not self._can_act():
+                CancelTarget()
+                return False
+            TargetToObject(stack.serial)
+            if self._stop_event.wait(0.3):
+                return False
+
+            fish_after = count_units(Backpack(), stack.graphic)
+            steaks_after = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
+            consumed = fish_before - fish_after
+            steaks_gained = steaks_after - steaks_before
+            if consumed <= 0 or steaks_gained < consumed * 4:
+                logger.warning(
+                    "%s: could not verify fish carving (%d fish, %d steaks)",
+                    self._skill,
+                    consumed,
+                    steaks_gained,
+                )
+                self._stop_crafting(
+                    "fish cutting was not confirmed; check the backpack"
+                )
+                return False
+            log_event(
+                "craft.fish_cut",
+                "%s: carved %d fish into %d raw fish steaks",
+                self._skill,
+                consumed,
+                steaks_gained,
+                fish=consumed,
+                raw_fish_steaks=steaks_gained,
+            )
+        return True
+
+    def _cooking_resource_room(
+        self,
+        unit_weight: float,
+        ratio: float = materials.REFILL_LIMIT_RATIO,
+    ) -> int:
+        """Return a safe batch size, depositing tracked outputs if needed."""
+        max_weight = character.max_weight()
+        if max_weight <= 0:
+            return materials.RESOURCE_REFILL_LIMIT
+        room = max_weight * ratio - character.weight()
+        amount = _units_that_fit(room, unit_weight)
+        if amount <= 0 and self._pending_outputs and self._output_container_id:
+            if not self._deposit_if_needed(force=True):
+                return 0
+            room = max_weight * ratio - character.weight()
+            amount = _units_that_fit(room, unit_weight)
+        return amount
+
+    def _clear_cooking_output_backlog(self, recipe) -> bool:
+        """Move pre-existing Cooking products out when they block refill room."""
+        session_start = self._time_start
+        if getattr(self, "_cooking_backlog_session", None) == session_start:
+            return True
+
+        outputs = tuple(recipe.output_types)
+        existing = list(stacks(Backpack(), outputs))
+        if not existing:
+            self._cooking_backlog_session = session_start
+            return True
+
+        max_weight = character.max_weight()
+        if (
+            max_weight <= 0
+            or character.weight() < max_weight * materials.RESOURCE_REFILL_TARGET_RATIO
+        ):
+            return True
+
+        destination = self._output_container_id
+        if not destination or destination == Backpack():
+            return True
+        if not IsContainer(destination):
+            self._stop_crafting("output container is no longer valid")
+            return False
+
+        quantity = sum(stack.quantity for stack in existing)
+        log_event(
+            "craft.output_backlog",
+            "%s: moving %d existing products out of the backpack before refill",
+            self._skill,
+            quantity,
+            quantity=quantity,
+            graphics=[hex(stack.graphic) for stack in existing],
+            container=hex(destination),
+            weight=character.weight(),
+            max_weight=max_weight,
+        )
+        for stack in existing:
+            if not move_stack(
+                stack.serial,
+                stack.quantity,
+                destination,
+                graphic=stack.graphic,
+                stop_event=self._stop_event,
+                can_act=self._can_act,
+            ):
+                if not self._stop_event.is_set():
+                    self._stop_crafting(
+                        "could not move old Cooking products to the output container"
                     )
-                    return False
-                TargetToObject(log_id)
-                if self._stop_event.wait(0.3):
+                return False
+        self._cooking_backlog_session = session_start
+        return True
+
+    def _prepare_cooking_resources(self, recipe) -> bool:
+        """Keep Cooking supplied with steaks, carving whole fish when needed."""
+        if not self._clear_cooking_output_backlog(recipe):
+            return False
+
+        required = sum(
+            amount
+            for graphic, amount in recipe.resource_amounts
+            if graphic == RAW_FISH_STEAK_TYPE
+        )
+        if required <= 0:
+            return True
+
+        steaks = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
+        if steaks >= required:
+            return True
+
+        source = self._resource_container_id
+        backpack = Backpack()
+        source_is_external = bool(source and not self._inside_backpack(source))
+        if source_is_external and IsContainer(source):
+            # Isolate a small batch in the backpack before carving. ServUO's
+            # fish carve consumes whole fish stacks and can yield up to 60,000
+            # steaks at once, so a large stack must be split in storage first.
+            for stack in list(stacks(backpack, FISH_TYPES)):
+                if not move_stack(
+                    stack.serial,
+                    stack.quantity,
+                    source,
+                    graphic=stack.graphic,
+                    stop_event=self._stop_event,
+                    can_act=self._can_act,
+                ):
+                    if not self._stop_event.is_set():
+                        self._stop_crafting(
+                            "could not stage whole fish in the selected resource "
+                            "container; check the bank and backpack"
+                        )
                     return False
 
-                logs_after = self._count_backpack_resources((log_type,))
-                boards_after = self._count_backpack_resources(BOARD_TYPES)
-                if (
-                    logs_before - logs_after < log_amount
-                    or boards_after - boards_before < log_amount
-                ):
-                    logger.warning(
-                        "%s: could not verify conversion of %d logs",
-                        self._skill,
-                        log_amount,
+        max_weight = character.max_weight()
+        if max_weight > 0:
+            target_room = max_weight * materials.RESOURCE_REFILL_TARGET_RATIO
+            room = target_room - character.weight()
+            if room <= 0:
+                room = max_weight * materials.REFILL_LIMIT_RATIO - character.weight()
+            if room <= 0 and self._pending_outputs and self._output_container_id:
+                if not self._deposit_if_needed(force=True):
+                    return False
+                room = max_weight * materials.REFILL_LIMIT_RATIO - character.weight()
+            target_steaks = max(
+                required,
+                _units_that_fit(
+                    max(0.0, room), materials.unit_weight(RAW_FISH_STEAK_TYPE)
+                ),
+            )
+        else:
+            target_steaks = max(required, materials.RESOURCE_REFILL_LIMIT)
+        target_steaks = min(60000, target_steaks)
+        log_event(
+            "craft.cooking_capacity",
+            "%s: weight %.1f/%.1f; targeting %d raw fish steaks",
+            self._skill,
+            character.weight(),
+            max_weight,
+            target_steaks,
+            weight=character.weight(),
+            max_weight=max_weight,
+            target_steaks=target_steaks,
+        )
+
+        if source_is_external and IsContainer(source):
+            source_types = (RAW_FISH_STEAK_TYPE, *FISH_TYPES)
+            source_items = self._search_source(
+                lambda container: list(stacks(container, source_types))
+            )
+            if not source_items and (self._stop_event.is_set() or not self._can_act()):
+                return False
+            source_items = source_items or []
+            if source_items:
+                quantities = {}
+                for stack in source_items:
+                    quantities[stack.graphic] = (
+                        quantities.get(stack.graphic, 0) + stack.quantity
+                    )
+                log_event(
+                    "craft.stock",
+                    "%s: cooking supplies in 0x%X: %s",
+                    self._skill,
+                    source,
+                    {hex(graphic): amount for graphic, amount in quantities.items()},
+                    container=hex(source),
+                    quantities={
+                        hex(graphic): amount for graphic, amount in quantities.items()
+                    },
+                )
+
+            if any(stack.graphic in FISH_TYPES for stack in source_items):
+                if not self._find_fish_cutting_tool():
+                    self._stop_crafting(
+                        "whole fish found; put a dagger or knife in the backpack"
                     )
                     return False
-                log_event(
-                    "craft.logs_converted",
-                    "%s: converted %d logs to boards",
-                    self._skill,
-                    log_amount,
-                    logs=log_amount,
-                    boards_gained=boards_after - boards_before,
+
+            steak_need = max(
+                0, target_steaks - count_units(backpack, RAW_FISH_STEAK_TYPE)
+            )
+            steak_room = self._cooking_resource_room(
+                materials.unit_weight(RAW_FISH_STEAK_TYPE)
+            )
+            for stack in list(stacks(source, (RAW_FISH_STEAK_TYPE,))):
+                if steak_need <= 0 or steak_room <= 0:
+                    break
+                amount = min(stack.quantity, steak_need, steak_room)
+                if not move_stack(
+                    stack.serial,
+                    amount,
+                    backpack,
+                    graphic=RAW_FISH_STEAK_TYPE,
+                    stop_event=self._stop_event,
+                    can_act=self._can_act,
+                ):
+                    if not self._stop_event.is_set():
+                        self._stop_crafting(
+                            "could not move raw fish steaks to the backpack"
+                        )
+                    return False
+                steak_need -= amount
+                steak_room -= amount
+
+            remaining_steaks = target_steaks - count_units(
+                backpack, RAW_FISH_STEAK_TYPE
+            )
+            for fish_type in FISH_TYPES:
+                while remaining_steaks > 0 and not self._stop_event.is_set():
+                    fish_room = self._cooking_resource_room(
+                        1.0, materials.WEIGHT_LIMIT_RATIO
+                    )
+                    fish_needed = (remaining_steaks + 3) // 4
+                    stack = next(stacks(source, (fish_type,)), None)
+                    if stack is None or fish_room <= 0:
+                        break
+                    amount = min(stack.quantity, fish_needed, fish_room)
+                    if not move_stack(
+                        stack.serial,
+                        amount,
+                        backpack,
+                        graphic=fish_type,
+                        stop_event=self._stop_event,
+                        can_act=self._can_act,
+                    ):
+                        if not self._stop_event.is_set():
+                            self._stop_crafting(
+                                "could not move whole fish to the backpack"
+                            )
+                        return False
+                    if not self._cut_backpack_fish(min(15000, amount)):
+                        return False
+                    remaining_steaks = target_steaks - count_units(
+                        backpack, RAW_FISH_STEAK_TYPE
+                    )
+
+        elif count_units(backpack, RAW_FISH_STEAK_TYPE) < required:
+            # A small fish stack already in the backpack can be carved directly.
+            safe_fish = min(
+                15000,
+                self._cooking_resource_room(1.0, materials.WEIGHT_LIMIT_RATIO),
+            )
+            if self._count_backpack_resources(FISH_TYPES):
+                if not self._cut_backpack_fish(safe_fish):
+                    return False
+
+        steaks = count_units(backpack, RAW_FISH_STEAK_TYPE)
+        if steaks < required:
+            remaining_fish = 0
+            if source_is_external and IsContainer(source):
+                for stack in stacks(source, (RAW_FISH_STEAK_TYPE, *FISH_TYPES)):
+                    remaining_fish += (
+                        stack.quantity
+                        if stack.graphic == RAW_FISH_STEAK_TYPE
+                        else stack.quantity * 4
+                    )
+            if steaks + remaining_fish >= required:
+                self._stop_crafting(
+                    "not enough backpack room for the next fish batch; deposit "
+                    "crafted items or clear backpack space"
                 )
+                return False
+            self._stop_crafting(
+                "out of raw fish steaks or whole fish; check the selected resource "
+                "container and backpack"
+            )
+            return False
+        if steaks < target_steaks and source_is_external:
+            logger.info(
+                "%s: loaded %d raw fish steaks; next refill will continue from storage",
+                self._skill,
+                steaks,
+            )
         return True
 
     def _refill_capacity(self, max_weight: float, weight_per_craft: float) -> int:
-        """Free tracked output early if even one craft would exceed the target."""
+        """Clear tracked products before sizing the next batch."""
         if weight_per_craft <= 0:
             return 0
         target = max_weight * materials.RESOURCE_REFILL_TARGET_RATIO
         current = character.weight()
         crafts = _units_that_fit(target - current, weight_per_craft)
-        if not crafts and self._pending_outputs:
+        if self._pending_outputs and (self._output_container_id or not crafts):
             if not self._deposit_if_needed(force=True):
                 return 0
             current = character.weight()
             crafts = _units_that_fit(target - current, weight_per_craft)
         if not crafts:
-            # A heavy base load can still support one recipe, never a full batch.
-            target = max_weight * materials.SINGLE_CRAFT_LIMIT_RATIO
-            crafts = min(1, _units_that_fit(target - current, weight_per_craft))
+            # A heavy backpack can still hold a batch below the deposit threshold.
+            target = max_weight * materials.REFILL_LIMIT_RATIO
+            crafts = _units_that_fit(target - current, weight_per_craft)
         log_event(
             "craft.capacity",
             "%s: weight %.1f/%.1f, room for %d crafts",
@@ -149,7 +627,7 @@ class ResourceRefill:
             room = max(0.0, target - current)
             self._stop_crafting(
                 f"refill needs {weight_per_craft:.1f} weight; only {room:.1f} "
-                f"free to {materials.SINGLE_CRAFT_LIMIT_RATIO:.0%} limit; "
+                f"free to {materials.REFILL_LIMIT_RATIO:.0%} limit; "
                 "clear backpack space"
             )
         return crafts
@@ -165,17 +643,10 @@ class ResourceRefill:
             )
             return {}
 
-        source_items = list(stacks(self._resource_container_id, resource_types))
-        if not source_items and self._can_act():
-            # Stealth may not have received the container contents yet.
-            UseObject(self._resource_container_id)
-            for _ in range(4):
-                if self._stop_event.wait(0.25) or not self._can_act():
-                    return {}
-                source_items = list(stacks(self._resource_container_id, resource_types))
-                if source_items:
-                    break
-        if self._stop_event.is_set():
+        source_items = self._search_source(
+            lambda container: list(self._resource_stacks(container, resource_types))
+        )
+        if self._stop_event.is_set() or (not source_items and not self._can_act()):
             return {}
         if not source_items:
             logger.warning(
@@ -232,6 +703,23 @@ class ResourceRefill:
                 for item in candidates
             )
         crafts = self._refill_capacity(max_weight, weight) if max_weight > 0 else 10
+        if self._skill in ("Alchemy", "Imbuing", "Inscription") and crafts:
+            # Account for returned bottles and unused reagents across recipes.
+            # Limit the batch to the scarcest ingredient before moving stacks.
+            backpack = Backpack()
+            held = {g: self._count_units(backpack, g) for g, _ in requirements}
+            for graphic, amount in requirements:
+                available = held[graphic] + stock.get(graphic, 0)
+                if available < amount:
+                    name = materials.INGREDIENT_NAMES[graphic]
+                    self._stop_crafting(f"out of {name}; check resource container")
+                    return {}
+                crafts = min(crafts, available // amount)
+            return {
+                frozenset((g,)): amount * crafts - held[g]
+                for g, amount in requirements
+                if amount * crafts > held[g]
+            }
         return {types: amount * crafts for types, amount in needs.items() if crafts}
 
     def _refill_resources(self, resource_types=None, required_resources=None) -> int:
@@ -268,7 +756,10 @@ class ResourceRefill:
                 available = min(available, needs[needed_resource])
             while available and not self._stop_event.is_set():
                 # Stealth can assign a new serial after splitting a stack.
-                stack = next(stacks(self._resource_container_id, (item_type,)), None)
+                stack = next(
+                    self._resource_stacks(self._resource_container_id, (item_type,)),
+                    None,
+                )
                 if stack is None:
                     break
                 amount = min(stack.quantity, available, remaining_limit)
@@ -280,7 +771,7 @@ class ResourceRefill:
                     if item_type in convertible_log_types:
                         ratio = materials.WEIGHT_LIMIT_RATIO
                     elif required_resources:
-                        ratio = materials.SINGLE_CRAFT_LIMIT_RATIO
+                        ratio = materials.REFILL_LIMIT_RATIO
                     room = max_weight * ratio - character.weight()
                     amount = min(amount, _units_that_fit(room, unit_weight))
                 if amount <= 0:

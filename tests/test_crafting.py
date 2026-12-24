@@ -60,12 +60,14 @@ class CraftingTests(TrainerTestCase):
             self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1, 1]
             try:
                 t = cls(window)
+                self.stealth_mock.FindFullQuantity.return_value = 10
                 t._stop_event.wait = MagicMock(return_value=False)
                 t.perform_skill()
                 # Second call in same bracket uses Make Last (21)
                 self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
                 t.perform_skill()
             finally:
+                self.stealth_mock.FindFullQuantity.return_value = 0
                 self.stealth_mock.GetGumpsCount.side_effect = None
             self.stealth_mock.UseObject.assert_called_with(0x88888)
             # First craft selected category + item, second craft clicked Make Last (21)
@@ -77,14 +79,17 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
+        # Below the configured tiers, Imbuing repeats the player's last imbue.
+        self.stealth_mock.GetSkillCurrentValue.return_value = 20.0
         try:
             imb = Imbuing(window)
             imb._stop_event.wait = MagicMock(return_value=False)
             imb.perform_skill()
         finally:
             self.stealth_mock.GetGumpsCount.side_effect = None
+            self.stealth_mock.GetSkillCurrentValue.return_value = 50.0
         self.stealth_mock.UseSkill.assert_called_once_with("Imbuing")
-        self.stealth_mock.NumGumpButton.assert_called_once_with(0, 2)
+        self.stealth_mock.NumGumpButton.assert_called_once_with(0, 10006)
 
         self.stealth_mock.ObjAtLayer.return_value = 0
         self.stealth_mock.FindTypesArrayEx.return_value = 0
@@ -106,7 +111,7 @@ class CraftingTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Blacksmithy(window)
-        trainer._current = 0.0
+        trainer._effective = 0.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
@@ -122,7 +127,8 @@ class CraftingTests(TrainerTestCase):
 
         client.GetType.return_value = trainer._TOOL_TYPES[0]
         client.GetGumpsCount.side_effect = [0, 1, 1]
-        trainer.perform_skill()
+        with patch.object(trainer._craft_stats, "material_counts", return_value={}):
+            trainer.perform_skill()
         buttons = [c.args[1] for c in client.NumGumpButton.call_args_list]
         self.assertEqual(buttons, [15, 2])
         client.MoveItem.assert_called_once()
@@ -136,13 +142,14 @@ class CraftingTests(TrainerTestCase):
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._refill_resources = MagicMock(return_value=7)
+        trainer._short_of_materials = MagicMock(return_value=False)
         client = self.stealth_mock
         client.GetType.return_value = trainer._TOOL_TYPES[0]
         client.GetGumpsCount.side_effect = [0, 1, 1] * 3 + [0, 1]
-        trainer._current = 39.9
+        trainer._effective = 39.9
         trainer.perform_skill()
 
-        trainer._current = 40.2
+        trainer._effective = 40.2
         client.GetGumpFullLines.return_value = [
             "You do not have sufficient wood to make that."
         ]
@@ -240,7 +247,7 @@ class CraftingTests(TrainerTestCase):
         self.assertIn(0xA001, trainer._unusable_tool_ids)
 
     def test_crafting_rotates_tool_when_no_gump_opens(self):
-        """Skip a tool that no longer opens its craft gump."""
+        """Skip a tool that repeatedly fails to open its craft gump."""
         from packages.crafting import Carpentry
 
         window, _ = _make_mock_window()
@@ -253,9 +260,13 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.GetGumpsCount.side_effect = None
         self.stealth_mock.GetGumpsCount.return_value = 0
 
-        trainer.perform_skill()
+        for _ in range(3):
+            trainer.perform_skill()
 
-        self.stealth_mock.UseObject.assert_called_once_with(0xA001)
+        self.assertEqual(
+            self.stealth_mock.UseObject.call_args_list,
+            [unittest.mock.call(0xA001)] * 3,
+        )
         self.assertEqual(trainer._tool_id, 0xA002)
         self.assertIn(0xA001, trainer._unusable_tool_ids)
 
@@ -265,7 +276,7 @@ class CraftingTests(TrainerTestCase):
 
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
         self.stealth_mock.GetGumpFullLines.return_value = [
@@ -327,9 +338,10 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.FindFullQuantity.side_effect = [0, 500]
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
+        trainer._short_of_materials = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
         self.stealth_mock.GetGumpFullLines.return_value = [
             "You do not have sufficient wood to make that."
@@ -338,7 +350,8 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.GetType.return_value = 0x1BD7
         self.stealth_mock.GetQuantity.return_value = 500
 
-        trainer.perform_skill()
+        with patch.object(trainer._craft_stats, "material_counts", return_value={}):
+            trainer.perform_skill()
 
         self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 500, 0xAAAA, 0, 0, 0)
         self.stealth_mock.FindTypesArrayEx.assert_any_call(
@@ -438,26 +451,116 @@ class CraftingTests(TrainerTestCase):
         client.GetSkillValue.return_value = 100.0
         self.assertFalse(trainer._wait_cooldown())
         client.MoveItem.assert_called_once()
+        self.assertFalse(trainer._craft_stats.deposited)
         self.assertIn(
             "could not confirm deposit", elements["status_bar"].Update.call_args.args[0]
         )
 
+    def test_lockpick_refill_with_heavy_backpack(self):
+        """Take 87 ingots in one transfer at the observed 184/257 weight."""
+        from packages.crafting import Tinkering
+        from packages.crafting.materials import INGOT_TYPE
+
+        trainer = Tinkering(_make_mock_window()[0])
+        trainer._resource_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.Weight.return_value = 184
+        client.MaxWeight.return_value = 257
+        client.GetFindedList.return_value = [0xA001]
+        client.GetType.return_value = INGOT_TYPE
+        client.GetQuantity.return_value = 59950
+        client.FindFullQuantity.side_effect = [0, 87]
+        moved = trainer._refill_resources((INGOT_TYPE,), ((INGOT_TYPE, 1),))
+        self.assertEqual(moved, 87)
+        client.MoveItem.assert_called_once_with(0xA001, 87, 0xAAAA, 0, 0, 0)
+
     def test_refill_boundaries_follow_configured_ratios(self):
-        """Fit a fractional batch, one fallback craft, or nothing."""
+        """Use available space up to the fallback limit for a heavy backpack."""
         from packages.crafting import Tinkering, materials
 
         window, elements = _make_mock_window()
         trainer = Tinkering(window)
         with patch.multiple(
-            materials, RESOURCE_REFILL_TARGET_RATIO=0.50, SINGLE_CRAFT_LIMIT_RATIO=0.70
+            materials, RESOURCE_REFILL_TARGET_RATIO=0.50, REFILL_LIMIT_RATIO=0.70
         ):
             self.stealth_mock.Weight.return_value = 49.7
             self.assertEqual(trainer._refill_capacity(100, 0.1), 3)
+            self.stealth_mock.Weight.return_value = 55
+            self.assertEqual(trainer._refill_capacity(100, 0.1), 150)
             self.stealth_mock.Weight.return_value = 69.9
             self.assertEqual(trainer._refill_capacity(100, 0.1), 1)
             self.stealth_mock.Weight.return_value = 70
             self.assertEqual(trainer._refill_capacity(100, 0.1), 0)
             self.assertIn("70% limit", elements["status_bar"].Update.call_args.args[0])
+
+    def test_tailoring_gorget_transition(self):
+        """Keep crafting cloth until the gorget skill requirement is met."""
+        from packages.crafting import Tailoring
+
+        trainer = Tailoring(_make_mock_window()[0])
+        for skill, name in (
+            (49.7, "Fancy Shirt"),
+            (49.8, "Fancy Dress"),
+            (53.9, "Fancy Dress"),
+            (58.1, "Leather Gorget"),
+        ):
+            trainer._effective = skill
+            self.assertEqual(trainer._select_recipe().name, name)
+
+        trainer._resource_container_id = 0xCAFE
+        trainer._refill_resources = MagicMock(return_value=4)
+        trainer._short_of_materials = MagicMock(side_effect=[True, False])
+        with patch("packages.client.inventory.count_units", return_value=65535):
+            trainer._request_materials(trainer._select_recipe())
+            trainer._request_materials(trainer._select_recipe())
+        trainer._refill_resources.assert_called_once_with((0x1081,), ((0x1081, 4),))
+        self.assertTrue(trainer._stop_event.is_set())
+
+    def test_tailoring_refill_alternatives(self):
+        """Share one batch across substitutes and account for heavy hides."""
+        from packages.crafting import Tailoring
+
+        client = self.stealth_mock
+        client.MaxWeight.return_value = 100
+        client.Weight.return_value = 20
+        for index, stock, expected in (
+            (0, {0x1767: 500}, [400]),
+            (0, {0x1766: 100, 0x1767: 500}, [100, 300]),
+            (3, {0x1079: 100}, [8]),
+            (3, {0x1081: 4, 0x1078: 100}, [4, 4]),
+        ):
+            with self.subTest(stock=stock):
+                trainer = Tailoring(_make_mock_window()[0])
+                trainer._resource_container_id = 0xCAFE
+                trainer._stop_event.wait = MagicMock(return_value=False)
+                recipe = trainer._RECIPES[index]
+                types = trainer._recipe_resource_types(recipe)
+                self.assertIn(recipe.resource_types[0], types)
+                self.assertTrue(set(stock).issubset(types))
+                self.assertNotIn(0x1079 if index == 0 else 0x1767, types)
+                client.GetFindedList.return_value = list(stock)
+                client.GetType.side_effect = int
+                client.GetQuantity.side_effect = stock.__getitem__
+                with patch("packages.crafting.resources.move_stack") as move:
+                    trainer._refill_resources(types, recipe.resource_amounts)
+                self.assertEqual([c.args[1] for c in move.call_args_list], expected)
+
+    def test_alchemy_counts_returned_bottles(self):
+        """Three available Greater Heal crafts need only one additional bottle."""
+        from packages.crafting import Alchemy
+
+        trainer = Alchemy(_make_mock_window()[0])
+        trainer._effective = 90
+        recipe = trainer._select_recipe()
+        stock = {0x0F0E: 100, 0x0F85: 21}
+        with patch("packages.crafting.resources.count_units",
+                   side_effect=lambda bag, g: 2 if g == 0x0F0E else 0):
+            needs = trainer._batch_requirements(recipe.resource_amounts, stock, (), 100)
+        self.assertEqual(needs, {frozenset([0x0F0E]): 1, frozenset([0x0F85]): 21})
+        self.assertEqual(
+            trainer._gump.outcome("You pour the potion into a bottle..."), "success"
+        )
 
     def test_crafting_refill_keeps_moving_fractional_weight_materials(self):
         """Do not stop when sub-one-weight ingredients still fit."""
@@ -470,7 +573,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.return_value = 74.1
         item_types = {0xA001: 0x0F7A, 0xA002: 0x0F7B}
         quantities = {0xA001: 4, 0xA002: 4}
-        self.stealth_mock.FindFullQuantity.side_effect = [0, 4, 0, 4]
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 0, 0, 4, 0, 4]
         self.stealth_mock.GetFindedList.return_value = list(item_types)
         self.stealth_mock.GetType.side_effect = item_types.__getitem__
         self.stealth_mock.GetQuantity.side_effect = quantities.__getitem__
@@ -509,7 +612,8 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.Weight.return_value = 55
         self.stealth_mock.MaxWeight.return_value = 100
 
-        trainer.perform_skill()
+        with patch.object(trainer._craft_stats, "material_counts", return_value={}):
+            trainer.perform_skill()
 
         self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 2, 0xCAFE, 0, 0, 0)
         self.stealth_mock.GetGumpFullLines.assert_called_once_with(0)
@@ -563,7 +667,7 @@ class CraftingTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._output_container_id = 0xCAFE
         trainer._observed_outputs = {0xA001: (0x0B5E, 10)}
         self.stealth_mock.FindFullQuantity.side_effect = [14, 10]
@@ -641,7 +745,7 @@ class CraftingTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Tinkering(window)
-        trainer._current = 60.0
+        trainer._effective = 60.0
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
@@ -772,3 +876,120 @@ class CraftingTests(TrainerTestCase):
             self.assertFalse(trainer._convert_retrieved_logs((0x1BDD,), 2))
         wait.assert_called_once()
         client.TargetToObject.assert_not_called()
+
+
+class MaterialPreflightTests(TrainerTestCase):
+    """Backpack materials are checked before every craft with known amounts."""
+
+    def _trainer(self, name, effective, stacks=(), container=0xCAFE):
+        """Create a trainer whose backpack holds (graphic, quantity, hue) piles."""
+        import packages.crafting as crafting
+        from packages.client.inventory import Stack
+
+        trainer = getattr(crafting, name)(_make_mock_window()[0])
+        trainer._effective = effective
+        trainer._resource_container_id = container
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        trainer._refill_resources = MagicMock(return_value=0)
+        self.stealth_mock.GetType.return_value = next(iter(trainer._TOOL_TYPES), 0)
+        self.stealth_mock.GetGumpsCount.return_value = 0
+        piles = dict(enumerate(stacks, 1))
+
+        def list_stacks(_container, graphics, hue=None):
+            """List the matching piles, filtered by hue like Stealth."""
+            return [
+                Stack(serial, graphic, quantity)
+                for serial, (graphic, quantity, color) in piles.items()
+                if graphic in graphics and hue in (None, color)
+            ]
+
+        def count(_container, graphic, *, hue=None):
+            """Total the matching piles."""
+            return sum(s.quantity for s in list_stacks(_container, (graphic,), hue))
+
+        for target, new in (
+            ("packages.crafting.resources.stacks", list_stacks),
+            ("packages.crafting.resources.count_units", count),
+            ("packages.crafting.resources.GetColor", lambda s: piles[s][2]),
+        ):
+            patcher = patch(target, new)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return trainer
+
+    def _short(self, name, effective, stacks):
+        trainer = self._trainer(name, effective, stacks)
+        return trainer._short_of_materials(trainer._select_recipe())
+
+    def test_short_stock_refills_without_opening_the_gump(self):
+        """Every covered craft skill restocks before it uses the tool."""
+        for name, effective in (
+            ("Alchemy", 30.0),
+            ("Blacksmithy", 50.0),
+            ("Tinkering", 50.0),
+            ("Tailoring", 40.0),
+            ("BowcraftFletching", 30.0),
+            ("Carpentry", 30.0),
+        ):
+            with self.subTest(skill=name):
+                trainer = self._trainer(name, effective)
+                self.stealth_mock.UseObject.reset_mock()
+                trainer.perform_skill()
+                trainer._refill_resources.assert_called_once()
+                self.stealth_mock.UseObject.assert_not_called()
+                self.stealth_mock.NumGumpButton.assert_not_called()
+                # A refill that adds nothing stops instead of looping.
+                self.assertTrue(trainer._stop_event.is_set())
+
+    def test_alternative_forms_and_hues(self):
+        """Accepted forms add up; only cloth may come in another hue."""
+        gorget, shirt = 58.1, 40.0
+        for skill, stacks, short in (
+            (gorget, [(0x1079, 4, 0)], False),  # Hides alone.
+            (gorget, [(0x1081, 2, 0), (0x1078, 2, 0)], False),
+            (gorget, [(0x1082, 4, 0)], False),  # Flipped leather.
+            (gorget, [(0x1081, 40, 0x08AC)], True),  # Coloured leather.
+            (shirt, [(0x1767, 500, 0x0481)], False),  # Any single hue.
+            (shirt, [(0x1766, 4, 1), (0x1767, 4, 1)], False),
+            (shirt, [(0x1766, 4, 1), (0x1767, 4, 2)], True),  # Hues never mix.
+        ):
+            with self.subTest(stacks=stacks):
+                self.assertEqual(self._short("Tailoring", skill, stacks), short)
+
+    def test_every_ingredient_is_required(self):
+        """One missing ingredient of several is a shortage."""
+        import packages.crafting as crafting
+
+        for name in ("Alchemy", "Carpentry"):
+            with self.subTest(skill=name):
+                recipe = next(
+                    recipe
+                    for recipe in getattr(crafting, name)._RECIPES
+                    if len(recipe.resource_amounts) > 1
+                )
+                full = [(g, amount, 0) for g, amount in recipe.resource_amounts]
+                trainer = self._trainer(name, 50.0, full)
+                self.assertFalse(trainer._short_of_materials(recipe))
+                for missing in range(len(full)):
+                    stacks = full[:missing] + full[missing + 1 :]
+                    trainer = self._trainer(name, 50.0, stacks)
+                    self.assertTrue(trainer._short_of_materials(recipe))
+
+    def test_enough_stock_or_no_container_opens_the_gump(self):
+        """The preflight neither refills nor blocks the craft."""
+        for container, stacks in ((0xCAFE, [(0x1BF2, 500, 0)]), (0, [])):
+            with self.subTest(container=container):
+                trainer = self._trainer("Blacksmithy", 50.0, stacks, container)
+                trainer._request_materials = MagicMock()
+                self.stealth_mock.UseObject.reset_mock()
+                trainer.perform_skill()
+                trainer._request_materials.assert_not_called()
+                self.stealth_mock.UseObject.assert_called_once()
+
+    def test_skills_with_their_own_checks_are_excluded(self):
+        """Inscription, Cooking, Cartography and Imbuing keep their preparation."""
+        for name in ("Inscription", "Cooking", "Cartography", "Imbuing"):
+            with self.subTest(skill=name):
+                trainer = self._trainer(name, 50.0)
+                recipe = MagicMock(resource_amounts=((0x1BF2, 1),))
+                self.assertFalse(trainer._preflights(recipe))

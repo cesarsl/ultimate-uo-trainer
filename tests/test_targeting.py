@@ -72,11 +72,13 @@ class TargetingTests(TrainerTestCase):
 
     def test_stop_during_cursor_blocks_object_coordinates_and_tile(self):
         """Stop must cancel the pending action for every cursor shape."""
-        from packages.gathering import Lumberjacking, Mining
+        from packages.gathering import Lumberjacking
+        from packages.mining import Mining
         from packages.veterinary import Veterinary
 
         client = self.stealth_mock
         client.GetStaticTilesArray.return_value = [(0x0CCD, 101, 200, 0)]
+        client.GetLandTilesArray.return_value = [(0x0245, 100, 200, 0)]
         client.TargetToXYZ.reset_mock()
         for cls in (Veterinary, Mining, Lumberjacking):
             with self.subTest(skill=cls.__name__):
@@ -86,6 +88,7 @@ class TargetingTests(TrainerTestCase):
                 client.TargetToObject.assert_not_called()
                 client.TargetToXYZ.assert_not_called()
                 client.WaitTargetTile.assert_not_called()
+                client.TargetToTile.assert_not_called()
 
     def test_stop_during_auto_heal_prevents_attack(self):
         """A stop during the health check also cancels the next combat action."""

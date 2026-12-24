@@ -36,15 +36,17 @@ from packages.crafting import (
 from packages.detecting_hidden import DetectingHidden
 from packages.discordance import Discordance
 from packages.evaluating_intelligence import EvaluatingIntelligence
+from packages.fishing import Fishing
 from packages.focus import Focus
 from packages.forensic_evaluation import ForensicEvaluation
-from packages.gathering import Fishing, Lumberjacking, Mining
+from packages.gathering import Lumberjacking
 from packages.healing import Healing
 from packages.herding import Herding
 from packages.hiding import Hiding
 from packages.item_identification import ItemIdentification
 from packages.lockpicking import Lockpicking
 from packages.meditation import Meditation
+from packages.mining import Mining
 from packages.musicianship import Musicianship
 from packages.peacemaking import Peacemaking
 from packages.poisoning import Poisoning
@@ -138,8 +140,9 @@ SKILL_TRAINERS = {
 def supports_target(skill: str) -> bool:
     """Whether the skill accepts a manually selected item or mobile."""
     trainer = SKILL_TRAINERS.get(skill)
-    return trainer is not None and issubclass(
-        trainer, (TargetedMobileTrainer, TargetedItemTrainer)
+    return trainer is not None and (
+        issubclass(trainer, (TargetedMobileTrainer, TargetedItemTrainer))
+        or getattr(trainer, "_PICK_TARGET", False)
     )
 
 
@@ -149,11 +152,32 @@ def supports_containers(skill: str) -> bool:
     return trainer is not None and issubclass(trainer, CraftingTrainer)
 
 
+def supports_output_container(skill: str) -> bool:
+    """Whether the skill deposits what it produces into a chosen container."""
+    return supports_containers(skill) or getattr(
+        SKILL_TRAINERS.get(skill), "_USES_OUTPUT_CONTAINER", False
+    )
+
+
+def supports_walk_radius(skill: str) -> bool:
+    """Whether the skill walks around within a chosen radius of the start."""
+    return getattr(SKILL_TRAINERS.get(skill), "_USES_WALK_RADIUS", False)
+
+
 def training_plan(skill: str) -> list:
     """Return display thresholds and labels for a skill's training brackets."""
     trainer = SKILL_TRAINERS.get(skill)
+    display_plan = getattr(trainer, "_TRAINING_PLAN", None)
+    if display_plan is not None:
+        return list(display_plan)
     steps = getattr(trainer, "_RECIPES", ()) or getattr(trainer, "_SPELLS", ())
     return [(step.max_skill, step.name) for step in steps]
+
+
+def training_plan_minimum(skill: str) -> float:
+    """Return the first usable effective skill in the training plan."""
+    trainer = SKILL_TRAINERS.get(skill)
+    return float(getattr(trainer, "_MIN_TRAINING_SKILL", 0.0))
 
 
 def load_skill_info() -> dict:

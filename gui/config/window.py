@@ -10,19 +10,17 @@ TEXTS: dict[str, str] = {
     "crafting_requirements": (
         "Pick a supply source and an output container. "
         "Use Bank requires an open bank box. A trash barrel discards output."
-        "\n\nRefills target {refill:.0%} of carrying capacity, up to "
-        "{single:.0%} for one craft. At {weight:.0%} weight or {items} backpack "
+        "\n\nRefills target {refill:.0%} of carrying capacity, or up to "
+        "{limit:.0%} if already full at that target. At {weight:.0%} weight or "
+        "{items} backpack "
         "items, or sooner to make room, the trainer deposits only products "
-        "from this run. It deposits the rest at skill cap."
+        "from this run. It deposits the rest at skill cap "
+        "or when you click Stop."
     ),
     "default_requirements": "Select a skill before proceeding.",
-    "default_skill_current": "-",
-    "default_skill_real": "-",
-    "default_skill_cap": "-",
     "default_skill_session": "+0.0",
-    "default_skill_gain_rate": "0.0",
-    "default_char_stats": "- / - / -",
-    "default_stat_total": "- / 225",
+    "default_skill_eta": "—",
+    "default_skill_gain_rate": "—",
 }
 IMAGES: dict[str, str] = {
     "default_flag": "../assets/img/flag_blank.png",

@@ -2,291 +2,291 @@
     "alchemy": {
         "flag": "../assets/img/flag_alchemy.png",
         "name": "Alchemy",
-        "requirements": "* You\n* Mortar and Pestle, empty bottles, and reagents\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Mortar and pestle, empty bottles and reagents\n* Reagents in order: black pearl, garlic, blood moss, ginseng, nightshade\n* Recipes are selected automatically."
     },
     "anatomy": {
         "flag": "../assets/img/flag_anatomy.png",
         "name": "Anatomy",
-        "requirements": "* You\n* Another player and/or NPC\n* Your time"
+        "requirements": "* Stand within 8 tiles of a creature, player or ordinary NPC\n* If it chooses a vendor that cannot be examined, use Pick Target"
     },
     "animal lore": {
         "flag": "../assets/img/flag_animal_lore.png",
         "name": "Animal Lore",
-        "requirements": "* You\n* A nearby animal or tameable NPC\n* Your time"
+        "requirements": "* Below 100 skill: use Pick Target on a tamed pet within 8 tiles\n* From 100 wild tameable animals also work\n* Close the lore window after each use, or the next one is refused"
     },
     "animal taming": {
         "flag": "../assets/img/flag_animal_taming.png",
         "name": "Animal Taming",
-        "requirements": "* You\n* A nearby tameable animal\n* Your time"
+        "requirements": "* Stand within 3 tiles of a wild animal near your skill level\n* Keep follower slots free; tamed pets fill them\n* After each success, release the pet or use Pick Target on another animal"
     },
     "archery": {
         "flag": "../assets/img/flag_archery.png",
         "name": "Archery",
-        "requirements": "* You\n* Bow/Crossbow & arrows/bolts\n* A nearby attackable target"
+        "requirements": "* Equip a bow or crossbow; arrows or bolts in quiver or backpack\n* Stand still within range of a target you can attack\n* It heals below 70% HP and stops below 40%.\n* Gargoyles cannot gain Archery"
     },
     "arms lore": {
         "flag": "../assets/img/flag_arms_lore.png",
         "name": "Arms Lore",
-        "requirements": "* You\n* A weapon or armor in hands or backpack\n* Your time"
+        "requirements": "* Hold a weapon, or use Pick Target on a weapon or armor piece"
     },
     "begging": {
         "flag": "../assets/img/flag_begging.png",
         "name": "Begging",
-        "requirements": "* You\n* A nearby NPC\n* Your time"
+        "requirements": "* Stand within 2 tiles of a human NPC; use Pick Target if several are near\n* Begging can lower your karma"
     },
     "blacksmithy": {
         "flag": "../assets/img/flag_blacksmithy.png",
         "name": "Blacksmithy",
-        "requirements": "* You\n* Smith Hammer/Tongs & ingots near a forge/anvil\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Smith hammer or tongs, and iron ingots\n* Stand near a forge and an anvil\n* Recipes are selected automatically."
     },
     "bowcraft/fletching": {
         "flag": "../assets/img/flag_bowcraft_fletching.png",
         "name": "Bowcraft/Fletching",
-        "requirements": "* You\n* Fletcher Tools & boards/logs in backpack\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Fletcher's tools and boards\n* Logs also work with an axe in hand or backpack\n* Recipes are selected automatically."
     },
     "bushido": {
         "flag": "../assets/img/flag_bushido.png",
         "name": "Bushido",
-        "requirements": "* You\n* Book of Bushido\n* Auto-meditates when mana is low"
+        "requirements": "* Book of Bushido and 25 effective skill\n* From 60 equip a shield or weapon. Evasion needs 50 base weapon skill if armed.\n* From 95 engage an opponent in melee."
     },
     "camping": {
         "flag": "../assets/img/flag_camping.png",
         "name": "Camping",
-        "requirements": "* You\n* Kindling in your backpack\n* Your time"
+        "requirements": "* Kindling in your backpack\n* Stand outdoors with a free tile beside you; dungeons do not work"
     },
     "carpentry": {
         "flag": "../assets/img/flag_carpentry.png",
         "name": "Carpentry",
-        "requirements": "* You\n* Saw/Plane & boards/logs in backpack\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Saw or plane, and boards\n* Logs also work with an axe in hand or backpack\n* Recipes are selected automatically."
     },
     "cartography": {
         "flag": "../assets/img/flag_cartography.png",
         "name": "Cartography",
-        "requirements": "* You\n* Mapmaker Pen & blank scrolls/maps\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Mapmaker's pen, blank maps and 10 effective skill\n* From 99.5 use fresh level 4 treasure maps and an output container.\n* Recipes are selected automatically."
     },
     "chivalry": {
         "flag": "../assets/img/flag_chivalry.png",
         "name": "Chivalry",
-        "requirements": "* You\n* Book of Chivalry & Tithing Points\n* Auto-meditates when mana is low"
+        "requirements": "* Book of Chivalry, tithing points and 5 effective skill\n* Holy Light hits nearby enemies. Noble Sacrifice can leave you at 1 HP.\n* Training ends at 115."
     },
     "cooking": {
         "flag": "../assets/img/flag_cooking.png",
         "name": "Cooking",
-        "requirements": "* You\n* Skillet/Rolling Pin & ingredients near heat\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Skillet, rolling pin or flour sifter, near a fire or oven\n* Raw fish steaks, or raw fish and a blade to cut them\n* Recipes are selected automatically."
     },
     "detecting hidden": {
         "flag": "../assets/img/flag_detecting_hidden.png",
         "name": "Detecting Hidden",
-        "requirements": "* You\n* Your time"
+        "requirements": "* Nothing needed; nobody has to be hidden nearby"
     },
     "discordance": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Discordance",
-        "requirements": "* You\n* Musical instrument in backpack\n* A nearby NPC or animal"
+        "requirements": "* Double-click an instrument in your backpack once before starting.\n* Use Pick Target on a creature within 8 tiles, near your skill level\n* Low Musicianship makes many attempts fail"
     },
     "evaluating intelligence": {
         "flag": "../assets/img/flag_evaluating_intelligence.png",
         "name": "Evaluating Intelligence",
-        "requirements": "* You\n* Another player and/or NPC\n* Your time"
+        "requirements": "* Stand within 8 tiles of a creature, player or ordinary NPC\n* If it chooses a vendor that cannot be examined, use Pick Target"
     },
     "fencing": {
         "flag": "../assets/img/flag_fencing.png",
         "name": "Fencing",
-        "requirements": "* You\n* Fencing weapon equipped\n* A nearby attackable target"
+        "requirements": "* Equip a fencing weapon\n* Stand next to a target you can attack; the trainer does not walk.\n* It heals below 70% HP and stops below 40%."
     },
     "fishing": {
         "flag": "../assets/img/flag_fishing.png",
         "name": "Fishing",
-        "requirements": "* You\n* Fishing pole in hands or backpack\n* Stand near water (2 tiles east)"
+        "requirements": "* Fishing pole in hands or backpack; start on foot near water\n* Below 75 skill use shallow water, from 75 deep water\n* Pick Output: a container near the start\n* Optional: a dagger or knife to carve fish into lighter steaks"
     },
     "focus": {
         "flag": "../assets/img/flag_focus.png",
         "name": "Focus",
-        "requirements": "* You\n* Passive skill: gains while regenerating stamina or mana"
+        "requirements": "* Passive: gains only while stamina or mana is regenerating\n* Keep spending mana or stamina yourself; the trainer only tracks gains"
     },
     "forensic evaluation": {
         "flag": "../assets/img/flag_forensic_evaluation.png",
         "name": "Forensic Evaluation",
-        "requirements": "* You\n* A nearby player, NPC, or corpse\n* Your time"
+        "requirements": "* Needs 30 skill for corpses and 36 for creatures or players\n* From 36 stand within 10 tiles of any creature, player or NPC"
     },
     "healing": {
         "flag": "../assets/img/flag_healing.png",
         "name": "Healing",
-        "requirements": "* You\n* Bandages in your backpack\n* Your time"
+        "requirements": "* Bandages in your backpack\n* You must be hurt, poisoned or bleeding; at full health nothing is gained\n* The trainer does not stop at low health"
     },
     "herding": {
         "flag": "../assets/img/flag_herding.png",
         "name": "Herding",
-        "requirements": "* You\n* Shepherd's Crook in hands or backpack\n* A nearby animal"
+        "requirements": "* Shepherd's crook in hands or backpack\n* A wild tameable animal within 10 tiles, near your skill level"
     },
     "hiding": {
         "flag": "../assets/img/flag_hiding.png",
         "name": "Hiding",
-        "requirements": "* You\n* A safe place\n* NPC or Players around\n* Doesn't work inside your house"
+        "requirements": "* Stay away from enemies and anyone targeting you\n* No gains inside your own or a friend's house"
     },
     "imbuing": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Imbuing",
-        "requirements": "* You\n* Imbuing ingredients & target item\n* Imbue once so Imbue Last is set"
+        "requirements": "* A Soulforge nearby\n* Imbuing ingredients\n* Plain daggers or prepared plates\n* Below 23.4 skill: imbue once by hand first"
     },
     "inscription": {
         "flag": "../assets/img/flag_inscription.png",
         "name": "Inscription",
-        "requirements": "* You\n* Scribe Pen, blank scrolls, and reagents\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Scribe's pen, blank scrolls and reagents\n* Spellbook with the planned spells in your backpack\n* Recipes are selected automatically."
     },
     "item identification": {
         "flag": "../assets/img/flag_item_identification.png",
         "name": "Item Identification",
-        "requirements": "* You\n* An item in hands or backpack\n* Your time"
+        "requirements": "* Any item in your hands or backpack"
     },
     "lockpicking": {
         "flag": "../assets/img/flag_lockpicking.png",
         "name": "Lockpicking",
-        "requirements": "* You\n* Lockpicks & locked box/chest in backpack"
+        "requirements": "* Lockpicks and a locked box or chest in your backpack\n* The lock must suit your skill; lock the box again after each success"
     },
     "lumberjacking": {
         "flag": "../assets/img/flag_lumberjacking.png",
         "name": "Lumberjacking",
-        "requirements": "* You\n* Axe/Hatchet in hands or backpack\n* Stand within 2 tiles of a tree (nearest tree is selected automatically)"
+        "requirements": "* Axe or hatchet in hands or backpack; start near trees\n* Pick Output: a container near the start\n* Coloured logs become boards only with enough Carpentry or Lumberjacking"
     },
     "mace fighting": {
         "flag": "../assets/img/flag_mace_fighting.png",
         "name": "Mace Fighting",
-        "requirements": "* You\n* Mace weapon equipped\n* A nearby attackable target"
+        "requirements": "* Equip a mace, club, hammer or staff\n* Stand next to a target you can attack; the trainer does not walk.\n* It heals below 70% HP and stops below 40%."
     },
     "magery": {
         "flag": "../assets/img/flag_magery.png",
         "name": "Magery",
-        "requirements": "* You\n* Spellbook & reagents (or 100% Lower Reagent Cost)\n* Auto-meditates when mana is low"
+        "requirements": "* Spellbook and reagents or 100% LRC\n* Mass Dispel affects nearby summons.\n* From 100 leave two follower slots free for Air Elemental."
     },
     "meditation": {
         "flag": "../assets/img/flag_meditation.png",
         "name": "Meditation",
-        "requirements": "* You\n* Non-medable armor slows/blocks passive & active meditation\n* Your time"
+        "requirements": "* Mana must be below maximum; spend it yourself between attempts\n* Wear no armor, or only armor that allows meditation"
     },
     "mining": {
         "flag": "../assets/img/flag_mining.png",
         "name": "Mining",
-        "requirements": "* You\n* Pickaxe or shovel in hands or backpack\n* Stand in a cave or near rock"
+        "requirements": "* Pickaxe or shovel in hands or backpack; start on foot near rock or in a cave\n* Pick Output: a container near the start\n* With a forge in the walk radius, ore is smelted before unloading"
     },
     "musicianship": {
         "flag": "../assets/img/flag_musicianship.png",
         "name": "Musicianship",
-        "requirements": "* You\n* Any musical instrument in your backpack\n* Your time"
+        "requirements": "* A musical instrument in your backpack; bring spares, they wear out"
     },
     "mysticism": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Mysticism",
-        "requirements": "* You\n* Mysticism Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
+        "requirements": "* Mysticism spellbook and reagents or 100% LRC\n* Sleep targets you from 15 to 30.\n* From 85 Nether Cyclone damages nearby enemies."
     },
     "necromancy": {
         "flag": "../assets/img/flag_necromancy.png",
         "name": "Necromancy",
-        "requirements": "* You\n* Necromancer Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
+        "requirements": "* Necromancer spellbook and reagents or 100% LRC\n* Equip a weapon below 40. Leave Horrific Beast form.\n* Wither damages nearby enemies. Lich Form drains HP."
     },
     "ninjitsu": {
         "flag": "../assets/img/flag_ninjitsu.png",
         "name": "Ninjitsu",
-        "requirements": "* You\n* Book of Ninjitsu\n* Auto-meditates when mana is low"
+        "requirements": "* Book of Ninjitsu and 20 effective skill\n* Dismount and free one follower slot.\n* From 55 use melee without a shield. From 65 to 85 enter stealth and strike manually."
     },
     "parrying": {
         "flag": "../assets/img/flag_parrying.png",
         "name": "Parrying",
-        "requirements": "* You\n* Shield or parrying weapon equipped\n* A nearby attackable target"
+        "requirements": "* Equip a shield; a weapon alone needs over 60 Bushido\n* Stand next to a target that hits you; gains come from being attacked\n* It heals below 70% HP and stops below 40%."
     },
     "peacemaking": {
         "flag": "../assets/img/flag_peacemaking.png",
         "name": "Peacemaking",
-        "requirements": "* You\n* A musical instrument in your backpack\n* Your time"
+        "requirements": "* Double-click an instrument in your backpack once before starting.\n* No target needed: it calms the area around you\n* Low Musicianship makes many attempts fail"
     },
     "poisoning": {
         "flag": "../assets/img/flag_poisoning.png",
         "name": "Poisoning",
-        "requirements": "* You\n* Poison potions in backpack\n* A weapon in hands or backpack"
+        "requirements": "* Poison potions in your backpack: Lesser to 60, Poison 30-70, Greater 60-100\n* Use Pick Target on food, or a weapon with Infectious Strike\n* A failure can poison you; each success lowers karma"
     },
     "provocation": {
         "flag": "../assets/img/flag_provocation.png",
         "name": "Provocation",
-        "requirements": "* You\n* Musical instrument in backpack\n* Two nearby NPCs or animals"
+        "requirements": "* Double-click an instrument in your backpack once before starting.\n* Two wild creatures within 8 tiles of you and of each other\n* Success makes them fight. Low Musicianship makes many attempts fail"
     },
     "remove trap": {
         "flag": "../assets/img/flag_remove_trap.png",
         "name": "Remove Trap",
-        "requirements": "* You\n* A trapped box/chest in backpack\n* Your time"
+        "requirements": "* An unlocked, trapped box or chest in your backpack\n* Its trap power must be at or just below your skill\n* Each box works once; success removes the trap"
     },
     "resisting spells": {
         "flag": "../assets/img/flag_resisting_spells.png",
         "name": "Resisting Spells",
-        "requirements": "* You\n* Spellbook & reagents/LRC\n* Auto-meditates when mana is low"
+        "requirements": "* Spellbook with Clumsy and Weaken\n* Reagents or 100% LRC\n* Both spells target you and lower a stat."
     },
     "snooping": {
         "flag": "../assets/img/flag_snooping.png",
         "name": "Snooping",
-        "requirements": "* You\n* A nearby NPC or player within 2 tiles"
+        "requirements": "* Stand next to a player or pack animal; other NPCs do not work\n* You may be noticed, and snooping can lower karma"
     },
     "spellweaving": {
         "flag": "../assets/img/flag_spellweaving.png",
         "name": "Spellweaving",
-        "requirements": "* You\n* Spellweaving Spellbook\n* Auto-meditates when mana is low"
+        "requirements": "* Spellweaving book and arcanist quest unlock\n* Thunderstorm and Essence of Wind damage nearby enemies.\n* From 85 use Pick Target on your current NPC opponent for Word of Death."
     },
     "spirit speak": {
         "flag": "../assets/img/flag_spirit_speak.png",
         "name": "Spirit Speak",
-        "requirements": "* You\n* Your time"
+        "requirements": "* Needs 10 mana per use, or a fresh corpse within 3 tiles\n* Taking damage interrupts it"
     },
     "stealing": {
         "flag": "../assets/img/flag_stealing.png",
         "name": "Stealing",
-        "requirements": "* You\n* A nearby target within 2 tiles with an item in pack"
+        "requirements": "* Both hands empty; stand next to a target with items in its pack\n* Items must weigh 10 stones or less\n* Players need you in the Thieves' Guild. Being caught can make you a criminal"
     },
     "stealth": {
         "flag": "../assets/img/flag_stealth.png",
         "name": "Stealth",
-        "requirements": "* You\n* Hiding >= 30.0\n* Safe Moongate in Trammel"
+        "requirements": "* At least 30 Hiding; the trainer hides you first\n* Wear light armor or none; heavy armor blocks Stealth\n* Stay away from enemies"
     },
     "swordsmanship": {
         "flag": "../assets/img/flag_swordsmanship.png",
         "name": "Swordsmanship",
-        "requirements": "* You\n* Sword weapon equipped\n* A nearby attackable target"
+        "requirements": "* Equip a sword or axe\n* Stand next to a target you can attack; the trainer does not walk.\n* It heals below 70% HP and stops below 40%."
     },
     "tactics": {
         "flag": "../assets/img/flag_tactics.png",
         "name": "Tactics",
-        "requirements": "* You\n* Weapon equipped\n* A nearby attackable target"
+        "requirements": "* Equip any weapon; gains come from hits that land\n* Stand next to a target you can attack; the trainer does not walk.\n* It heals below 70% HP and stops below 40%."
     },
     "tailoring": {
         "flag": "../assets/img/flag_tailoring.png",
         "name": "Tailoring",
-        "requirements": "* You\n* Sewing Kit & cloth/leather in backpack\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Sewing kit, cloth and leather\n* Optional: scissors to recycle finished items\n* Recipes are selected automatically."
     },
     "taste identification": {
         "flag": "../assets/img/flag_taste_identification.png",
         "name": "Taste Identification",
-        "requirements": "* You\n* Food, potion, or item in hands or backpack\n* Your time"
+        "requirements": "* Use Pick Target on food in your backpack; only food gives gains"
     },
     "throwing": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Throwing",
-        "requirements": "* You\n* Gargoyle throwing weapon equipped\n* A nearby attackable target"
+        "requirements": "* Gargoyle character with a throwing weapon equipped\n* Stand within range of a target you can attack\n* It heals below 70% HP and stops below 40%."
     },
     "tinkering": {
         "flag": "../assets/img/flag_tinkering.png",
         "name": "Tinkering",
-        "requirements": "* You\n* Tinker Tools & ingots in backpack\n* Recipes are selected automatically; no setup craft is needed"
+        "requirements": "* Tinker's tools and iron ingots\n* Recipes are selected automatically."
     },
     "tracking": {
         "flag": "../assets/img/flag_tracking.png",
         "name": "Tracking",
-        "requirements": "* You\n* Your time"
+        "requirements": "* Nothing needed; it gains even with no animals nearby"
     },
     "veterinary": {
         "flag": "../assets/img/flag_veterinary.png",
         "name": "Veterinary",
-        "requirements": "* You\n* Bandages in your backpack\n* A nearby pet or animal"
+        "requirements": "* Bandages in your backpack\n* A hurt or poisoned pet or animal within 2 tiles; use Pick Target if several are near"
     },
     "wrestling": {
         "flag": "../assets/img/flag_wrestling.png",
         "name": "Wrestling",
-        "requirements": "* You\n* Empty hands\n* A nearby attackable target"
+        "requirements": "* Keep both hands free of weapons\n* Stand next to a target you can attack; the trainer does not walk.\n* It heals below 70% HP and stops below 40%."
     }
 }
