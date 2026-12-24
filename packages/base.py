@@ -7,14 +7,12 @@ from math import ceil
 from time import monotonic
 
 from stealth import (
+    Backpack,
     CancelTarget,
     Cast,
     GetDistance,
     GetName,
     Ignore,
-    LhandLayer,
-    ObjAtLayer,
-    RhandLayer,
     Self,
     SetFindDistance,
     TargetToObject,
@@ -25,7 +23,7 @@ from stealth import (
 
 from gui.controls import lock_state_name, set_training, stat_rows
 from logger import log_event, logger, training_session
-from packages.client import character, inventory, targeting
+from packages.client import character, inventory, journal, targeting
 
 
 def _format_duration(seconds: float) -> str:
@@ -52,6 +50,14 @@ class BaseSkillTrainer(threading.Thread):
     _CHECK_LOW_HP = False
     _MIN_HP_RATIO = 0.4
     _HEAL_HP_RATIO = 0.7
+    # Journal replies as (cliloc, English fallback). ServUO sends them without a
+    # skill check, so repeating the same target can never raise the skill.
+    _REFUSALS = ()  # The target will not become usable.
+    _RETRY_LATER = ()  # The target may work again after a while.
+    _NOTICES = ()  # The problem is the character, not the target.
+    _REFUSAL_SECONDS = 600.0
+    _RETRY_SECONDS = 60.0
+    _SKIP_SECONDS = 2.0
 
     def __init__(
         self,
@@ -84,6 +90,11 @@ class BaseSkillTrainer(threading.Thread):
         self._lowering_stats = set()
         self._locked_stats = set()
         self._stat_states = {}
+        self._hint = ""
+        self._logged_hint = ""
+        self._skipped = False
+        self._attempt = None  # (serials, journal index before the action)
+        self._passed_over = {}  # serial: when to try it again
 
     def set_stat_limits(self, limits: dict) -> None:
         """Set positive STR, DEX and INT targets for this session."""
@@ -334,7 +345,63 @@ class BaseSkillTrainer(threading.Thread):
         self._set_status(status)
 
     def _activity(self) -> str:
-        return f"Training {self._skill}"
+        return self._hint or f"Training {self._skill}"
+
+    def _show_hint(self, message: str) -> None:
+        """Keep a message visible until the next action, logging it once."""
+        self._hint = f"{self._skill}: {message}"
+        self._set_status(self._hint)
+        if self._hint != self._logged_hint:
+            self._logged_hint = self._hint
+            logger.warning("%s", self._hint)
+
+    def _skip(self, message: str) -> None:
+        """Explain why nothing was done and check again soon."""
+        self._skipped = True
+        self._show_hint(message)
+
+    def _begin_attempt(self, *serials: int) -> None:
+        """Mark the journal before an action so its replies can be read later."""
+        self._attempt = serials, journal.high_index()
+
+    def _review_attempt(self) -> tuple:
+        """Pass over targets the server refused; return the new journal lines."""
+        if self._attempt is None:
+            return ()
+        (serials, start), self._attempt = self._attempt, None
+        lines = journal.lines_since(start)
+        if not lines:
+            return ()
+        for messages, seconds in (
+            (self._REFUSALS, self._REFUSAL_SECONDS),
+            (self._RETRY_LATER, self._RETRY_SECONDS),
+        ):
+            reply = journal.first_match(lines, messages)
+            if reply:
+                self._pass_over(self._refused_serial(serials, lines), reply, seconds)
+                return lines
+        reply = journal.first_match(lines, self._NOTICES)
+        if reply:
+            self._show_hint(reply)
+        return lines
+
+    def _refused_serial(self, serials: tuple, _lines: tuple) -> int:
+        """Choose which of the attempted targets a refusal is about."""
+        return serials[0]
+
+    def _pass_over(self, serial: int, reply: str, seconds: float) -> None:
+        """Leave a target alone for a while; a picked one is only reported."""
+        if serial == self._custom_target_id:
+            self._show_hint(f"picked target - {reply}")
+            return
+        self._passed_over[serial] = monotonic() + seconds
+        logger.info("%s: passing over 0x%X (%s)", self._skill, serial, reply)
+
+    def _usable(self, serial: int) -> bool:
+        return self._passed_over.get(serial, 0) <= monotonic()
+
+    def _excluded(self) -> tuple:
+        return tuple(item for item in self._passed_over if not self._usable(item))
 
     def _set_status(self, message: str) -> None:
         self._window.Element("status_bar").Update(message)
@@ -467,6 +534,8 @@ class BaseSkillTrainer(threading.Thread):
 
     def _cooldown_seconds(self) -> float:
         """Return the wait before the next skill action."""
+        if self._skipped:
+            return min(self._wait_time, self._SKIP_SECONDS)
         return self._wait_time
 
     def _wait_cooldown(self) -> bool:
@@ -509,6 +578,9 @@ class BaseSkillTrainer(threading.Thread):
                     if not self._ensure_skill_up():
                         break
                     skill_checked = True
+                self._hint = ""
+                self._skipped = False
+                self._review_attempt()
                 self.perform_skill()
                 if not self._wait_cooldown():
                     break
@@ -573,8 +645,14 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         SetFindDistance(self._SEARCH_DISTANCE)
         Ignore(Self())
         for noto in self._NOTORIETIES:
-            target_id = targeting.first_mobile(noto)
-            if target_id and target_id != Self():
+            for target_id in targeting.mobile_ids(noto):
+                if (
+                    not target_id
+                    or target_id == Self()
+                    or not self._usable(target_id)
+                    or not self._accepts(target_id)
+                ):
+                    continue
                 logger.info(
                     "%s target found: %s (0x%X)",
                     self._skill,
@@ -584,13 +662,26 @@ class TargetedMobileTrainer(BaseSkillTrainer):
                 return target_id
         return 0
 
+    def _accepts(self, _serial: int) -> bool:
+        """Reject mobiles that can never raise the skill, before using it."""
+        return True
+
+    def _no_target(self, wanted: str = "target") -> None:
+        reason = f"no nearby {wanted} found"
+        if self._excluded():
+            reason += " (the others were refused)"
+        self._skip(reason)
+
     def _get_target(self) -> int:
         if self._custom_target_id:
             return self._custom_target_id
-        if self._target_id:
-            dist = GetDistance(self._target_id)
-            if 0 <= dist <= self._SEARCH_DISTANCE:
-                return self._target_id
+        if (
+            self._target_id
+            and self._usable(self._target_id)
+            and 0 <= GetDistance(self._target_id) <= self._SEARCH_DISTANCE
+            and self._accepts(self._target_id)
+        ):
+            return self._target_id
         self._target_id = self._find_nearby_target()
         return self._target_id
 
@@ -598,16 +689,10 @@ class TargetedMobileTrainer(BaseSkillTrainer):
         """Target a nearby mobile and apply the skill."""
         target_id = self._get_target()
         if not target_id:
-            logger.warning(
-                "%s: no nearby target within %d tiles.",
-                self._skill,
-                self._SEARCH_DISTANCE,
-            )
-            self._window.Element("status_bar").Update(
-                f"{self._skill}: no nearby target found"
-            )
+            self._no_target()
             return
         CancelTarget()
+        self._begin_attempt(target_id)
         UseSkill(self._skill)
         self._target_object(target_id)
 
@@ -631,16 +716,30 @@ class TargetedItemTrainer(BaseSkillTrainer):
         self._target_id = 0
 
     def _find_target_item(self) -> int:
-        for layer in (RhandLayer(), LhandLayer()):
-            item_id = ObjAtLayer(layer)
-            if item_id:
+        excluded = self._excluded()
+        for item_id in inventory.held():
+            if item_id not in excluded:
                 return item_id
-        return inventory.find_type(inventory.ANY)
+        item_id = inventory.find_type(inventory.ANY)
+        if item_id not in excluded:
+            return item_id
+        return next(
+            (
+                item
+                for item in inventory.find_ids(Backpack())
+                if item not in excluded
+            ),
+            0,
+        )
 
     def _get_target(self) -> int:
         if self._custom_target_id:
             return self._custom_target_id
-        if not self._target_id:
+        if not (
+            self._target_id
+            and self._usable(self._target_id)
+            and inventory.exists(self._target_id)
+        ):
             self._target_id = self._find_target_item()
             if self._target_id:
                 logger.info(
@@ -655,11 +754,9 @@ class TargetedItemTrainer(BaseSkillTrainer):
         """Target an equipped or backpack item and apply the skill."""
         target_id = self._get_target()
         if not target_id:
-            logger.warning("%s: no item found in hands or backpack.", self._skill)
-            self._window.Element("status_bar").Update(
-                f"{self._skill}: no item found in hands/backpack"
-            )
+            self._skip("no usable item found in hands/backpack")
             return
         CancelTarget()
+        self._begin_attempt(target_id)
         UseSkill(self._skill)
         self._target_object(target_id)

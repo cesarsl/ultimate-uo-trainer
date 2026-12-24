@@ -2,8 +2,8 @@
 
 from stealth import CancelTarget, Self, UseObject
 
-from logger import logger
 from packages.base import BaseSkillTrainer
+from packages.client import character
 from packages.client.inventory import find_type
 
 
@@ -19,10 +19,11 @@ class Healing(BaseSkillTrainer):
         """Execute one skill-training action."""
         bandage_id = find_type(self._BANDAGE_TYPE)
         if not bandage_id:
-            logger.warning("Healing: no bandages found in backpack.")
-            self._window.Element("status_bar").Update(
-                "Healing: no bandages found in backpack"
-            )
+            self._skip("no bandages found in backpack")
+            return
+        current, maximum = character.health()
+        if 0 < maximum <= current and not character.poisoned():
+            self._skip("waiting for damage, at full health")
             return
         CancelTarget()
         UseObject(bandage_id)

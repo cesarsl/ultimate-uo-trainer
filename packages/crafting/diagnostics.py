@@ -118,7 +118,7 @@ class CraftWatchdog:
         self._last_active = 0
         self._failure_baseline = 0
 
-    def check(self, now, stats, last_gain, stalled, tracked):
+    def check(self, now, stats, last_gain, stalled, tracked, *, pause_idle=False):
         """Return a stop reason, allowing ordinary failures while skills rise."""
         if stats.blocked_streak >= self.BLOCK_LIMIT:
             return f"{stats.blocked_streak} blocked crafts in a row"
@@ -134,7 +134,7 @@ class CraftWatchdog:
         # Make Last without a recipe has no known inputs or outputs to observe.
         evidence = sum(stats.consumed.values()) if tracked else stats.attempts
         activity = (progress, stats.failures, evidence)
-        if activity != self._activity:
+        if activity != self._activity or pause_idle:
             self._activity = activity
             self._last_active = now
         elif now - self._last_active >= self.IDLE_SECONDS:

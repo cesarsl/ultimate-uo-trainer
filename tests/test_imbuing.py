@@ -951,3 +951,13 @@ class UnravelTests(TrainerTestCase):
         self.assertNotIn(1, self._buttons())
         self.trainer.perform_skill()
         self.assertEqual(self._buttons()[-1], 10006)
+
+    def test_effective_120_below_cap_stops_instead_of_legacy_fallback(self):
+        """Effective 120+ with base below cap stops instead of using Essence."""
+        self.trainer._effective = 120.0
+        self.trainer._current = 115.0
+        self.trainer._cap = 120.0
+        self.trainer.perform_skill()
+        self.assertTrue(self.trainer._stop_event.is_set())
+        self.assertEqual(self._buttons(), [])
+        self.assertIn("120.0", self.trainer._stop_detail)

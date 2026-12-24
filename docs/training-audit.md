@@ -1,6 +1,6 @@
 # ServUO training bracket audit
 
-**All 91 displayed brackets fit their gain windows.** The original audit
+**All 90 displayed brackets fit their gain windows.** The original audit
 found gaps in 18 of 37 spell or combat move brackets across seven skills.
 The revised plans cover their declared intervals. A valid range still needs
 a valid action, the right supplies and available skill points.
@@ -47,7 +47,7 @@ per-action comparison, run the audit with `--all`.
 | Skill | Coverage | Setup and behavior |
 |---|---|---|
 | Bushido | 25–120 | Confidence, Counter Attack at 60, Evasion at 75, Lightning Strike at 95. Equip a shield or weapon at 60. Armed Evasion needs 50 base weapon skill and waits at least 22 seconds between attempts. Lightning Strike requires melee hits. |
-| Chivalry | 5–115 | Remove Curse on self, Divine Fury at 35, Enemy of One at 60, Holy Light at 70, Noble Sacrifice at 105. Bring tithing points. Holy Light deals area damage. Noble Sacrifice can reduce HP, stamina and mana to 1. No standard spell reaches 120. |
+| Chivalry | 5–115 | Remove Curse on self, Divine Fury at 35, Holy Light at 70, Noble Sacrifice at 105. Bring tithing points. Holy Light deals area damage. Noble Sacrifice can reduce HP, stamina and mana to 1. No standard spell reaches 120. |
 | Magery | 0–120 | Reactive Armor, Bless at 10, Greater Heal at 45, Magic Reflection at 60, Invisibility at 75, Mass Dispel at 85, Air Elemental at 100. Mass Dispel affects nearby summons. Air Elemental needs two follower slots. The trainer waits for temporary summons to expire. |
 | Mysticism | 0–120 | Healing Stone, Sleep at 15, Stone Form at 30, Cleansing Winds at 55, Nether Cyclone at 85. Sleep targets you with a delay between attempts. Nether Cyclone deals area damage around you. |
 | Necromancy | 0–120 | Equip a weapon for Curse Weapon. Wraith Form at 40 avoids self-damage from Pain Spike and the casting restriction of Horrific Beast. Wither at 60 deals area damage. Lich Form at 90 drains HP. Vampiric Embrace starts at 100. |
@@ -136,3 +136,27 @@ when gaps exist. The checker uses the generated catalog and the gain formulas
 reviewed above, with a mock Stealth client. Review any new spell for overrides
 and action requirements before relying on its school's formula. The checker
 does not simulate server state, skill locks, gear, targets or gain frequency.
+
+## Skills without brackets
+
+The trainers without a bracket sequence were compared with the same ServUO
+revision by reading the source. No live client was used. The fixes cover actions
+that ran but never reached a gain roll:
+
+- **Refused targets:** `packages/base.py` reads the reply to each attempt and
+  skips that target for 10 minutes, or 1 minute if the player can fix it.
+  Picked targets are reported but never replaced.
+- **Range and timing:** search distances and waits now match each skill's limits,
+  such as 1 tile for Snooping and Stealing, 2 for Begging and Veterinary, and
+  3 for Animal Taming.
+- **Equipment:** combat skills check the held weapon's tooltip. Parrying without
+  a shield needs a melee weapon and more than 60 Bushido, or 51.42 with a
+  two-handed weapon, because ServUO otherwise uses a roll that skips the skill.
+- **Skill windows:** Forensic Evaluation uses corpses from 30 to 55 and mobiles
+  from 36. Poisoning picks a potion whose range fits. Stealing picks items by
+  weight.
+- **Bard skills:** `packages/bard.py` chooses the instrument first, so the first
+  cursor asks for the target.
+
+Hiding cannot gain inside your own or a friend's house, and the trainer cannot
+detect that. The Setup panel mentions it.

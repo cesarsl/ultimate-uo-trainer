@@ -1,18 +1,9 @@
 """Herding skill trainer module."""
 
-from stealth import (
-    CancelTarget,
-    GetType,
-    LhandLayer,
-    ObjAtLayer,
-    RhandLayer,
-    Self,
-    UseObject,
-)
+from stealth import CancelTarget, Self, UseObject
 
-from logger import logger
 from packages.base import TargetedMobileTrainer
-from packages.client.inventory import find_type
+from packages.client import inventory
 
 
 class Herding(TargetedMobileTrainer):
@@ -20,39 +11,33 @@ class Herding(TargetedMobileTrainer):
 
     _CROOK_TYPE = 0x0E81
     _NOTORIETIES = (4, 1, 3, 7, 2, 5, 6)
+    _REFUSALS = (
+        (502467, "That animal looks tame already."),
+        (502468, "That is not a herdable animal."),
+        (502471, "That wasn't even challenging."),
+    )
 
     def __init__(self, window) -> None:
         super().__init__(window, skill_name="Herding", wait_time=1.5)
-        self._crook_id = 0
 
     def _find_crook(self) -> int:
-        for layer in (RhandLayer(), LhandLayer()):
-            item_id = ObjAtLayer(layer)
-            if item_id and GetType(item_id) == self._CROOK_TYPE:
-                return item_id
-        return find_type(self._CROOK_TYPE)
+        crook = (self._CROOK_TYPE,)
+        return inventory.equipped(crook) or inventory.find_type(self._CROOK_TYPE)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        if not self._crook_id:
-            self._crook_id = self._find_crook()
-        if not self._crook_id:
-            logger.warning("Herding: no Shepherd's Crook found.")
-            self._window.Element("status_bar").Update(
-                "Herding: no Shepherd's Crook found"
-            )
+        crook_id = self._find_crook()
+        if not crook_id:
+            self._skip("no Shepherd's Crook found")
             return
 
         target_id = self._get_target()
         if not target_id:
-            logger.warning(
-                "Herding: no nearby animal within %d tiles.",
-                self._SEARCH_DISTANCE,
-            )
-            self._window.Element("status_bar").Update("Herding: no nearby animal found")
+            self._no_target("animal")
             return
 
         CancelTarget()
-        UseObject(self._crook_id)
+        self._begin_attempt(target_id)
+        UseObject(crook_id)
         if self._target_object(target_id):
             self._target_object(Self())

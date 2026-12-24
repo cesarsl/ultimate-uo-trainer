@@ -1,6 +1,6 @@
 """Check that crafting paces itself on results and tolerates late gumps."""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from tests.trainer_support import TrainerTestCase, _make_mock_window
 
@@ -199,6 +199,18 @@ class CraftPacingTests(TrainerTestCase):
             self._craft()
         self.assertIn(TOOL, self.trainer._unusable_tool_ids)
         self.assertEqual(self.trainer._tool_id, SPARE)
+
+    def test_three_misses_keep_only_present_tool(self):
+        """A lag burst must not permanently retire the sole tool in the pack."""
+        self.opens = False
+        with (
+            patch.object(self.trainer, "_tool_is_present", return_value=True),
+            patch.object(self.trainer, "_find_tool", return_value=0),
+        ):
+            for _ in range(3):
+                self._craft()
+        self.assertEqual(self.trainer._tool_id, TOOL)
+        self.assertNotIn(TOOL, self.trainer._unusable_tool_ids)
 
     def test_success_resets_the_miss_count(self):
         """Misses separated by a successful opening do not accumulate."""

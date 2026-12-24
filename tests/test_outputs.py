@@ -25,6 +25,9 @@ class OutputTests(TrainerTestCase):
         scan = patch("packages.crafting.outputs.find_ids", side_effect=self._find)
         scan.start()
         self.addCleanup(scan.stop)
+        clock = patch("packages.crafting.outputs.monotonic", return_value=100.0)
+        self.clock = clock.start()
+        self.addCleanup(clock.stop)
 
     def test_blocked_crafts_stop_before_another_tool_use(self):
         """A regular failure breaks a run of blocked requests."""
@@ -280,6 +283,9 @@ class OutputTests(TrainerTestCase):
         for remainder in (1, 2):
             with self.subTest(remainder=remainder):
                 self.items.clear()
+                self.trainer._observed_outputs.clear()
+                self.trainer._pending_outputs.clear()
+                self.trainer._lower_output_scans.clear()
                 self.items[1] = lockpick
                 client.GetQuantity.return_value = 10
                 self.trainer._refresh_outputs((), baseline_types=(lockpick,))
@@ -314,7 +320,199 @@ class OutputTests(TrainerTestCase):
         self.trainer._record_crafted_outputs((lockpick,))
         self.stealth_mock.GetQuantity.return_value = 11
         self.trainer._refresh_outputs((lockpick,))
+        self.assertEqual(self.trainer._pending_outputs, {1: 4})
+        self.clock.return_value += 1
+        self.trainer._refresh_outputs((lockpick,))
         self.assertEqual(self.trainer._pending_outputs, {1: 1})
         self.items.clear()
         self.trainer._refresh_outputs((lockpick,))
+        self.assertEqual(self.trainer._pending_outputs, {1: 1})
+        self.clock.return_value += 1
+        self.trainer._refresh_outputs((lockpick,))
         self.assertFalse(self.trainer._pending_outputs)
+
+    def test_back_to_back_empty_scans_never_credit_returning_stock(self):
+        """One bad read behind two instant scans is not two observations."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.stealth_mock.GetQuantity.return_value = 5
+        self.trainer._refresh_outputs((), baseline_types=(graphic,))
+        self.items.clear()
+        self.trainer._refresh_outputs((graphic,))
+        self.trainer._refresh_outputs((graphic,))
+        self.assertEqual(self.trainer._observed_outputs, {1: (graphic, 5)})
+        # Even a confirmed absence cannot make the original stack a product.
+        self.clock.return_value += 1
+        self.trainer._refresh_outputs((graphic,))
+        self.assertEqual(self.trainer._observed_outputs, {})
+        self.items[1] = graphic
+        self.trainer._refresh_outputs((graphic,))
+        self.assertFalse(self.trainer._pending_outputs)
+
+    def test_full_backpack_stop_keeps_original_items(self):
+        """A bad read at the weight limit cannot deposit the player's stock."""
+        graphic = 0x14FC
+        self.items.update({1: graphic, 2: graphic})
+        self.trainer._refresh_outputs((), baseline_types=(graphic,))
+        self.items.clear()
+
+        def recover(_seconds):
+            """Restore the backpack while the doubtful scan settles."""
+            self.items.update({1: graphic, 2: graphic})
+            self.clock.return_value += 1
+            return False
+
+        self.trainer._stop_event.wait = MagicMock(side_effect=recover)
+        self.stealth_mock.MaxWeight.return_value = 100
+        self.stealth_mock.Weight.return_value = 100
+        with patch("packages.crafting.outputs.move_stack") as move:
+            self.trainer._record_crafted_outputs((graphic,))
+            self.assertTrue(self.trainer._stop_event.is_set())
+            self.trainer._finish_session()
+        move.assert_not_called()
+
+    def test_transient_empty_output_scan_does_not_credit_returning_stock(self):
+        """One empty scan preserves the observed quantity and pending state."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.stealth_mock.GetQuantity.return_value = 5
+        self.trainer._refresh_outputs((), baseline_types=(graphic,))
+        self.items.clear()
+        self.trainer._refresh_outputs((graphic,))
+        self.items[1] = graphic
+        self.trainer._refresh_outputs((graphic,))
+        self.assertFalse(self.trainer._pending_outputs)
+        self.assertEqual(self.trainer._craft_stats.successes, 0)
+
+    def test_failed_refill_still_baselines_arrived_blank_maps(self):
+        """Blank maps that arrived before an unconfirmed move are not products."""
+        from packages.client.inventory import Stack
+        from packages.crafting import Cartography
+
+        trainer = Cartography(_make_mock_window()[0])
+        trainer._resource_container_id = 0xBEEF
+        trainer._last_output_types = (0x14EC,)
+        self.stealth_mock.GetQuantity.return_value = 20
+
+        def move(*_args, **_kwargs):
+            """Deliver one stack, then leave the next move unconfirmed."""
+            arrived = bool(self.items)
+            self.items[10 + len(self.items)] = 0x14EC
+            return not arrived
+
+        with (
+            patch.object(trainer, "_source_quantities", return_value={0x14EC: 60}),
+            patch.object(
+                trainer,
+                "_resource_stacks",
+                side_effect=lambda *_a: iter((Stack(9, 0x14EC, 20),)),
+            ),
+            patch("packages.crafting.resources.move_stack", side_effect=move),
+        ):
+            self.assertEqual(
+                trainer._refill_resources((0x14EC,), ((0x14EC, 1),)), 20
+            )
+        self.assertTrue(trainer._stop_event.is_set())
+        trainer._refresh_outputs((0x14EC,))
+        self.assertFalse(trainer._pending_outputs)
+
+    def test_cartography_refill_baseline_keeps_blank_maps_out_of_deposit(self):
+        """Refilled blank maps stay baseline while crafted maps are deposited."""
+        from types import SimpleNamespace
+
+        from packages.crafting import Cartography
+
+        trainer = Cartography(_make_mock_window()[0])
+        trainer._output_container_id = 0xCAFE
+        trainer._resource_container_id = 0xBEEF
+        trainer._last_output_types = (0x14EC,)
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        self.items.clear()
+        quantities = {10: 60}
+
+        def refill_move(item_id, amount, dest, **kwargs):
+            """Place the refilled blank map stack into the backpack."""
+            self.items[10] = 0x14EC
+            return True
+
+        with (
+            patch.object(
+                trainer, "_source_quantities", return_value={0x14EC: 60}
+            ),
+            patch.object(
+                trainer,
+                "_resource_stacks",
+                side_effect=lambda *a: iter(
+                    (SimpleNamespace(serial=10, graphic=0x14EC, quantity=60),)
+                ),
+            ),
+            patch.object(
+                self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+            ),
+            patch(
+                "packages.crafting.resources.move_stack",
+                side_effect=refill_move,
+            ),
+        ):
+            moved = trainer._refill_resources((0x14EC,), ((0x14EC, 1),))
+        self.assertGreater(moved, 0)
+        # Even with empty tooltips, refill re-baselining keeps blanks out of pending.
+        with patch.object(
+            self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+        ):
+            trainer._refresh_outputs((0x14EC,))
+        self.assertFalse(trainer._pending_outputs)
+
+        # With tooltips present, crafted maps are tracked and blank maps ignored.
+        self.items[11] = 0x14EC
+        quantities[11] = 1
+        quantities[10] = 65
+        with (
+            patch.object(
+                self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+            ),
+            patch(
+                "packages.crafting.outputs.GetTooltipRec",
+                side_effect=lambda serial: (
+                    [{"Cliloc_ID": 1025356}]
+                    if serial == 10
+                    else [{"Cliloc_ID": 1015230}]
+                ),
+            ),
+        ):
+            trainer._refresh_outputs((0x14EC,))
+        self.assertEqual(trainer._pending_outputs, {11: 1})
+        with (
+            patch.object(
+                self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+            ),
+            patch("packages.crafting.outputs.move_stack", return_value=True) as move,
+        ):
+            self.assertTrue(trainer._deposit_pending_outputs())
+        self.assertEqual(move.call_args.args[:2], (11, 1))
+
+    def test_automatic_crafting_stop_deposits_pending_without_clearing_status(self):
+        """Out-of-materials stop deposits tracked items while keeping its status."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.stealth_mock.GetQuantity.return_value = 3
+        self.trainer._record_crafted_outputs((graphic,))
+        self.trainer._stop_crafting("out of ingots; check resource container")
+        self.elements["status_bar"].Update.reset_mock()
+        with patch("packages.crafting.outputs.move_stack", return_value=True) as move:
+            self.trainer._finish_session()
+        move.assert_called_once()
+        self.assertEqual(move.call_args.args[:3], (1, 3, 0xCAFE))
+        self.elements["status_bar"].Update.assert_not_called()
+
+    def test_automatic_stop_skips_deposit_after_uncertain_transfer(self):
+        """Never retry a deposit on automatic stop when an output is uncertain."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.stealth_mock.GetQuantity.return_value = 3
+        self.trainer._record_crafted_outputs((graphic,))
+        self.trainer._uncertain_output_ids.add(1)
+        self.trainer._stop_crafting("could not confirm deposit of crafted item 0x1")
+        with patch("packages.crafting.outputs.move_stack", return_value=True) as move:
+            self.trainer._finish_session()
+        move.assert_not_called()

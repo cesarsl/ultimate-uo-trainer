@@ -30,7 +30,8 @@ or down to its target, then locks it while training continues.
 
 Stealth remembers the script path if you set `LastScriptFullPath` under your
 profile in `Profiles.ini`. The trainer remembers your last skill. Changing
-skills clears your picked target. For Poisoning, pick the item to poison.
+skills clears your picked target. For Poisoning, pick the food or infectious
+weapon to poison. Lockpicking and Remove Trap also accept a picked box.
 For Provocation, pick the first creature. The trainer selects a different
 nearby mobile as the second target.
 
@@ -130,7 +131,7 @@ You can also focus the picker and press **Delete**.
 - **Weight & capacity:** With an output container selected, the trainer deposits tracked products before sizing each refill. Refills target 60% of carrying capacity. At 80% weight or 100 backpack items (before UO's 125-item cap), or sooner if the next craft won't fit, the trainer deposits tracked products. If one craft still won't fit at 60%, the trainer takes a batch of materials for as many crafts as fit up to 75%. Logs can temporarily reach 80% before conversion to lighter boards.
 - **Single supplies:** Tools, daggers, prepared plates and treasure maps are used from the backpack first, then fetched one at a time from the resource container. If nothing is visible there, the trainer opens the container once and looks again. It doesn't fetch at 80% weight or 100 backpack items.
 - **Output tracking:** The trainer compares backpack contents before and after each craft. When recipes change, it checks for late products from the previous recipe through the first craft of the new one. Leave the backpack alone during a run so it can identify products made in that session.
-- **At skill cap or manual Stop:** The trainer deposits remaining products tracked during the run into the selected output container, regardless of weight. If no output container is selected, the products stay in the backpack. Imbuing's current item goes to the output container, or to the resource container when no output is selected.
+- **At skill cap, manual Stop or automatic crafting stops:** The trainer deposits remaining products tracked during the run into the selected output container, regardless of weight (skipping deposits after an unconfirmed transfer or unavailable container). If no output container is selected, the products stay in the backpack. Imbuing's current item goes to the output container, or to the resource container when no output is selected, at cap or on manual Stop.
 
 To empty a bank box, open it and run [`scripts/empty_bank.py`](scripts/empty_bank.py)
 from Stealth's **Scripts** tab. Target the trash container when prompted, review
@@ -225,6 +226,8 @@ you above the last supported bracket before your base skill reaches cap.
 Magery opens with Reactive Armor below 10, switches to Bless at 10 and
 Greater Heal at 45, then uses higher circles through 120. A human's 20-point
 racial floor skips the first bracket. The trainer meditates when mana runs low.
+Where the spell or move needs your weapon in hand, it waits for passive mana
+regeneration, because active Meditation can move the weapon to your backpack.
 
 **Check Setup before starting.** Several spells deal area damage. Noble
 Sacrifice can leave you at 1 HP. Bushido and Ninjitsu require combat in their
@@ -232,6 +235,25 @@ later brackets. Spellweaving from 85 requires **Pick Target** on your current
 NPC opponent. The trainer never searches for a Word of Death target.
 See the [spell plan table](docs/training-audit.md#spell-plans) for cooldowns,
 equipment, skill limits and steps that need your participation.
+
+## Attempts that cannot gain
+
+For most non-crafting skills the trainer reads the server's reply after each
+attempt. If the reply says a target cannot give gains, it tries another one and
+returns to the refused target later. It never replaces a target you picked: the
+status line shows the problem and training keeps retrying.
+
+It also waits, and says why, when an attempt would be wasted:
+
+- Weapon skills need a held weapon that uses that skill. Parrying needs a
+  shield, or a melee weapon with enough Bushido.
+- Stealing needs both hands free and an item of suitable weight in a pack your
+  client has already seen.
+- Poisoning needs a potion that can gain at your skill. It only picks infectious
+  weapons by itself; use **Pick Target** for food.
+- Healing waits at full health. Meditation waits at full mana.
+- Forensic Evaluation needs a corpse from 30 to 36 skill, then also accepts
+  creatures and players.
 
 ## Supported skills
 

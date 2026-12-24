@@ -8,23 +8,18 @@ from typing import ClassVar
 
 from stealth import (
     Backpack,
+    IsContainer,
     UseObject,
     UseSkill,
 )
 
 from logger import log_event, logger
 from packages.base import BaseSkillTrainer
-from packages.client import character, gumps, inventory, journal
+from packages.client import character, gumps, inventory, journal, poll_until
 from packages.servuo_data import CraftRecipe
 
 from . import materials
-from .cartography import (
-    TATTERED_BASE_MAPS,
-    TATTERED_COMPLETED_MAPS,
-    TREASURE_MAP_GRAPHIC,
-    level_four_map_state,
-    treasure_map_info,
-)
+from .cartography import TREASURE_MAP_GRAPHIC, level_four_map_state
 from .diagnostics import CraftStats, CraftWatchdog
 from .gumps import CraftGump
 from .outputs import OutputTracking
@@ -83,6 +78,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         self._output_container_id = 0
         self._pending_outputs = {}
         self._observed_outputs = {}
+        self._lower_output_scans = {}  # First unconfirmed loss, by serial.
+        self._retired_outputs = {}  # Serials that left; never new if they return.
         self._uncertain_output_ids = set()
         self._attempted_stores = set()
         self._decoding_map = 0
@@ -142,6 +139,16 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         self._set_status(f"{self._skill}: switching to replacement crafting tool")
         return True
 
+    def _tool_is_present(self, item_id: int) -> bool:
+        """Check whether a crafting tool is still equipped or in the backpack."""
+        if not item_id:
+            return False
+        if inventory.equipped(self._TOOL_TYPES) == item_id:
+            return True
+        return item_id in inventory.find_ids(
+            Backpack(), self._TOOL_TYPES, include_first=True
+        )
+
     def _record_tool_miss(self) -> None:
         """Retire a tool only after it repeatedly fails to open its gump."""
         if self._missed_tool_id != self._tool_id:
@@ -157,7 +164,27 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         )
         if self._tool_misses >= _TOOL_MISS_LIMIT:
             self._tool_misses = 0
-            self._replace_tool(self._tool_id, "tool did not open a crafting gump")
+            if not self._tool_is_present(self._tool_id):
+                self._replace_tool(self._tool_id, "tool did not open a crafting gump")
+                return
+            current = self._tool_id
+            self._unusable_tool_ids.add(current)
+            replacement = self._find_tool()
+            if replacement:
+                self._tool_id = replacement
+                logger.info(
+                    "%s: tool did not open a crafting gump; switching to "
+                    "crafting tool 0x%X",
+                    self._skill,
+                    self._tool_id,
+                )
+                self._set_status(
+                    f"{self._skill}: switching to replacement crafting tool"
+                )
+            else:
+                # Keep the only present tool so a world save or lag burst
+                # does not permanently end the session.
+                self._unusable_tool_ids.discard(current)
 
     def _stop_crafting(self, message: str) -> None:
         logger.warning("%s: %s", self._skill, message)
@@ -221,16 +248,34 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         self._decoding_map = item
         UseObject(item)
         self._craft_stats.begin("Decode Treasure Map", {})
-        if self._stop_event.wait(1.0) or not self._can_act():
+
+        def decode_outcome():
+            """Check tooltip state and failure journal line for the map."""
+            state = level_four_map_state(item)
+            if state == "decoded":
+                return "decoded"
+            feedback = self._gump._normalize_message(
+                " ".join(journal.lines_since(index))
+            )
+            if state == "fresh" and self._gump._matches(
+                feedback, ((503018, "You fail to make anything of the map."),)
+            ):
+                return "failed"
+            return None
+
+        outcome = poll_until(
+            decode_outcome,
+            polls=15,
+            interval=0.2,
+            stop_event=self._stop_event,
+            can_act=self._can_act,
+        )
+        if self._stop_event.is_set() or not self._can_act():
             return
-        feedback = self._gump._normalize_message(" ".join(journal.lines_since(index)))
-        state = level_four_map_state(item)
-        if state == "decoded":
+        if outcome == "decoded":
             self._craft_stats.record_result("success", ())
             self._store_item(item, self._output_container_id, "decoded map")
-        elif state == "fresh" and self._gump._matches(
-            feedback, ((503018, "You fail to make anything of the map."),)
-        ):
+        elif outcome == "failed":
             self._craft_stats.record_result("failed", ())
         else:
             self._stop_crafting("could not confirm treasure map decoding result")
@@ -252,154 +297,6 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 "decoded map",
                 allow_after_stop=True,
             )
-
-    def _tattered_map_stock(self, container: int):
-        owner = character.name()
-        completed = {level: 0 for level in TATTERED_COMPLETED_MAPS}
-        other = 0
-        unknown = 0
-        for item_id in inventory.find_ids(container, (TREASURE_MAP_GRAPHIC,)):
-            info = treasure_map_info(item_id, owner)
-            if info is False:
-                unknown += 1
-            elif info is None:
-                continue
-            else:
-                level, completed_by_character = info
-                if completed_by_character and level in completed:
-                    completed[level] += 1
-                else:
-                    other += 1
-        return completed, other, unknown
-
-    def _prepare_tattered_wall_map(self) -> bool:
-        """Stage only one ServUO-valid map batch before crafting a Tattered Wall Map."""
-        if TREASURE_MAP_GRAPHIC in self._last_output_types:
-            # Treasure maps share an art graphic with crafted Cartography maps.
-            # Finish tracking the old products before moving recipe inputs.
-            self._refresh_outputs(self._last_output_types)
-            if self._pending_outputs:
-                if not self._output_container_id:
-                    self._stop_crafting(
-                        "select an output container before switching to Tattered "
-                        "Wall Maps so existing crafted maps can be stored"
-                    )
-                    return False
-                if not self._deposit_pending_outputs():
-                    return False
-            self._last_output_types = ()
-
-        backpack = Backpack()
-        completed, other, unknown = self._tattered_map_stock(backpack)
-        if unknown:
-            self._stop_crafting(
-                "could not identify every map in your backpack; move unrecognized "
-                "maps out before Tattered Wall Map training"
-            )
-            return False
-        if any(
-            completed[level] > required
-            for level, required in TATTERED_COMPLETED_MAPS.items()
-        ):
-            self._stop_crafting(
-                "ServUO consumes every completed level 1, 3, 4 and 5 treasure map "
-                "in the backpack; move extra completed maps out before training"
-            )
-            return False
-
-        missing = {
-            level: required - completed[level]
-            for level, required in TATTERED_COMPLETED_MAPS.items()
-        }
-        other_needed = max(0, TATTERED_BASE_MAPS - other)
-        if not any(missing.values()) and not other_needed:
-            return True
-
-        source = self._resource_container_id
-        if not source or source == backpack:
-            self._stop_crafting(
-                "Tattered Wall Map needs 10 level 1, 5 level 3, 3 level 4 and "
-                "1 level 5 treasure map completed by you, plus 19 other treasure "
-                "maps; select a resource container with a complete batch"
-            )
-            return False
-
-        selected = []
-        owner = character.name()
-        for item_id in inventory.find_ids(source, (TREASURE_MAP_GRAPHIC,)):
-            info = treasure_map_info(item_id, owner)
-            if info is False or info is None:
-                continue
-            level, completed_by_character = info
-            if completed_by_character and level in missing:
-                if missing[level] > 0:
-                    selected.append(item_id)
-                    missing[level] -= 1
-            elif other_needed > 0:
-                selected.append(item_id)
-                other_needed -= 1
-            if not any(missing.values()) and not other_needed:
-                break
-
-        if any(missing.values()) or other_needed:
-            self._stop_crafting(
-                "resource container lacks a full Tattered Wall Map batch: "
-                "10 level 1, 5 level 3, 3 level 4 and 1 level 5 treasure map "
-                "completed by you, plus 19 other treasure maps"
-            )
-            return False
-
-        if (
-            self._backpack_item_count() + len(selected)
-            > materials.BACKPACK_ITEM_LIMIT
-        ):
-            self._stop_crafting(
-                "clear backpack space for one Tattered Wall Map batch "
-                "(38 treasure maps)"
-            )
-            return False
-        max_weight = character.max_weight()
-        if (
-            max_weight > 0
-            and character.weight() + len(selected) * materials.unit_weight(
-                TREASURE_MAP_GRAPHIC
-            )
-            > max_weight * materials.REFILL_LIMIT_RATIO
-        ):
-            self._stop_crafting(
-                "clear backpack weight for one Tattered Wall Map batch "
-                "(38 treasure maps)"
-            )
-            return False
-
-        self._set_status("Cartography: preparing one Tattered Wall Map batch")
-        for item_id in selected:
-            if not inventory.move_stack(
-                item_id,
-                1,
-                backpack,
-                graphic=TREASURE_MAP_GRAPHIC,
-                stop_event=self._stop_event,
-                can_act=self._can_act,
-            ):
-                if not self._stop_event.is_set():
-                    self._stop_crafting(
-                        f"could not verify receipt of treasure map 0x{item_id:X}"
-                    )
-                return False
-
-        completed, other, unknown = self._tattered_map_stock(backpack)
-        if (
-            unknown
-            or completed != TATTERED_COMPLETED_MAPS
-            or other < TATTERED_BASE_MAPS
-        ):
-            self._stop_crafting(
-                "the prepared Tattered Wall Map batch did not verify; check the "
-                "completed map levels and ownership in the backpack"
-            )
-            return False
-        return True
 
     def _open_craft_gump(self) -> bool:
         if self._stop_event.is_set():
@@ -595,11 +492,12 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         return True
 
     def _finish_session(self):
-        """Observe the last craft, then deposit confirmed products on manual Stop."""
+        """Observe the last craft and deposit confirmed products when stopping."""
         try:
-            if self._stop_reason != "manual":
+            manual = self._stop_reason == "manual"
+            if not manual and self._stop_reason != "crafting":
                 return
-            if self._submitted_at is not None:
+            if manual and self._submitted_at is not None:
                 remaining = (
                     self._submitted_at + self._FINAL_RESULT_SECONDS - monotonic()
                 )
@@ -607,8 +505,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                     sleep(remaining)
             if not self._can_finalize_action():
                 return
-            self._finish_decoding()
-            if self._submitted_at is not None:
+            if manual:
+                self._finish_decoding()
+            if manual and self._submitted_at is not None:
                 self._observe_final_craft()
             else:
                 self._craft_stats.measure_consumption(final=True)
@@ -617,12 +516,19 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             if not pending:
                 return
             if not self._output_container_id:
-                self._set_status(
-                    f"Stopped; {pending} crafted items remain in your backpack "
-                    "because no output target is selected."
-                )
+                if manual:
+                    self._set_status(
+                        f"Stopped; {pending} crafted items remain in your "
+                        "backpack because no output target is selected."
+                    )
                 return
-            self._set_status(f"Stopped; depositing {pending} crafted item(s)…")
+            if not manual and (
+                self._uncertain_output_ids
+                or not IsContainer(self._output_container_id)
+            ):
+                return
+            if manual:
+                self._set_status(f"Stopped; depositing {pending} crafted item(s)…")
             deposited_before = sum(self._craft_stats.deposited.values())
             if self._deposit_pending_outputs(allow_after_stop=True):
                 deposited = sum(self._craft_stats.deposited.values()) - deposited_before
@@ -634,19 +540,23 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                     quantity=deposited,
                     destination=hex(self._output_container_id),
                 )
-                self._set_status(
-                    f"Stopped; deposited {deposited} crafted item(s)."
-                )
+                if manual:
+                    self._set_status(
+                        f"Stopped; deposited {deposited} crafted item(s)."
+                    )
             else:
                 remaining = sum(self._pending_outputs.values())
                 logger.warning(
-                    "%s: manual stop left %d crafted items un-deposited",
+                    "%s: %s stop left %d crafted items un-deposited",
                     self._skill,
+                    "manual" if manual else "automatic",
                     remaining,
                 )
-                self._set_status(
-                    f"Stopped; deposit not confirmed for {remaining} crafted item(s)."
-                )
+                if manual:
+                    self._set_status(
+                        f"Stopped; deposit not confirmed for {remaining} "
+                        "crafted item(s)."
+                    )
         finally:
             self._show_craft_summary(monotonic())
 
@@ -661,7 +571,12 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         """Stop the session when crafting no longer makes progress."""
         now = monotonic()
         reason = self._watchdog.check(
-            now, self._craft_stats, self._last_gain, self._stalled, bool(self._RECIPES)
+            now,
+            self._craft_stats,
+            self._last_gain,
+            self._stalled,
+            bool(self._RECIPES),
+            pause_idle=self._recovering_mana,
         )
         if not reason:
             return False
@@ -715,13 +630,6 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             self._skill == "Cooking"
             and recipe
             and not self._prepare_cooking_resources(recipe)
-        ):
-            return
-        if (
-            self._skill == "Cartography"
-            and recipe
-            and recipe.name == "Tattered Wall Map"
-            and not self._prepare_tattered_wall_map()
         ):
             return
         # A refused craft costs a full result wait, so check the backpack first.
@@ -778,12 +686,12 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
 
         self._refresh_outputs(self._last_output_types, baseline_types=output_types)
         inputs = self._recipe_resource_types(recipe) if recipe else ()
-        materials = self._craft_stats.material_counts(inputs)
+        input_counts = self._craft_stats.material_counts(inputs)
         journal_index = journal.high_index()
         before = gumps.snapshot(gump_idx + 1)
         if not self._can_act() or not gumps.click(gump_idx, button, self._stop_event):
             return
-        self._craft_stats.begin(recipe_name, materials)
+        self._craft_stats.begin(recipe_name, input_counts)
         submitted_at = monotonic()
         self._after_craft_click()
         deadline = submitted_at + _RESULT_GRACE + self._wait_time
@@ -807,6 +715,12 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         if self._handle_feedback(feedback_text):
             self._submitted_at = None
             return
+        location_stop = self._gump.location_stop_reason(feedback_text)
+        if location_stop:
+            self._craft_stats.record_result("blocked", output_types)
+            self._submitted_at = None
+            self._stop_crafting(location_stop)
+            return
         if self._gump.has_no_last_item(feedback_text):
             self._craft_stats.record_result("blocked", output_types)
             self._last_bracket = None
@@ -817,7 +731,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 self._craft_stats.record_result("blocked", output_types)
                 self._stop_crafting(f"spellbook must contain {recipe_name}")
                 return
-            if "you lack the required mana" in feedback_text:
+            if self._gump.has_insufficient_mana(feedback_text):
                 self._craft_stats.record_result("blocked", output_types)
                 return
         if self._gump.has_backpack_full(feedback_text):
@@ -831,12 +745,6 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         if self._gump.has_resource_shortage(feedback_text):
             self._craft_stats.record_result("blocked", output_types)
             self._submitted_at = None
-            if self._skill == "Cartography" and recipe_name == "Tattered Wall Map":
-                self._stop_crafting(
-                    "ServUO rejected the Tattered Wall Map batch; verify the "
-                    "completed map levels and 19 additional treasure maps"
-                )
-                return
             self._request_materials(recipe)
             return
         # A blocked recipe selection can leave Make Last on the previous item.
@@ -847,7 +755,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         if result == "unconfirmed":
             self._pending_feedback = (gump_idx, journal_index, output_types, before)
         self._craft_stats.measure_consumption()
-        self._last_bracket = recipe
+        if result in ("success", "failed"):
+            self._last_bracket = recipe
         self._record_crafted_outputs(output_types)
 
 

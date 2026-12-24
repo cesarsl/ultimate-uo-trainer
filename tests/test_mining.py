@@ -248,13 +248,43 @@ class MiningTests(TrainerTestCase):
         self.assertEqual(len(used), 4)
 
     def test_unanswered_smelting_is_not_repeated(self):
-        """A forge that does nothing is tried once and the ore is kept."""
+        """A forge that does nothing enters cooldown and is retried later."""
+        now = [100.0]
+        self._patch("packages.mining.monotonic", lambda: now[0])
         used = self._smelter()
         self._patch("packages.mining.TargetToObject", lambda _serial: None)
         self.pack[1] = [LARGE, 4, 0]
         self.assertFalse(self.trainer._process())
         self.assertEqual(used, [1])
-        self.assertFalse(self.trainer._forges)
+        self.assertTrue(self.trainer._forges)
+        # Immediately retrying skips the cooling-down forge.
+        self.assertFalse(self.trainer._process())
+        self.assertEqual(used, [1])
+        # Once the cooldown expires, the same forge is tried again.
+        now[0] += self.trainer._FORGE_RETRY_SECONDS + 1.0
+        self.assertFalse(self.trainer._process())
+        self.assertEqual(used, [1, 1])
+
+    def test_static_forge_path_failure_retries_after_cooldown(self):
+        """A transient pathing failure to a static forge is retried later."""
+        now = [200.0]
+        self._patch("packages.mining.monotonic", lambda: now[0])
+        self.stealth_mock.GetStaticTilesArray.return_value = [(0x0FB1, 104, 200, 0)]
+        self.trainer._record_start()
+        self.pack[1] = [LARGE, 4, 0]
+        walk = self._patch(
+            "packages.mining.movement.walk_to",
+            MagicMock(return_value="unreachable"),
+        )
+        self.assertIsNone(self.trainer._walk_to_forge())
+        self.assertEqual(walk.call_count, 1)
+        self.assertIsNone(self.trainer._walk_to_forge())
+        self.assertEqual(walk.call_count, 1)
+        now[0] += self.trainer._FORGE_RETRY_SECONDS + 1.0
+        walk.return_value = "arrived"
+        forge = self.trainer._walk_to_forge()
+        self.assertIsNotNone(forge)
+        self.assertEqual(walk.call_count, 2)
 
     def test_starting_ore_stays_as_ingots(self):
         """Ingots from ore owned at the start are not deposited."""

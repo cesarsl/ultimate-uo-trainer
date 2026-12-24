@@ -32,6 +32,8 @@ _FAILURES = {
     1062944: "You must have a weapon or a shield equipped",
 }
 
+_ARMED_SPELLS = {"Curse Weapon", "Counter Attack", "Evasion", "Focus Attack"}
+
 
 def rejection_since(index: int | None) -> str:
     """Detect permanent spell rejections without treating a fizzle as a stop."""
@@ -47,6 +49,11 @@ def rejection_since(index: int | None) -> str:
     return ""
 
 
+def needs_weapon(spell: SpellBracket) -> bool:
+    """Active Meditation moves held weapons to the backpack, so avoid it here."""
+    return spell.special_move or spell.name in _ARMED_SPELLS
+
+
 def blocked_reason(spell: SpellBracket, target: int) -> str:
     """Return instructions for missing prerequisites, or an empty string."""
     name = spell.name
@@ -54,7 +61,7 @@ def blocked_reason(spell: SpellBracket, target: int) -> str:
         points = character.extended_value("Tithing_points")
         if points is not None and points < spell.tithing:
             return f"need {spell.tithing} tithing points"
-    if name in {"Curse Weapon", "Counter Attack", "Evasion", "Focus Attack"} and not (
+    if name in _ARMED_SPELLS and not (
         ObjAtLayer(RhandLayer()) or ObjAtLayer(LhandLayer())
     ):
         if name in {"Counter Attack", "Evasion"}:

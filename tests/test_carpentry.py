@@ -1,7 +1,7 @@
 """Tests for carpentry."""
 
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from tests.trainer_support import TrainerTestCase, _make_mock_window
 
@@ -465,3 +465,72 @@ class CarpentryTests(TrainerTestCase):
         elements["status_bar"].Update.assert_called_with(
             "Carpentry: no source for Foot Stool; click Pick Resources or Use Bank"
         )
+
+    def test_pentagram_missing_ingots_stops_without_withdrawing_boards(self):
+        """A multi-ingredient recipe checks every ingredient before moving."""
+        from packages.crafting import Carpentry
+
+        window, elements = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._effective = 105.0
+        trainer._resource_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        recipe = trainer._select_recipe()
+        self.assertEqual(recipe.name, "pentagram")
+
+        with (
+            patch.object(
+                trainer, "_source_quantities", return_value={0x1BD7: 1000}
+            ),
+            patch.object(trainer, "_count_units", return_value=0),
+        ):
+            moved = trainer._refill_resources(
+                trainer._recipe_resource_types(recipe), recipe.resource_amounts
+            )
+
+        self.assertEqual(moved, 0)
+        self.assertTrue(trainer._stop_event.is_set())
+        self.stealth_mock.MoveItem.assert_not_called()
+        self.assertIn("ingots", elements["status_bar"].Update.call_args.args[0])
+
+    def test_pentagram_zero_max_weight_reaches_both_ingredients(self):
+        """Zero max_weight must not cap total units before ingots are moved."""
+        from types import SimpleNamespace
+
+        from packages.crafting import Carpentry
+
+        window, _ = _make_mock_window()
+        trainer = Carpentry(window)
+        trainer._effective = 105.0
+        trainer._resource_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        recipe = trainer._select_recipe()
+        moved_types = []
+
+        def fake_stacks(_container, graphics):
+            """Return one stack matching the requested graphic."""
+            graphic = graphics[0]
+            qty = 200 if graphic == 0x1BD7 else 80
+            stack = SimpleNamespace(serial=graphic, graphic=graphic, quantity=qty)
+            return iter((stack,))
+
+        def fake_move(serial, amount, _dest, *, graphic=None, **_kwargs):
+            """Record each moved graphic and quantity."""
+            moved_types.append((graphic, amount))
+            return True
+
+        with (
+            patch("packages.crafting.resources.character.max_weight", return_value=0),
+            patch.object(
+                trainer, "_source_quantities", return_value={0x1BD7: 100, 0x1BF2: 40}
+            ),
+            patch.object(trainer, "_count_units", return_value=0),
+            patch.object(trainer, "_resource_stacks", side_effect=fake_stacks),
+            patch("packages.crafting.resources.move_stack", side_effect=fake_move),
+        ):
+            moved = trainer._refill_resources(
+                trainer._recipe_resource_types(recipe), recipe.resource_amounts
+            )
+
+        self.assertEqual(moved, 140)
+        self.assertEqual(dict(moved_types), {0x1BD7: 100, 0x1BF2: 40})

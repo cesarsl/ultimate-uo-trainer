@@ -59,6 +59,39 @@ class SpellcastingTests(TrainerTestCase):
         self.stealth_mock.WaitTargetSelf.assert_called_once()
         self.stealth_mock.Cast.assert_called_once_with("Greater Heal")
 
+    def test_low_mana_keeps_trance_and_weapon(self):
+        """Do not break a trance or let Meditation disarm a weapon bracket."""
+        from packages.spellcasting import Bushido, Magery, Necromancy
+
+        client = self.stealth_mock
+        client.Mana.return_value = 1
+        client.WarTargetID.return_value = 11
+        client.GetDistance.return_value = 1
+        for trainer_type, skill in ((Necromancy, 10), (Bushido, 65), (Bushido, 100)):
+            with self.subTest(trainer=trainer_type.__name__, skill=skill):
+                trainer = trainer_type(_make_mock_window()[0])
+                trainer._effective = skill
+                trainer._cap = 120
+                trainer.perform_skill()
+                self.assertFalse(trainer._stop_event.is_set())
+                self.assertIn("waiting for mana", trainer._activity())
+        with patch("packages.client.character.meditating", return_value=True):
+            trainer = Magery(_make_mock_window()[0])
+            trainer.perform_skill()
+        self.assertIn("meditating", trainer._activity())
+        client.UseSkill.assert_not_called()
+        client.Cast.assert_not_called()
+
+    def test_chivalry_never_casts_the_enemy_of_one_toggle(self):
+        """Every Chivalry cast from 35 to 70 must reach a skill roll."""
+        from packages.spellcasting import Chivalry
+
+        trainer = Chivalry(_make_mock_window()[0])
+        for skill, expected in ((60, "Divine Fury"), (69.9, "Divine Fury"),
+                                (70, "Holy Light")):
+            trainer._effective = skill
+            self.assertEqual(trainer._select_spell().name, expected)
+
     def test_resisting_spells_stops_at_low_hp(self):
         """The self-targeted resistance trainer must honor the health guard."""
         from packages.spellcasting import ResistingSpells

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from time import monotonic
 from typing import ClassVar, NamedTuple
 
 from stealth import (
@@ -117,6 +118,7 @@ class Mining(WalkingGatherer):
     }
     _GATHERED_TYPES = (*_ORE_TYPES, INGOT_TYPE, *_BONUS_TYPES)
     _FORGE_SEARCH_DISTANCE = 24
+    _FORGE_RETRY_SECONDS = 120.0
     _SMELT_POLLS = 15  # 0.2 s each
     # ServUO's mountain and cave tiles (Mining.cs): land, then static art.
     _LAND_TILES = tiles(
@@ -132,6 +134,7 @@ class Mining(WalkingGatherer):
         super().__init__(window, skill_name="Mining")
         self._spots = None
         self._forges = set()
+        self._forge_cooldowns = {}
 
     def _record_start(self) -> None:
         super()._record_start()
@@ -210,7 +213,9 @@ class Mining(WalkingGatherer):
                     logger.warning(
                         "%s: could not smelt; keeping the ore", self._skill
                     )
-                    self._forges.discard(forge)
+                    self._forge_cooldowns[forge] = (
+                        monotonic() + self._FORGE_RETRY_SECONDS
+                    )
                 break
             smelted = True
         return smelted
@@ -236,9 +241,14 @@ class Mining(WalkingGatherer):
 
     def _walk_to_forge(self):
         """Go to the closest reachable forge, or return None."""
+        now = monotonic()
         for forge in sorted(
             self._forges, key=lambda forge: movement.distance(forge.x, forge.y)
         ):
+            retry_at = self._forge_cooldowns.get(forge, 0.0)
+            if retry_at > now:
+                continue
+            self._forge_cooldowns.pop(forge, None)
             if movement.distance(forge.x, forge.y) <= self._REACH:
                 return forge
             self._show("walking to a forge")
@@ -250,7 +260,7 @@ class Mining(WalkingGatherer):
             if result == movement.STOPPED:
                 return None
             logger.warning("%s: forge is %s", self._skill, result)
-            self._forges.discard(forge)
+            self._forge_cooldowns[forge] = monotonic() + self._FORGE_RETRY_SECONDS
         return None
 
     def _smelt(self, stack, hue, forge) -> bool:

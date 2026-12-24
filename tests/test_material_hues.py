@@ -19,8 +19,8 @@ class MaterialHueTests(TrainerTestCase):
         self.items = {}
         self.found = []
         client = self.stealth_mock
-        client.FindTypesArrayEx.side_effect = lambda graphics, _, containers, __: (
-            self._find(graphics, 0xFFFF, containers[0])
+        client.FindTypesArrayEx.side_effect = lambda graphics, hues, containers, _: (
+            self._find(graphics, hues[0], containers[0])
         )
         client.FindTypeEx.side_effect = lambda graphic, hue, container, _: self._find(
             (graphic,), hue, container
@@ -94,6 +94,28 @@ class MaterialHueTests(TrainerTestCase):
                 self.assertLessEqual(moved, 40)
                 self.assertEqual(self._moved(), {(graphic, 0)})
 
+    def test_hue_search_covers_every_graphic(self):
+        """ServUO gives whole fish one of four graphics at random."""
+        from packages.client.inventory import stacks
+        from packages.crafting.materials import FISH_TYPES
+
+        self._stock(*((fish, 0, 2) for fish in FISH_TYPES), container=BACKPACK)
+        self._stock((FISH_TYPES[1], COLOURED, 9), container=BACKPACK)
+        found = [stack.graphic for stack in stacks(BACKPACK, FISH_TYPES, hue=0)]
+        self.assertEqual(found, list(FISH_TYPES))
+
+    def test_every_whole_fish_graphic_is_seen_before_carving(self):
+        """The safe carving limit applies to all four fish graphics."""
+        from packages.crafting.materials import FISH_TYPES
+
+        for fish in FISH_TYPES:
+            with self.subTest(fish=hex(fish)):
+                self.items.clear()
+                self._stock((fish, 0, 20), container=BACKPACK)
+                trainer = self._trainer("Cooking")
+                self.assertFalse(trainer._cut_backpack_fish(max_fish=5))
+                self.assertTrue(trainer._stop_event.is_set())
+
     def test_coloured_only_stock_stops_without_moving(self):
         """End with the normal shortage outcome instead of refilling forever."""
         for name, graphic in (
@@ -156,3 +178,15 @@ class MaterialHueTests(TrainerTestCase):
                 self.assertEqual(trainer._count_units(SOURCE, graphic), 7)
                 stacks = list(trainer._resource_stacks(SOURCE, (graphic,)))
                 self.assertEqual([stack.quantity for stack in stacks], [7])
+
+    def test_cooking_ignores_coloured_fish(self):
+        """Rare/dyed whole fish are neither moved nor carved by Cooking."""
+        from packages.crafting.materials import FISH_TYPES
+
+        fish = FISH_TYPES[0]
+        self._stock((fish, COLOURED, 5), (fish, 0, 2))
+        trainer = self._trainer("Cooking")
+        self.assertEqual(trainer._count_units(SOURCE, fish), 2)
+        self.assertEqual(
+            [s.quantity for s in trainer._resource_stacks(SOURCE, (fish,))], [2]
+        )

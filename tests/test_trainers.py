@@ -295,7 +295,6 @@ class TrainerTests(TrainerTestCase):
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.FindTypesArrayEx.return_value = 0
         self.stealth_mock.FindItem.return_value = 0
-        musician._instrument_id = 0
         musician.perform_skill()
         self.stealth_mock.UseObject.assert_not_called()
         elements["status_bar"].Update.assert_called_with(
@@ -320,6 +319,7 @@ class TrainerTests(TrainerTestCase):
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
         heal = Healing(window)
+        self.stealth_mock.HP.return_value = 50
         heal.perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x55555)
         self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
@@ -405,6 +405,7 @@ class TrainerTests(TrainerTestCase):
 
         # Snooping opens target's backpack
         self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.IsNPC.return_value = False
         Snooping(window).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0xBBBB)
 
@@ -475,6 +476,7 @@ class TrainerTests(TrainerTestCase):
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
+        self.stealth_mock.GetType.return_value = 0x0F52  # Dagger
         Poisoning(window).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Poisoning")
         self.assertEqual(
@@ -504,9 +506,11 @@ class TrainerTests(TrainerTestCase):
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
+        self.stealth_mock.ObjAtLayer.return_value = 0  # Both hands free
         Stealing(window).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Stealing")
-        self.stealth_mock.TargetToObject.assert_called_once_with(0x55555)
+        self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
+        self.stealth_mock.ObjAtLayer.return_value = 0x77777
 
         Focus(window).perform_skill()
 
@@ -542,8 +546,10 @@ class TrainerTests(TrainerTestCase):
             skill = 80.0 if water else 50.0
             self.stealth_mock.GetSkillCurrentValue.return_value = skill
             # Lumberjacking chops only with the axe in hand.
+            trainer = cls(window)
+            trainer._RESULT_POLLS = 1  # No server reply comes in this test.
             with patch("packages.gathering.equipped", return_value=0x88888):
-                cls(window).perform_skill()
+                trainer.perform_skill()
             self.stealth_mock.UseObject.assert_called_once_with(0x88888)
             if cls is Lumberjacking:
                 self.stealth_mock.TargetToTile.assert_called_once_with(
@@ -568,6 +574,7 @@ class TrainerTests(TrainerTestCase):
         ]
 
         trainer = Lumberjacking(window)
+        trainer._RESULT_POLLS = 1
         trainer.perform_skill()
 
         self.stealth_mock.GetStaticTilesArray.assert_called_once_with(

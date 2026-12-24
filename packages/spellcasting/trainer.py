@@ -18,7 +18,7 @@ from packages.base import BaseSkillTrainer
 from packages.client import character, journal
 from packages.servuo_data import SpellBracket, servuo_spell_plan
 
-from .requirements import blocked_reason, rejection_since
+from .requirements import blocked_reason, needs_weapon, rejection_since
 
 # ServUO calls this spell Air Elemental. Stealth's Spell enum uses SummonAirElemental.
 _CAST_NAMES = {"Air Elemental": "Summon Air Elemental"}
@@ -113,9 +113,13 @@ class SpellCasterTrainer(BaseSkillTrainer):
                     f"{name} needs {spell.mana_cost} mana, maximum {maximum}"
                 )
                 return
-            self._status = f"{self._skill}: meditating ({current_mana}/{maximum} mana)"
+            passive = needs_weapon(spell)
+            action = "waiting for mana" if passive else "meditating"
+            self._status = f"{self._skill}: {action} ({current_mana}/{maximum} mana)"
             self._set_status(self._status)
-            UseSkill("Meditation")
+            # Using Meditation again would break an active trance.
+            if not passive and not character.meditating():
+                UseSkill("Meditation")
             return
 
         if not self._can_act():

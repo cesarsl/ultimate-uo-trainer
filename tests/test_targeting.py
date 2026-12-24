@@ -50,6 +50,7 @@ class TargetingTests(TrainerTestCase):
         """Do not send the weapon if the poison cursor never arrived."""
         from packages.poisoning import Poisoning
 
+        self.stealth_mock.GetType.return_value = 0x0F52  # Dagger
         trainer = Poisoning(_make_mock_window()[0])
         with patch("packages.base.WaitForTarget", return_value=False) as wait:
             trainer.perform_skill()

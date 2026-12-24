@@ -57,6 +57,9 @@ class CraftingTests(TrainerTestCase):
             self.stealth_mock.GetType.return_value = cls._TOOL_TYPES[0]
             self.stealth_mock.UseObject.reset_mock()
             self.stealth_mock.NumGumpButton.reset_mock()
+            self.stealth_mock.GetGumpFullLines.return_value = [
+                "You create the item."
+            ]
             self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1, 1]
             try:
                 t = cls(window)
@@ -69,6 +72,7 @@ class CraftingTests(TrainerTestCase):
             finally:
                 self.stealth_mock.FindFullQuantity.return_value = 0
                 self.stealth_mock.GetGumpsCount.side_effect = None
+                self.stealth_mock.GetGumpFullLines.return_value = []
             self.stealth_mock.UseObject.assert_called_with(0x88888)
             # First craft selected category + item, second craft clicked Make Last (21)
             self.assertEqual(
@@ -146,6 +150,7 @@ class CraftingTests(TrainerTestCase):
         client = self.stealth_mock
         client.GetType.return_value = trainer._TOOL_TYPES[0]
         client.GetGumpsCount.side_effect = [0, 1, 1] * 3 + [0, 1]
+        client.GetGumpFullLines.return_value = ["You create the item."]
         trainer._effective = 39.9
         trainer.perform_skill()
 
@@ -155,7 +160,7 @@ class CraftingTests(TrainerTestCase):
         ]
         trainer.perform_skill()
         trainer._refill_resources.assert_called_once()
-        client.GetGumpFullLines.return_value = []
+        client.GetGumpFullLines.return_value = ["You create the item."]
         trainer.perform_skill()
         trainer.perform_skill()
 
@@ -993,3 +998,74 @@ class MaterialPreflightTests(TrainerTestCase):
                 trainer = self._trainer(name, 50.0)
                 recipe = MagicMock(resource_amounts=((0x1BF2, 1),))
                 self.assertFalse(trainer._preflights(recipe))
+
+    def test_unconfirmed_recipe_switch_reselects_instead_of_make_last(self):
+        """A refused/unconfirmed switch must not click Make Last next tick."""
+        from packages.crafting import BowcraftFletching
+
+        window, _ = _make_mock_window()
+        trainer = BowcraftFletching(window)
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        client = self.stealth_mock
+        client.GetType.return_value = trainer._TOOL_TYPES[0]
+        client.GetGumpsCount.side_effect = [0, 1, 1] * 3
+        client.GetGumpFullLines.return_value = ["You create the item."]
+        trainer._effective = 39.9
+        trainer.perform_skill()
+
+        trainer._effective = 40.2
+        client.GetGumpFullLines.return_value = ["Unexpected refusal"]
+        trainer.perform_skill()
+        client.GetGumpFullLines.return_value = ["You create the item."]
+        trainer.perform_skill()
+
+        buttons = [call.args[1] for call in client.NumGumpButton.call_args_list]
+        self.assertEqual(buttons, [1, 16, 15, 2, 15, 2])
+
+    def test_location_refusals_and_additional_success_clilocs(self):
+        """Stop on missing forge/fire station and recognize keg/below-avg wins."""
+        from packages.crafting import Blacksmithy, Cooking
+
+        window, elements = _make_mock_window()
+        for cls, notice, expected in (
+            (
+                Blacksmithy,
+                "You must be near an anvil and a forge to smith items.",
+                "anvil and a forge",
+            ),
+            (
+                Cooking,
+                "You must be near a fire source to cook.",
+                "fire source",
+            ),
+        ):
+            with self.subTest(skill=cls.__name__):
+                trainer = cls(window)
+                trainer._stop_event.wait = MagicMock(return_value=False)
+                self.stealth_mock.GetType.return_value = trainer._TOOL_TYPES[0]
+                self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
+                self.stealth_mock.GetGumpFullLines.return_value = [notice]
+                with patch.object(
+                    trainer, "_prepare_cooking_resources", return_value=True
+                ):
+                    trainer.perform_skill()
+                self.assertTrue(trainer._stop_event.is_set())
+                self.assertIn(
+                    expected, elements["status_bar"].Update.call_args.args[0]
+                )
+
+        gump = Blacksmithy(window)._gump
+        self.assertEqual(
+            gump.outcome("You create the potion and pour it into a keg."), "success"
+        )
+        self.assertEqual(
+            gump.outcome(
+                "You were barely able to make this item. It's quality is below average."
+            ),
+            "success",
+        )
+        self.assertTrue(
+            gump.has_insufficient_mana(
+                "you don't have enough mana to inscribe that spell."
+            )
+        )

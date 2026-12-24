@@ -12,7 +12,7 @@
     "animal lore": {
         "flag": "../assets/img/flag_animal_lore.png",
         "name": "Animal Lore",
-        "requirements": "* Below 100 skill: use Pick Target on a tamed pet within 8 tiles\n* From 100 wild tameable animals also work\n* Close the lore window after each use, or the next one is refused"
+        "requirements": "* Below 100 skill: use Pick Target on a tamed pet within 8 tiles\n* From 100 wild tameable animals also work\n* The trainer closes its own lore windows; close any you opened yourself"
     },
     "animal taming": {
         "flag": "../assets/img/flag_animal_taming.png",
@@ -82,7 +82,7 @@
     "discordance": {
         "flag": "../assets/img/flag_blank.png",
         "name": "Discordance",
-        "requirements": "* Double-click an instrument in your backpack once before starting.\n* Use Pick Target on a creature within 8 tiles, near your skill level\n* Low Musicianship makes many attempts fail"
+        "requirements": "* A musical instrument in your backpack; bring spares, they wear out\n* Use Pick Target on a creature within 8 tiles, near your skill level\n* Low Musicianship makes many attempts fail"
     },
     "evaluating intelligence": {
         "flag": "../assets/img/flag_evaluating_intelligence.png",
@@ -142,7 +142,7 @@
     "lockpicking": {
         "flag": "../assets/img/flag_lockpicking.png",
         "name": "Lockpicking",
-        "requirements": "* Lockpicks and a locked box or chest in your backpack\n* The lock must suit your skill; lock the box again after each success"
+        "requirements": "* Lockpicks and a locked box or chest in your backpack, or use Pick Target on one\n* The lock must suit your skill; lock the box again after each success"
     },
     "lumberjacking": {
         "flag": "../assets/img/flag_lumberjacking.png",
@@ -197,7 +197,7 @@
     "peacemaking": {
         "flag": "../assets/img/flag_peacemaking.png",
         "name": "Peacemaking",
-        "requirements": "* Double-click an instrument in your backpack once before starting.\n* No target needed: it calms the area around you\n* Low Musicianship makes many attempts fail"
+        "requirements": "* A musical instrument in your backpack; bring spares, they wear out\n* No target needed: it calms the area around you\n* Low Musicianship makes many attempts fail"
     },
     "poisoning": {
         "flag": "../assets/img/flag_poisoning.png",
@@ -207,12 +207,12 @@
     "provocation": {
         "flag": "../assets/img/flag_provocation.png",
         "name": "Provocation",
-        "requirements": "* Double-click an instrument in your backpack once before starting.\n* Two wild creatures within 8 tiles of you and of each other\n* Success makes them fight. Low Musicianship makes many attempts fail"
+        "requirements": "* A musical instrument in your backpack; bring spares, they wear out\n* Two wild creatures within 8 tiles of you and of each other\n* Success makes them fight. Low Musicianship makes many attempts fail"
     },
     "remove trap": {
         "flag": "../assets/img/flag_remove_trap.png",
         "name": "Remove Trap",
-        "requirements": "* An unlocked, trapped box or chest in your backpack\n* Its trap power must be at or just below your skill\n* Each box works once; success removes the trap"
+        "requirements": "* An unlocked, trapped box or chest in your backpack, or use Pick Target on one\n* Its trap power must be at or just below your skill\n* Each box works once; success removes the trap"
     },
     "resisting spells": {
         "flag": "../assets/img/flag_resisting_spells.png",
@@ -222,7 +222,7 @@
     "snooping": {
         "flag": "../assets/img/flag_snooping.png",
         "name": "Snooping",
-        "requirements": "* Stand next to a player or pack animal; other NPCs do not work\n* You may be noticed, and snooping can lower karma"
+        "requirements": "* Stand next to a player or another player's pack animal; other NPCs do not work\n* You may be noticed, and snooping can lower karma"
     },
     "spellweaving": {
         "flag": "../assets/img/flag_spellweaving.png",
@@ -237,12 +237,12 @@
     "stealing": {
         "flag": "../assets/img/flag_stealing.png",
         "name": "Stealing",
-        "requirements": "* Both hands empty; stand next to a target with items in its pack\n* Items must weigh 10 stones or less\n* Players need you in the Thieves' Guild. Being caught can make you a criminal"
+        "requirements": "* Both hands empty; stand next to a target and open its pack first\n* Items must weigh 10 stones or less\n* Players need you in the Thieves' Guild. Being caught can make you a criminal"
     },
     "stealth": {
         "flag": "../assets/img/flag_stealth.png",
         "name": "Stealth",
-        "requirements": "* At least 30 Hiding; the trainer hides you first\n* Wear light armor or none; heavy armor blocks Stealth\n* Stay away from enemies"
+        "requirements": "* At least 30 Hiding; the trainer hides you first\n* Below 60 wear light armor or none; from 60 gains need a rising armor rating\n* Stay away from enemies"
     },
     "swordsmanship": {
         "flag": "../assets/img/flag_swordsmanship.png",

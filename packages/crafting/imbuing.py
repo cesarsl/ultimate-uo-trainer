@@ -763,6 +763,16 @@ class ItemRotation(BulkUnravel):
 
     def perform_skill(self) -> None:
         """Unravel a batch that can raise skill, or imbue the current or next item."""
+        if (
+            self._effective >= IMBUING_TIERS[-1].max_skill
+            and self._current < self._cap
+        ):
+            self._stop_crafting(
+                f"configured tiers stop checking skill at "
+                f"{IMBUING_TIERS[-1].max_skill:.1f}; remove skill bonuses "
+                "or raise skill cap"
+            )
+            return
         if self._calibrate_open_confirmation():
             return
         tier = self._active_tier()

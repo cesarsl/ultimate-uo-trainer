@@ -19,8 +19,8 @@ Chivalry = make_spell_trainer(
     "Chivalry",
     (
         (35.0, "Remove Curse", True),
-        (60.0, "Divine Fury", False),
-        (70.0, "Enemy of One", False),
+        # Recasting Enemy of One only toggles it off, without a skill roll.
+        (70.0, "Divine Fury", False),
         (105.0, "Holy Light", False),
         (115.0, "Noble Sacrifice", False),
     ),
