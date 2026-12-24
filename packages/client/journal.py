@@ -13,6 +13,8 @@ def high_index():
     """Return the newest journal index, or None when Stealth cannot read it."""
     try:
         return int(HighJournal())
+    except ConnectionError:
+        raise
     except _READ_ERRORS as exc:
         logger.debug("Could not read the journal index: %s", exc)
         return None
@@ -30,6 +32,8 @@ def lines_since(index):
             for line_index in range(first, high + 1)
             if (text := Journal(line_index))
         )
+    except ConnectionError:
+        raise
     except _READ_ERRORS as exc:
         logger.debug("Could not read new journal lines: %s", exc)
         return ()
@@ -37,9 +41,11 @@ def lines_since(index):
 
 def first_match(lines, messages) -> str:
     """Return the first (cliloc, English fallback) message found in the lines."""
-    lines = [line.lower() for line in lines]
+    lowered = [line.casefold() for line in lines]
     for cliloc, fallback in messages:
-        text = (localized_text(cliloc) if cliloc else "") or fallback
-        if any(text.lower() in line for line in lines):
-            return text
+        localized = localized_text(cliloc) if cliloc else ""
+        if localized and any(localized.casefold() in line for line in lowered):
+            return localized
+        if fallback and any(fallback.casefold() in line for line in lowered):
+            return fallback
     return ""

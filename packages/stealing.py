@@ -1,5 +1,7 @@
 """Stealing skill trainer module."""
 
+from __future__ import annotations
+
 from stealth import BpackLayer, CancelTarget, GetQuantity, ObjAtLayerEx, UseSkill
 
 from packages.base import TargetedMobileTrainer

@@ -38,6 +38,8 @@ def serial(index: int) -> int:
     """Return the server's identity for one dialog, or 0 when unreadable."""
     try:
         return int(GetGumpSerial(index))
+    except ConnectionError:
+        raise
     except _READ_ERRORS as exc:
         logger.debug("Could not read gump %d serial: %s", index, exc)
         return 0
@@ -104,6 +106,8 @@ def text(index: int) -> str:
     for read in (GetGumpFullLines, GetGumpTextLines):
         try:
             lines.extend(read(index) or ())
+        except ConnectionError:
+            raise
         except _READ_ERRORS as exc:
             logger.debug("Could not read gump %d: %s", index, exc)
     return " ".join(str(line) for line in lines)
@@ -113,6 +117,8 @@ def text_lines(index: int) -> tuple[str, ...]:
     """Return the gump's raw text pool for indexed field parsing."""
     try:
         return tuple(str(line) for line in (GetGumpTextLines(index) or ()))
+    except ConnectionError:
+        raise
     except _READ_ERRORS as exc:
         logger.debug("Could not read gump text lines %d: %s", index, exc)
         return ()
@@ -123,6 +129,8 @@ def button_for_label(index: int, label: str) -> int | None:
     try:
         lines = GetGumpFullLines(index) or ()
         button_lines = GetGumpButtonsDescription(index) or ()
+    except ConnectionError:
+        raise
     except _READ_ERRORS as exc:
         logger.debug("Could not map gump button label %r: %s", label, exc)
         return None
@@ -160,6 +168,8 @@ def localized_text(cliloc_id: int) -> str:
     """Return localized dialog text or an empty string for unavailable entries."""
     try:
         value = GetClilocByID(cliloc_id, [])
+    except ConnectionError:
+        raise
     except _READ_ERRORS as exc:
         logger.debug("Could not load cliloc %d: %s", cliloc_id, exc)
         return ""

@@ -1,6 +1,5 @@
 """Base classes for Ultima Online skill trainer threads."""
 
-import datetime as dt
 import logging
 import threading
 from math import ceil
@@ -80,6 +79,7 @@ class BaseSkillTrainer(threading.Thread):
         self._effective = skill.current
         self._gain = 0.0
         self._cap = skill.cap
+        self._stop_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._stop_reason = None
         self._stop_detail = None
@@ -92,6 +92,7 @@ class BaseSkillTrainer(threading.Thread):
         self._stat_states = {}
         self._hint = ""
         self._logged_hint = ""
+        self._had_skip = False
         self._skipped = False
         self._attempt = None  # (serials, journal index before the action)
         self._passed_over = {}  # serial: when to try it again
@@ -342,7 +343,7 @@ class BaseSkillTrainer(threading.Thread):
         status = self._activity()
         if self._stalled:
             status += f" - No skill gain for {_format_duration(now - self._last_gain)}"
-        self._set_status(status)
+        self._set_running_status(status)
 
     def _activity(self) -> str:
         return self._hint or f"Training {self._skill}"
@@ -350,7 +351,7 @@ class BaseSkillTrainer(threading.Thread):
     def _show_hint(self, message: str) -> None:
         """Keep a message visible until the next action, logging it once."""
         self._hint = f"{self._skill}: {message}"
-        self._set_status(self._hint)
+        self._set_running_status(self._hint)
         if self._hint != self._logged_hint:
             self._logged_hint = self._hint
             logger.warning("%s", self._hint)
@@ -358,6 +359,7 @@ class BaseSkillTrainer(threading.Thread):
     def _skip(self, message: str) -> None:
         """Explain why nothing was done and check again soon."""
         self._skipped = True
+        self._had_skip = True
         self._show_hint(message)
 
     def _begin_attempt(self, *serials: int) -> None:
@@ -372,14 +374,17 @@ class BaseSkillTrainer(threading.Thread):
         lines = journal.lines_since(start)
         if not lines:
             return ()
-        for messages, seconds in (
-            (self._REFUSALS, self._REFUSAL_SECONDS),
-            (self._RETRY_LATER, self._RETRY_SECONDS),
-        ):
-            reply = journal.first_match(lines, messages)
-            if reply:
-                self._pass_over(self._refused_serial(serials, lines), reply, seconds)
-                return lines
+        if serials:
+            for messages, seconds in (
+                (self._REFUSALS, self._REFUSAL_SECONDS),
+                (self._RETRY_LATER, self._RETRY_SECONDS),
+            ):
+                reply = journal.first_match(lines, messages)
+                if reply:
+                    self._pass_over(
+                        self._refused_serial(serials, lines), reply, seconds
+                    )
+                    return lines
         reply = journal.first_match(lines, self._NOTICES)
         if reply:
             self._show_hint(reply)
@@ -406,13 +411,20 @@ class BaseSkillTrainer(threading.Thread):
     def _set_status(self, message: str) -> None:
         self._window.Element("status_bar").Update(message)
 
+    def _set_running_status(self, message: str) -> None:
+        """Update the status bar only while the session has not stopped."""
+        with self._stop_lock:
+            if self._stop_reason is None:
+                self._set_status(message)
+
     def _stop_with_status(self, reason: str, message: str) -> bool:
         """Keep the first stop cause even if cleanup encounters another issue."""
-        if self._stop_reason is None:
-            self._stop_reason = reason
-            self._stop_detail = message
-            self._stop_event.set()
-            self._set_status(message)
+        with self._stop_lock:
+            if self._stop_reason is None:
+                self._stop_reason = reason
+                self._stop_detail = message
+                self._stop_event.set()
+                self._set_status(message)
         return False
 
     def _wait_for_target(self, timeout: int = 2000) -> bool:
@@ -431,11 +443,8 @@ class BaseSkillTrainer(threading.Thread):
     def _try_auto_heal(self, hp: int, max_hp: int) -> None:
         if max_hp <= 0 or hp >= max_hp * self._HEAL_HP_RATIO:
             return
-        now = dt.datetime.now()
-        if (
-            self._last_heal_time is not None
-            and (now - self._last_heal_time).total_seconds() < 10.0
-        ):
+        now = monotonic()
+        if self._last_heal_time is not None and now - self._last_heal_time < 10.0:
             return
 
         bandage_id = inventory.find_type(0x0E21)
@@ -540,10 +549,8 @@ class BaseSkillTrainer(threading.Thread):
 
     def _wait_cooldown(self) -> bool:
         """Wait for skill cooldown while polling stats; return False if stopped."""
-        deadline = dt.datetime.now() + dt.timedelta(
-            seconds=self._cooldown_seconds()
-        )
-        while not self._stop_event.is_set() and dt.datetime.now() < deadline:
+        deadline = monotonic() + self._cooldown_seconds()
+        while not self._stop_event.is_set() and monotonic() < deadline:
             if not self._poll_session():
                 self._stop_event.set()
                 return False
@@ -582,6 +589,9 @@ class BaseSkillTrainer(threading.Thread):
                 self._skipped = False
                 self._review_attempt()
                 self.perform_skill()
+                if not self._skipped and not self._hint and self._had_skip:
+                    self._had_skip = False
+                    self._logged_hint = ""
                 if not self._wait_cooldown():
                     break
         except ConnectionError:

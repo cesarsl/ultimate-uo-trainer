@@ -136,7 +136,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             reason,
             self._tool_id,
         )
-        self._set_status(f"{self._skill}: switching to replacement crafting tool")
+        self._set_running_status(
+            f"{self._skill}: switching to replacement crafting tool"
+        )
         return True
 
     def _tool_is_present(self, item_id: int) -> bool:
@@ -178,7 +180,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                     self._skill,
                     self._tool_id,
                 )
-                self._set_status(
+                self._set_running_status(
                     f"{self._skill}: switching to replacement crafting tool"
                 )
             else:
@@ -243,7 +245,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 "no fresh level 4 treasure maps visible in backpack or resources"
             )
             return
-        self._set_status("Cartography: decoding treasure map")
+        self._set_running_status("Cartography: decoding treasure map")
         index = journal.high_index()
         self._decoding_map = item
         UseObject(item)
@@ -345,7 +347,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         )
         if self._skill == "Cooking" and recipe:
             if self._prepare_cooking_resources(recipe):
-                self._set_status(f"Cooking: fish supplies ready; retrying {name}")
+                self._set_running_status(
+                    f"Cooking: fish supplies ready; retrying {name}"
+                )
             return
         if not self._resource_container_id:
             self._stop_crafting(
@@ -376,7 +380,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         if self._stop_event.is_set():
             return
         if moved:
-            self._set_status(f"{self._skill}: resources retrieved; retrying {name}")
+            self._set_running_status(
+                f"{self._skill}: resources retrieved; retrying {name}"
+            )
         else:
             self._stop_crafting(f"out of resources for {name}; trainer stopped")
 
@@ -407,7 +413,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         active = mana < maximum and character.meditating()
         if mana < maximum and (self._recovering_mana or mana < cost or active):
             self._recovering_mana = True
-            self._set_status(f"Inscription: recovering mana ({mana}/{maximum})")
+            self._set_running_status(
+                f"Inscription: recovering mana ({mana}/{maximum})"
+            )
             now = monotonic()
             if not active and now >= self._next_meditation and self._can_act():
                 UseSkill("Meditation")
@@ -668,7 +676,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 recipe=recipe_name,
                 skill_value=self._effective,
             )
-            self._set_status(f"{self._skill}: crafting {recipe_name}")
+            self._set_running_status(f"{self._skill}: crafting {recipe_name}")
             category = gumps.snapshot(gump_idx + 1)
             if not gumps.click(gump_idx, recipe.category_button, self._stop_event):
                 return
@@ -738,7 +746,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
             self._craft_stats.record_result("blocked", output_types)
             self._submitted_at = None
             if self._deposit_if_needed(force=True):
-                self._set_status(
+                self._set_running_status(
                     f"{self._skill}: backpack full; crafted items deposited; retrying"
                 )
             return

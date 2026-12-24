@@ -1,5 +1,7 @@
 """ServUO checks that can reject a cast before it rolls for skill gain."""
 
+from __future__ import annotations
+
 from stealth import (
     GetDistance,
     Hidden,

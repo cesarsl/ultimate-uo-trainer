@@ -53,7 +53,7 @@ class SpellCasterTrainer(BaseSkillTrainer):
         name = spell.name
         now = monotonic()
         if name == "Gift of Renewal" and any(
-            buff.get("ClilocID1") == 1031602 for buff in GetBuffBarInfo()
+            buff.get("ClilocID1") == 1031602 for buff in GetBuffBarInfo() or ()
         ):
             # ServUO starts a further 60-second lockout when the buff ends.
             self._ready_at[name] = now + 60 + self._wait_time
@@ -116,7 +116,7 @@ class SpellCasterTrainer(BaseSkillTrainer):
             passive = needs_weapon(spell)
             action = "waiting for mana" if passive else "meditating"
             self._status = f"{self._skill}: {action} ({current_mana}/{maximum} mana)"
-            self._set_status(self._status)
+            self._set_running_status(self._status)
             # Using Meditation again would break an active trance.
             if not passive and not character.meditating():
                 UseSkill("Meditation")

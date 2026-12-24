@@ -1,5 +1,7 @@
 """Item rotation for Imbuing, whose skill checks stop after 20 imbues per item."""
 
+from __future__ import annotations
+
 import math
 import re
 from dataclasses import dataclass, replace
@@ -304,7 +306,7 @@ class ItemRotation(BulkUnravel):
             message = f"{name} {value:g}% on {item}, about {chance:.0f}% success"
         else:
             message = "repeating your last property"
-        self._set_status(
+        self._set_running_status(
             f"Imbuing: {message} · {used}/{IMBUES_PER_ITEM} imbues done"
         )
 
@@ -369,7 +371,9 @@ class ItemRotation(BulkUnravel):
         if self._stop_event.is_set():
             return
         if moved:
-            self._set_status("Imbuing: materials restocked; trying the imbue again")
+            self._set_running_status(
+                "Imbuing: materials restocked; trying the imbue again"
+            )
         else:
             self._stop_crafting("out of materials for the active Imbuing tier")
 
@@ -462,7 +466,7 @@ class ItemRotation(BulkUnravel):
         lines = gumps.text_lines(index)
         values = parse_imbuing_confirmation(lines)
         if values is None:
-            self._set_status(
+            self._set_running_status(
                 "Imbuing: waiting for the success chance and value on the "
                 "confirmation menu"
             )
@@ -501,7 +505,7 @@ class ItemRotation(BulkUnravel):
                     f"changing the {item_label}'s next Hit Dispel value "
                     f"from {intensity:g}% to {target}%"
                 )
-            self._set_status(f"Imbuing: {message}{progress}")
+            self._set_running_status(f"Imbuing: {message}{progress}")
         else:
             target = None
             attached = _tooltip_value(item_serial, _REFLECT_TOOLTIP_CLILOC)
@@ -525,7 +529,7 @@ class ItemRotation(BulkUnravel):
                     f"; {direction} the value to reach "
                     f"{TARGET_CHANCE_MIN:g}–{TARGET_CHANCE_MAX:g}%"
                 )
-            self._set_status(f"Imbuing: {message}{progress}")
+            self._set_running_status(f"Imbuing: {message}{progress}")
         if button is not None and button != IMBUE_ITEM_BUTTON:
             at_upper_limit = target is None and (
                 button
@@ -712,7 +716,7 @@ class ItemRotation(BulkUnravel):
                 return
             if not self._configuration_item and tier.full_resists:
                 self._plates_missing = True
-                self._set_status(
+                self._set_running_status(
                     f"Imbuing: no {tier.item_name} is visible; using a dagger, "
                     "which gains more slowly"
                 )
@@ -725,7 +729,7 @@ class ItemRotation(BulkUnravel):
                 return
             if not item:
                 label = self._item_label(self._configuration_item, tier)
-                self._set_status(
+                self._set_running_status(
                     f"Imbuing: opening the {tier.property_name} menu "
                     f"for a fresh {label}"
                 )
@@ -819,7 +823,7 @@ class ItemRotation(BulkUnravel):
         if tier and not finished and self._needs_retuning():
             if self._watchdog_stopped():
                 return
-            self._set_status(
+            self._set_running_status(
                 f"Imbuing: skill rose, so success passed {TARGET_CHANCE_MAX:g}%; "
                 f"raising {tier.property_name}"
             )

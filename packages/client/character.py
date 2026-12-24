@@ -1,5 +1,7 @@
 """Character and skill readings shared by trainers and the GUI."""
 
+from __future__ import annotations
+
 from typing import NamedTuple
 
 from stealth import (
@@ -188,7 +190,7 @@ def meditating() -> bool:
     """Check ServUO's ActiveMeditation buff without relying on translated text."""
     return any(
         buff.get("Attribute_ID") == 0x3F5 or buff.get("ClilocID1") == 1075657
-        for buff in GetBuffBarInfo()
+        for buff in GetBuffBarInfo() or ()
     )
 
 
