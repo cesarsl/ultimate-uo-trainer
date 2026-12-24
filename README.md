@@ -56,7 +56,8 @@ bonus drops (bark, fungi, switches, plants, amber) gained this session. The cont
 you carry). Coloured logs need 65 (oak), 80 (ash), 95 (yew) or 100 (heartwood,
 bloodwood, frostwood) Carpentry or Lumberjacking to be cut; otherwise they are
 deposited as logs. A manual Stop never walks, and deposits only if the
-container is already within 2 tiles.
+container is already within 2 tiles. When a tool breaks and you carry no other,
+the trainer takes a spare from the output container.
 
 ## Mining
 
