@@ -12,8 +12,8 @@ from stealth import (
     GetGumpButtonsDescription,
     GetGumpFullLines,
     GetGumpID,
-    GetGumpSerial,
     GetGumpsCount,
+    GetGumpSerial,
 )
 
 
@@ -25,21 +25,24 @@ def say(message: str) -> None:
 
 def main() -> None:
     """Print full text and button summaries for every currently open gump."""
-    count = int(GetGumpsCount())
-    if not count:
-        say("No gumps are open. Open an Imbuing page and run this again.")
-        return
+    try:
+        count = int(GetGumpsCount())
+        if not count:
+            say("No gumps are open. Open an Imbuing page and run this again.")
+            return
 
-    for index in range(count):
-        say(
-            f"--- gump index={index} id=0x{int(GetGumpID(index)):X} "
-            f"serial=0x{int(GetGumpSerial(index)):X} ---"
-        )
-        for line in GetGumpFullLines(index) or ():
-            say(str(line))
-        say("--- buttons (return values) ---")
-        for line in GetGumpButtonsDescription(index) or ():
-            say(str(line))
+        for index in range(count):
+            say(
+                f"--- gump index={index} id=0x{int(GetGumpID(index)):X} "
+                f"serial=0x{int(GetGumpSerial(index)):X} ---"
+            )
+            for line in GetGumpFullLines(index) or ():
+                say(str(line))
+            say("--- buttons (return values) ---")
+            for line in GetGumpButtonsDescription(index) or ():
+                say(str(line))
+    except ConnectionError:
+        print("Stopped: client disconnected.", flush=True)
 
 
 if __name__ == "__main__":

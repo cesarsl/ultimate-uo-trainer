@@ -13,9 +13,7 @@ from servuo_crafting_export import (
     _literal,
     _mask_comments,
     _matching,
-    _split_arguments,
 )
-
 
 _CLASS_PATTERN = re.compile(
     r"\bclass\s+(\w+)\s*(?:<[^>]+>)?\s*(?::\s*([^\{\n]+))?\s*\{"
@@ -462,7 +460,6 @@ def _trainer_item_references(source_root, project_root, crafting_catalog):
         source_skill = system.get("main_skill") or system_name
         trainer = app_skill_names.get(source_skill, source_skill)
         for recipe in system.get("recipes", []):
-            item_class = recipe.get("item_class")
             output_id = recipe.get("output_item_id")
             if isinstance(output_id, int) and output_id > 0:
                 add(output_id, trainer, "craft_output")

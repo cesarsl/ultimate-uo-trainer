@@ -105,3 +105,19 @@ class ClilocExtractorTests(unittest.TestCase):
             capture(client, [0x40000001], [])
 
         client.GetTooltipRec.assert_not_called()
+
+    def test_container_scan_includes_first_match_and_propagates_disconnect(self):
+        """Include single FindTypeEx match and do not swallow ConnectionError."""
+        from scripts.cliloc_extractor import _container_items
+
+        client = Mock()
+        client.IsContainer.return_value = True
+        client.FindTypeEx.return_value = 0x40000009
+        client.GetFindedList.return_value = []
+        self.assertEqual(_container_items(client, 0xCAFE), [0x40000009])
+
+        client.GetType.return_value = 0x0B5E
+        client.GetTooltipRec.return_value = [{"Cliloc_ID": 1022910}]
+        client.GetClilocByID.side_effect = ConnectionError("lost socket")
+        with self.assertRaises(ConnectionError):
+            capture(client, [0x40000009], [])

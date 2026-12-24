@@ -45,7 +45,7 @@ class Item:
                 ).title()
                 if len(prop_params) == 2:
                     self.type = prop_params[0]
-            elif cliloc_id == "1072789" and prop_params:
+            elif cliloc_id in ("1072788", "1072789") and prop_params:
                 self.weight = prop_params[0]
             elif cliloc_id == "1062613" and prop_params:
                 self.engraving = prop_params[0]

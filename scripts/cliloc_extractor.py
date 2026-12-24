@@ -79,6 +79,8 @@ def capture(client, serials, cliloc_ids, *, skip_missing=False):
         key = str(cliloc_id)
         try:
             clilocs[key] = client.GetClilocByID(cliloc_id, []) or None
+        except ConnectionError:
+            raise
         except (AttributeError, OSError, RuntimeError, TypeError, ValueError) as exc:
             clilocs[key] = None
             lookup_warnings[key] = str(exc)
@@ -94,9 +96,11 @@ def _container_items(client, serial):
     if not client.IsContainer(serial):
         raise ValueError(f"0x{serial:08X} is not a container.")
     # Wildcard type and hue. Stealth searches only items it already knows about.
-    if not client.FindTypeEx(0xFFFF, 0xFFFF, serial, True):
+    first = client.FindTypeEx(0xFFFF, 0xFFFF, serial, True)
+    if not first:
         return []
-    return [int(item) for item in (client.GetFindedList() or []) if item]
+    found = [int(first), *(int(item) for item in (client.GetFindedList() or ()) if item)]
+    return list(dict.fromkeys(found))
 
 
 def load_cliloc_file(path: Path, cliloc_ids=None):
@@ -133,7 +137,7 @@ def load_cliloc_ids(path: Path):
         data = json.load(source)
     ids = data.get("cliloc_ids") if isinstance(data, Mapping) else None
     if not isinstance(ids, list):
-        raise ValueError("JSON must contain a cliloc_ids array.")
+        raise TypeError("JSON must contain a cliloc_ids array.")
     normalized = set()
     for value in ids:
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -208,7 +212,7 @@ def main(argv=None):
 
     try:
         cliloc_ids = load_cliloc_ids(args.cliloc_ids_json) if args.cliloc_ids_json else []
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
+    except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
         parser.error(f"Could not read Cliloc IDs: {exc}")
     if args.cliloc_ids_json and not cliloc_ids:
         parser.error(f"No Cliloc IDs found in {args.cliloc_ids_json}.")
