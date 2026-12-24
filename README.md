@@ -225,6 +225,8 @@ you above the last supported bracket before your base skill reaches cap.
 Magery opens with Reactive Armor below 10, switches to Bless at 10 and
 Greater Heal at 45, then uses higher circles through 120. A human's 20-point
 racial floor skips the first bracket. The trainer meditates when mana runs low.
+Where the spell or move needs your weapon in hand, it waits for passive mana
+regeneration, because active Meditation can move the weapon to your backpack.
 
 **Check Setup before starting.** Several spells deal area damage. Noble
 Sacrifice can leave you at 1 HP. Bushido and Ninjitsu require combat in their

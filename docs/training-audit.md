@@ -1,6 +1,6 @@
 # ServUO training bracket audit
 
-**All 91 displayed brackets fit their gain windows.** The original audit
+**All 90 displayed brackets fit their gain windows.** The original audit
 found gaps in 18 of 37 spell or combat move brackets across seven skills.
 The revised plans cover their declared intervals. A valid range still needs
 a valid action, the right supplies and available skill points.
@@ -47,7 +47,7 @@ per-action comparison, run the audit with `--all`.
 | Skill | Coverage | Setup and behavior |
 |---|---|---|
 | Bushido | 25–120 | Confidence, Counter Attack at 60, Evasion at 75, Lightning Strike at 95. Equip a shield or weapon at 60. Armed Evasion needs 50 base weapon skill and waits at least 22 seconds between attempts. Lightning Strike requires melee hits. |
-| Chivalry | 5–115 | Remove Curse on self, Divine Fury at 35, Enemy of One at 60, Holy Light at 70, Noble Sacrifice at 105. Bring tithing points. Holy Light deals area damage. Noble Sacrifice can reduce HP, stamina and mana to 1. No standard spell reaches 120. |
+| Chivalry | 5–115 | Remove Curse on self, Divine Fury at 35, Holy Light at 70, Noble Sacrifice at 105. Bring tithing points. Holy Light deals area damage. Noble Sacrifice can reduce HP, stamina and mana to 1. No standard spell reaches 120. |
 | Magery | 0–120 | Reactive Armor, Bless at 10, Greater Heal at 45, Magic Reflection at 60, Invisibility at 75, Mass Dispel at 85, Air Elemental at 100. Mass Dispel affects nearby summons. Air Elemental needs two follower slots. The trainer waits for temporary summons to expire. |
 | Mysticism | 0–120 | Healing Stone, Sleep at 15, Stone Form at 30, Cleansing Winds at 55, Nether Cyclone at 85. Sleep targets you with a delay between attempts. Nether Cyclone deals area damage around you. |
 | Necromancy | 0–120 | Equip a weapon for Curse Weapon. Wraith Form at 40 avoids self-damage from Pain Spike and the casting restriction of Horrific Beast. Wither at 60 deals area damage. Lich Form at 90 drains HP. Vampiric Embrace starts at 100. |

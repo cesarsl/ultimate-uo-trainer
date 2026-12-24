@@ -886,7 +886,7 @@
     {
       "skill": "Chivalry",
       "name": "Divine Fury",
-      "trainer_max_skill": 60.0,
+      "trainer_max_skill": 70.0,
       "self_target": false,
       "trainer_source": "packages/spellcasting/plans.py",
       "trainer_mana_cost": 15,
@@ -904,30 +904,6 @@
         "source": {
           "file": "Scripts/Spells/Chivalry/DivineFury.cs",
           "line": 6
-        }
-      }
-    },
-    {
-      "skill": "Chivalry",
-      "name": "Enemy of One",
-      "trainer_max_skill": 70.0,
-      "self_target": false,
-      "trainer_source": "packages/spellcasting/plans.py",
-      "trainer_mana_cost": 20,
-      "servuo": {
-        "name": "Enemy of One",
-        "kind": "spell",
-        "class": "EnemyOfOneSpell",
-        "base_class": "PaladinSpell",
-        "circle": null,
-        "required_skill": 45.0,
-        "required_mana": 20,
-        "required_tithing": 10,
-        "mantra_cliloc_id": 1060723,
-        "reagents": [],
-        "source": {
-          "file": "Scripts/Spells/Chivalry/EnemyOfOne.cs",
-          "line": 7
         }
       }
     },
@@ -103736,7 +103712,6 @@
     1060141,
     1060206,
     1060722,
-    1060723,
     1060724,
     1060725,
     1060726,
