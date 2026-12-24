@@ -14,7 +14,10 @@ from stealth import (
     ClientPrint,
     ClientRequestObjectTarget,
     ClientTargetResponse,
+    Connected,
     IsContainer,
+    Self,
+    ShardName,
     TargetToObject,
     UOSay,
     Wait,
@@ -39,6 +42,14 @@ def say(message: str) -> None:
     ClientPrint(message)
 
 
+def character_identity() -> tuple[str, int] | None:
+    """Return the active (shard, serial), or None when disconnected."""
+    if not Connected():
+        return None
+    shard, serial = ShardName(), int(Self() or 0)
+    return (shard, serial) if shard and serial else None
+
+
 def choose_container() -> int:
     """Return the container the player targets, or zero."""
     say("Target the container to stock with Imbuing supplies.")
@@ -59,27 +70,56 @@ def add_to_container(item: str, container: int) -> bool:
     return True
 
 
-def main() -> None:
+def _run() -> None:
     """Issue the GM commands that grant the Imbuing supplies."""
+    identity = character_identity()
+    if identity is None:
+        say("Connect to a character before running this script.")
+        return
+
     container = choose_container()
+    if character_identity() != identity:
+        say("Character changed or disconnected. Nothing was added.")
+        return
     if not container or not IsContainer(container):
         say("No container was selected. Nothing was added.")
         return
+
     for item in BACKPACK_ITEMS:
+        if character_identity() != identity:
+            say("Stopped: character changed or disconnected.")
+            return
         UOSay(f"[Self AddToPack {item}")
         Wait(500)
     for number, item in enumerate(CONTAINER_ITEMS, 1):
+        if character_identity() != identity:
+            say("Stopped: character changed or disconnected.")
+            return
+        if not IsContainer(container):
+            say("Stopped: target container is no longer available.")
+            return
         if not add_to_container(item, container):
             say(f"No target cursor for '{item}'; stopped. Check the journal.")
             return
         if number % 25 == 0:
             say(f"{number} of {len(CONTAINER_ITEMS)} supplies sent.")
+    if character_identity() != identity:
+        say("Stopped: character changed or disconnected.")
+        return
     say(
         "Supplies sent; check the journal for command errors. If you have not "
         "imbued since the server started, imbue the backpack Dagger once with "
         "minimum Damage Increase at a Soulforge. Then select this container with "
         "Pick Resources."
     )
+
+
+def main() -> None:
+    """Run GM Imbuing supply helper, reporting disconnects cleanly."""
+    try:
+        _run()
+    except ConnectionError:
+        print("Stopped: client disconnected.", flush=True)
 
 
 if __name__ == "__main__":

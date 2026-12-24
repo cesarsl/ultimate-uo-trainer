@@ -14,6 +14,7 @@ from stealth import (
     ClientPrint,
     ClientRequestObjectTarget,
     ClientTargetResponse,
+    Connected,
     FindTypeEx,
     GetFindedList,
     GetName,
@@ -22,9 +23,10 @@ from stealth import (
     IsContainer,
     MoveItem,
     ObjAtLayer,
+    Self,
+    ShardName,
     WaitForClientTargetResponse,
 )
-
 
 ANY = 0xFFFF
 STALE_ITEM = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
@@ -36,10 +38,21 @@ def say(message: str) -> None:
     ClientPrint(message)
 
 
+def character_identity() -> tuple[str, int] | None:
+    """Return the active (shard, serial), or None when disconnected."""
+    if not Connected():
+        return None
+    shard, serial = ShardName(), int(Self() or 0)
+    return (shard, serial) if shard and serial else None
+
+
 def items_in(container: int) -> tuple[int, ...]:
     """Snapshot every item nested in a container."""
-    FindTypeEx(ANY, ANY, container, True)
-    return tuple(dict.fromkeys(int(item) for item in (GetFindedList() or ()) if item))
+    first = FindTypeEx(ANY, ANY, container, True)
+    found = list(GetFindedList() or ())
+    if first:
+        found.insert(0, first)
+    return tuple(dict.fromkeys(int(item) for item in found if item))
 
 
 def depth_in_bank(serial: int, bank: int) -> int:
@@ -53,6 +66,8 @@ def depth_in_bank(serial: int, bank: int) -> int:
             depth += 1
             parent = int(GetParent(parent) or 0)
         return depth if parent == bank else -1
+    except ConnectionError:
+        raise
     except STALE_ITEM:
         return -1
 
@@ -71,6 +86,8 @@ def verify_left_bank(serial: int, bank: int) -> bool:
     for _ in range(10):
         try:
             parent = int(GetParent(serial) or 0)
+        except ConnectionError:
+            raise
         except STALE_ITEM:
             return True
         if not parent:
@@ -81,14 +98,22 @@ def verify_left_bank(serial: int, bank: int) -> bool:
     return False
 
 
-def main() -> None:
+def _run() -> None:
     """Preview, confirm by retargeting, then empty the currently open bank."""
+    identity = character_identity()
+    if identity is None:
+        say("Connect to a character before running this script.")
+        return
+
     bank = int(ObjAtLayer(BankLayer()) or 0)
     if not bank or not IsContainer(bank):
         say("Open your bank box first, then run this script again.")
         return
 
     trash = choose_container("Target the trash container for the bank contents.")
+    if character_identity() != identity:
+        say("Character changed or disconnected. Nothing moved.")
+        return
     if not trash or not IsContainer(trash):
         say("No container was selected. Nothing moved.")
         return
@@ -105,6 +130,8 @@ def main() -> None:
     for serial in serials:
         try:
             units += max(1, int(GetQuantity(serial)))
+        except ConnectionError:
+            raise
         except STALE_ITEM:
             continue
     bank_name = GetName(bank) or "Bank Box"
@@ -118,30 +145,59 @@ def main() -> None:
     confirm = choose_container(
         f"To confirm, target the same {trash_name} again. Anything else cancels."
     )
+    if character_identity() != identity:
+        say("Character changed or disconnected. Nothing moved.")
+        return
     if confirm != trash:
         say("Confirmation did not match. Nothing moved.")
         return
+    if not IsContainer(trash) or trash == bank or depth_in_bank(trash, bank) >= 0:
+        say("The destination container is no longer available. Nothing moved.")
+        return
 
-    ordered = sorted(
-        (serial for serial in serials if depth_in_bank(serial, bank) >= 0),
-        key=lambda serial: depth_in_bank(serial, bank),
-        reverse=True,
-    )
+    depths = {
+        serial: depth
+        for serial in serials
+        if (depth := depth_in_bank(serial, bank)) >= 0
+    }
+    ordered = sorted(depths, key=depths.__getitem__, reverse=True)
     moved = 0
     failed = []
     for serial in ordered:
+        if character_identity() != identity:
+            say(
+                f"Stopped after {moved} moved: character changed or disconnected."
+            )
+            return
+        if not IsContainer(trash):
+            say(
+                f"Stopped after {moved} moved: destination container is unavailable."
+            )
+            return
+        if depth_in_bank(serial, bank) < 0:
+            continue
         try:
             if not MoveItem(serial, 0, trash, 0, 0, 0):
                 failed.append(serial)
                 continue
+        except ConnectionError:
+            raise
         except STALE_ITEM:
             # A previous container move may already have removed its contents.
             continue
         if verify_left_bank(serial, bank):
+            if character_identity() != identity:
+                say(
+                    f"Stopped after {moved} moved: character changed or disconnected."
+                )
+                return
             moved += 1
         else:
             failed.append(serial)
 
+    if character_identity() != identity:
+        say(f"Stopped after {moved} moved: character changed or disconnected.")
+        return
     remaining = items_in(bank)
     if remaining:
         say(
@@ -150,6 +206,14 @@ def main() -> None:
         )
     else:
         say(f"Bank emptied: {moved} items moved or deleted; {len(failed)} unverified.")
+
+
+def main() -> None:
+    """Run bank cleanup, reporting disconnects without a traceback."""
+    try:
+        _run()
+    except ConnectionError:
+        print("Stopped: client disconnected.", flush=True)
 
 
 if __name__ == "__main__":

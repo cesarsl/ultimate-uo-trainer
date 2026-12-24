@@ -13,14 +13,16 @@ from stealth import (
     ClientPrint,
     ClientRequestObjectTarget,
     ClientTargetResponse,
+    Connected,
     IsContainer,
+    Self,
+    ShardName,
     TargetToObject,
     UOSay,
     Wait,
-    WaitForTarget,
     WaitForClientTargetResponse,
+    WaitForTarget,
 )
-
 
 FULL_RESISTS = 1
 PLATE_COUNT = 50
@@ -38,6 +40,14 @@ def say(message: str) -> None:
     """Show status in the Stealth journal and script output."""
     print(message, flush=True)
     ClientPrint(message)
+
+
+def character_identity() -> tuple[str, int] | None:
+    """Return the active (shard, serial), or None when disconnected."""
+    if not Connected():
+        return None
+    shard, serial = ShardName(), int(Self() or 0)
+    return (shard, serial) if shard and serial else None
 
 
 def choose_container() -> int:
@@ -60,20 +70,45 @@ def add_to_container(item: str, container: int) -> bool:
     return True
 
 
-def main() -> None:
+def _run() -> None:
     """Issue the GM commands that add the plates and their ingredients."""
+    identity = character_identity()
+    if identity is None:
+        say("Connect to a character before running this script.")
+        return
+
     container = choose_container()
+    if character_identity() != identity:
+        say("Character changed or disconnected. Nothing was added.")
+        return
     if not container or not IsContainer(container):
         say("No container was selected. Nothing was added.")
         return
 
     for number, item in enumerate(SUPPLIES, 1):
+        if character_identity() != identity:
+            say("Stopped: character changed or disconnected.")
+            return
+        if not IsContainer(container):
+            say("Stopped: target container is no longer available.")
+            return
         if not add_to_container(item, container):
             say(f"No target cursor for '{item}'; stopped. Check the journal.")
             return
         if number % 10 == 0:
             say(f"{number} of {len(SUPPLIES)} supplies sent.")
+    if character_identity() != identity:
+        say("Stopped: character changed or disconnected.")
+        return
     say("Plates sent; check the journal for GM command errors.")
+
+
+def main() -> None:
+    """Run GM Jingasa stocking helper, reporting disconnects cleanly."""
+    try:
+        _run()
+    except ConnectionError:
+        print("Stopped: client disconnected.", flush=True)
 
 
 if __name__ == "__main__":
