@@ -37,6 +37,8 @@ class LumberjackingTests(TrainerTestCase):
         self._patch("packages.client.character.weight", lambda: 0)
         self._patch("packages.client.character.max_weight", lambda: 400)
         self._patch("packages.client.inventory.find_ids", lambda *a, **k: [])
+        # The axe in use is already in hand unless a test says otherwise.
+        self._patch("packages.gathering.equipped", lambda _t: self.trainer._tool_id)
         self._backpack({})
 
     def _patch(self, target, new):
@@ -218,7 +220,15 @@ class LumberjackingTests(TrainerTestCase):
         self.trainer._container_position = (101, 200, 0)
         self.trainer._stop_event.wait = lambda _s: self.trainer._stop_event.is_set()
         self.spares, held, moves = list(spares), [], []
-        self._patch("packages.gathering.equipped", lambda _types: 0)
+        hand = []
+        self._patch(
+            "packages.gathering.equipped",
+            lambda _types: hand[0] if hand and hand[0] in held else 0,
+        )
+        self._patch("packages.gathering.ObjAtLayer", lambda _layer: 0)
+        self.stealth_mock.Equip.side_effect = lambda _layer, serial: (
+            hand.clear() or hand.append(serial) or True
+        )
 
         def find(_types, *, container=None, exclude=()):
             """Search the container, or else the backpack."""
@@ -344,6 +354,118 @@ class LumberjackingTests(TrainerTestCase):
         self.assertFalse(moves)
         self.assertFalse(self._used())
         self.assertIn("no tool found", self._status())
+
+    def _hands(self, *items, equips=True):
+        """Start with the axe in the backpack and ``items`` in the hands."""
+        self.trainer._stop_event.wait = lambda _s: False
+        hands = dict(zip((1, 2), items))
+        order, parents = [], {}
+        self._patch("packages.gathering.ObjAtLayer", lambda layer: hands.get(layer, 0))
+        self._patch(
+            "packages.gathering.equipped",
+            lambda _types: next((s for s in hands.values() if s == 0x88888), 0),
+        )
+        self._patch("packages.client.inventory.GetParent", lambda s: parents.get(s, 0))
+
+        def move(serial, _count, destination, *_args):
+            """Move an item out of the hands."""
+            order.append(("stow", serial, destination))
+            parents[serial] = destination
+            for layer, item in list(hands.items()):
+                if item == serial:
+                    del hands[layer]
+            return True
+
+        def equip(_layer, serial):
+            """Put the item in hand unless the server refuses."""
+            order.append(("equip", serial))
+            if equips:
+                hands[2] = serial
+            return True
+
+        self.stealth_mock.MoveItem.side_effect = move
+        self.stealth_mock.Equip.side_effect = equip
+        self.stealth_mock.UseObject.side_effect = lambda s: order.append(("use", s))
+        self.addCleanup(setattr, self.stealth_mock.UseObject, "side_effect", None)
+        return hands, order
+
+    def test_backpack_axe_is_equipped_before_chopping(self):
+        """The axe goes into the hand, and the event says so."""
+        _, order = self._hands()
+        log = self._patch("packages.gathering.log_event", MagicMock())
+        self.trainer.perform_skill()
+        self.assertEqual(order, [("equip", 0x88888), ("use", 0x88888)])
+        self.assertEqual(log.call_args_list[0].args[0], "gather.tool_equipped")
+
+    def test_held_items_are_stowed_before_equipping(self):
+        """Both hands are emptied into the backpack, never onto the ground."""
+        _, order = self._hands(0x701, 0x702)
+        self.trainer.perform_skill()
+        self.assertEqual(
+            order,
+            [
+                ("stow", 0x701, 0xAAAA),
+                ("stow", 0x702, 0xAAAA),
+                ("equip", 0x88888),
+                ("use", 0x88888),
+            ],
+        )
+
+    def test_unconfirmed_stow_stops_before_equipping(self):
+        """An item that stays in hand means no equip and no chop."""
+        self._hands(0x701)
+        self.stealth_mock.MoveItem.side_effect = None
+        self.stealth_mock.MoveItem.return_value = False
+        self.trainer.perform_skill()
+        self.stealth_mock.Equip.assert_not_called()
+        self.stealth_mock.UseObject.assert_not_called()
+
+    def test_failed_equip_waits_warns_once_and_recovers(self):
+        """No chop or repeated request until a retry is due or the axe is held."""
+        clock = [1000.0]
+        self._patch("packages.gathering.monotonic", lambda: clock[0])
+        hands, order = self._hands(equips=False)
+        with self.assertLogs("stealth_scripts.uuot", "WARNING") as logs:
+            self._ticks()
+        self.assertEqual(len(logs.output), 1)
+        self.assertEqual(order, [("equip", 0x88888)])
+        self.assertIn("axe not equipped", self._status())
+        clock[0] += 61
+        self._ticks()
+        self.assertEqual(order, [("equip", 0x88888)] * 2)
+        hands[2] = 0x88888
+        self.trainer.perform_skill()
+        self.assertEqual(order[-1], ("use", 0x88888))
+
+    def test_held_axe_is_preferred(self):
+        """An axe the player holds replaces the remembered backpack one."""
+        self._patch("packages.gathering.equipped", lambda _types: 0x999)
+        self.trainer.perform_skill()
+        self.assertEqual(self._used(), [0x999])
+        self.stealth_mock.Equip.assert_not_called()
+
+    def test_server_refusal_is_not_unconfirmed(self):
+        """The must-be-equipped message counts as a refused attempt."""
+        self._chop_with("The axe must be equipped for any serious wood chopping.")
+        self.assertEqual(self.trainer._attempt_counts, {"refused": 1})
+
+    def test_spare_tool_is_equipped(self):
+        """A spare fetched into the backpack is put in hand before use."""
+        self._without_tool()
+        self._ticks(2)
+        self.stealth_mock.Equip.assert_called_once_with(1, 0x222)
+        self.assertEqual(self._used(), [0x500, 0x222])
+
+    def test_other_tools_are_never_equipped(self):
+        """Pickaxes and fishing poles work from the backpack."""
+        from packages.fishing import Fishing
+        from packages.mining import Mining
+
+        for cls in (Mining, Fishing):
+            with self.subTest(cls=cls.__name__):
+                self.assertTrue(cls(self.window)._equip_tool())
+        self.stealth_mock.Equip.assert_not_called()
+        self.stealth_mock.MoveItem.assert_not_called()
 
     def test_tools_are_never_deposited(self):
         """No gathering tool counts as haul for its trainer."""

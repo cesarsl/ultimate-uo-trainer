@@ -84,7 +84,8 @@ class TargetingTests(TrainerTestCase):
             with self.subTest(skill=cls.__name__):
                 trainer = cls(_make_mock_window()[0])
 
-                self._stop_at_cursor(trainer, trainer.perform_skill)
+                with patch("packages.gathering.equipped", return_value=0x88888):
+                    self._stop_at_cursor(trainer, trainer.perform_skill)
                 client.TargetToObject.assert_not_called()
                 client.TargetToXYZ.assert_not_called()
                 client.WaitTargetTile.assert_not_called()

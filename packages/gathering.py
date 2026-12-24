@@ -7,6 +7,7 @@ from typing import ClassVar
 from stealth import (
     Backpack,
     CancelTarget,
+    Equip,
     GetColor,
     GetParent,
     GetStaticTilesArray,
@@ -15,6 +16,9 @@ from stealth import (
     GetY,
     GetZ,
     IsContainer,
+    LhandLayer,
+    ObjAtLayer,
+    RhandLayer,
     Self,
     TargetToTile,
     TargetToXYZ,
@@ -36,6 +40,7 @@ _OUTCOMES = (
     ("empty", ((500493, "not enough wood"),)),
     ("too_far", ((500446, "that is too far away"),)),
     ("cannot", ((500489, "can't use an axe on that"),)),
+    ("unequipped", ((500487, "axe must be equipped"),)),
     (
         "success",
         (
@@ -91,6 +96,7 @@ class WalkingGatherer(BaseSkillTrainer):
     _USES_OUTPUT_CONTAINER = True
     _USES_WALK_RADIUS = True
     _TOOL_TYPES = ()
+    _REQUIRES_EQUIPPED_TOOL = False
     _SPOT_NAME = "spot"
     _HARVEST_STATUS = "gathering"
     _BANK_SIZE = (1, 1)
@@ -107,11 +113,14 @@ class WalkingGatherer(BaseSkillTrainer):
     _RETRY_SECONDS = 120  # Shortest rest of an empty bank.
     _MAX_UNREACHABLE = 3
     _RESULT_POLLS = 20  # 0.2 s each
+    _EQUIP_POLLS = 7  # 0.3 s each
+    _EQUIP_RETRY_SECONDS = 60
     _MAX_SILENT_TICKS = 3
 
     def __init__(self, window, skill_name: str, wait_time: float = 2.0) -> None:
         super().__init__(window, skill_name=skill_name, wait_time=wait_time)
         self._tool_id = 0
+        self._equip_retry_at = 0.0
         self._output_container_id = 0
         self._walk_radius = 20
         self._home = None
@@ -256,6 +265,8 @@ class WalkingGatherer(BaseSkillTrainer):
         if self._needs_unload():
             self._unload()
             return
+        if not self._equip_tool():
+            return
         spot = self._next_spot()
         if spot is not None and self._approach(spot):
             self._harvest(spot)
@@ -285,6 +296,63 @@ class WalkingGatherer(BaseSkillTrainer):
             tool = 0
         self._tool_id = tool or self._find_tool()
         return self._tool_id
+
+    def _equip_tool(self) -> bool:
+        """Have the tool in hand if this skill needs it, preferring one held."""
+        if not self._REQUIRES_EQUIPPED_TOOL:
+            return True
+        held = equipped(self._TOOL_TYPES)
+        if held:
+            self._tool_id = held
+            self._equip_retry_at = 0.0
+            return True
+        if monotonic() >= self._equip_retry_at:
+            self._show("equipping the axe")
+            result = self._wear_tool(self._tool_id)
+            # None means it was interrupted, so it may be tried again.
+            if result is not False:
+                return bool(result)
+            self._equip_retry_at = monotonic() + self._EQUIP_RETRY_SECONDS
+        self._warn_once(
+            "could not equip the axe; equip it by hand", "axe not equipped"
+        )
+        return False
+
+    def _wear_tool(self, tool: int):
+        """Stow what the hands hold, then equip the tool and confirm it."""
+        for layer in (RhandLayer(), LhandLayer()):
+            item = ObjAtLayer(layer)
+            if not item:
+                continue
+            if not inventory.move_stack(
+                item,
+                1,
+                Backpack(),
+                stop_event=self._stop_event,
+                can_act=self._can_walk,
+            ):
+                return False if self._can_walk() else None
+            # ServUO refuses another item lift for half a second.
+            if self._stop_event.wait(0.5):
+                return None
+        if not self._can_walk():
+            return None
+        # ServUO picks the layer from the item, not from this request.
+        if not Equip(RhandLayer(), tool):
+            return False
+        for _ in range(self._EQUIP_POLLS):
+            if self._stop_event.wait(0.3) or not self._can_walk():
+                return None
+            if equipped(self._TOOL_TYPES) == tool:
+                log_event(
+                    "gather.tool_equipped",
+                    "%s: equipped the axe",
+                    self._skill,
+                    serial=hex(tool),
+                )
+                # Let the lift delay pass before the tool is used.
+                return None if self._stop_event.wait(0.5) else True
+        return False
 
     def _fetch_spare_tool(self) -> bool:
         """Take a tool from the output container, giving up after one failed trip."""
@@ -724,6 +792,7 @@ class Lumberjacking(WalkingGatherer):
     """Walk between trees near the start, chop them and unload the wood."""
 
     _TOOL_TYPES = materials.LOG_CUTTER_TYPES
+    _REQUIRES_EQUIPPED_TOOL = True
     _SPOT_NAME = "tree"
     _HARVEST_STATUS = "chopping"
     _BANK_SIZE = (4, 3)
