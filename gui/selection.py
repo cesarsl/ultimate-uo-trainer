@@ -93,6 +93,7 @@ class ClientSelection:
         self._containers = (self.resources, self.output)
         self._load_character(character.identity())
         window.bind_pick_target(self.pick)
+        window.bind_clear_container("pick_target", self.clear_target)
         window.bind_resource_container(lambda: self.pick(self.resources))
         window.bind_output_container(lambda: self.pick(self.output))
         window.bind_bank_resources(lambda: self.use_bank(self.resources))
@@ -123,19 +124,32 @@ class ClientSelection:
                 visible=visible, disabled=not visible, text=choice.text
             )
 
-    def _sync_character(self, skill=None) -> bool:
-        current = character.identity()
+    def mark_disconnected(self, skill=None) -> None:
+        """Clear cached character state and stale picker labels after a drop."""
+        self._load_character("")
+        self._window.Element("pick_target").Update(text="Pick Target")
+        if skill:
+            self._refresh_containers(skill)
+        else:
+            for choice in self._containers:
+                self._window.Element(choice.key).Update(text=choice.text)
+
+    def sync_character(self, skill=None, *, current: str | None = None) -> bool:
+        """Refresh character-scoped state when Stealth switches profiles."""
+        current = character.identity() if current is None else current
         if current == self.character_id:
             return False
         self._load_character(current)
         self._update_character(skill)
+        if skill and supports_target(skill):
+            self._window.Element("pick_target").Update(text="Pick Target")
         if skill and self._containers_for(skill):
             self._refresh_containers(skill)
         return True
 
     def validate_start(self, skill: str) -> bool:
         """Require a fresh Start after switching profiles."""
-        changed = self._sync_character(skill)
+        changed = self.sync_character(skill)
         if not self.character_id:
             self._status("Connect to a character before starting training.")
             return False
@@ -154,6 +168,14 @@ class ClientSelection:
                 )
                 return False
         return True
+
+    def clear_target(self) -> None:
+        """Forget the locked target and return to automatic target search."""
+        if not self._available(None) or not self.target_id:
+            return
+        self.target_id = 0
+        self._window.Element("pick_target").Update(text="Pick Target")
+        self._status("Target cleared.")
 
     def clear(self, choice: ContainerChoice) -> None:
         """Forget one saved container and leave the other intact."""
@@ -180,7 +202,7 @@ class ClientSelection:
         self.target_id = 0
         targeted = supports_target(skill)
         crafting = supports_containers(skill)
-        self._sync_character()
+        self.sync_character()
         self._window.Element("pick_target").Update(
             visible=targeted, disabled=not targeted, text="Pick Target"
         )
@@ -227,7 +249,7 @@ class ClientSelection:
                 else "Selection is not available for this skill."
             )
             return False
-        if self._sync_character(skill):
+        if self.sync_character(skill):
             self._status("Character changed. Select again.")
             return False
         if not self.character_id:
@@ -235,7 +257,15 @@ class ClientSelection:
             return False
         return True
 
-    def _set_container(self, choice: ContainerChoice, serial: int, *, bank=False):
+    def _set_container(
+        self,
+        choice: ContainerChoice,
+        serial: int,
+        *,
+        bank=False,
+        skill=None,
+        expected_char: str | None = None,
+    ):
         if not serial or not IsContainer(serial):
             self._status(
                 "Open your bank box first, then choose the bank-box option."
@@ -249,22 +279,38 @@ class ClientSelection:
         name = GetName(serial) or ("Bank Box" if bank else "Target")
         if self._closing.is_set():
             return
-        if character.identity() != self.character_id:
+        expected = self.character_id if expected_char is None else expected_char
+        current = character.identity()
+        if current != expected:
+            self.sync_character(skill, current=current)
             self._status("Character changed. Select the container again.")
             return
         choice.serial, choice.name = serial, name
         choice.reference = "bank" if bank else serial
         self._window.Element(choice.key).Update(text=choice.text)
         saved = self._settings.save_container(
-            self.character_id, choice.key, choice.reference
+            expected, choice.key, choice.reference
         )
         suffix = "" if saved else " (session only)"
         self._status(f"{choice.label} container set: {name} (0x{serial:X}){suffix}")
 
     def use_bank(self, choice: ContainerChoice) -> None:
         """Use an already open bank box for either container role."""
-        if self._available(choice, bank=True):
-            self._set_container(choice, int(ObjAtLayer(BankLayer()) or 0), bank=True)
+        if not self._available(choice, bank=True):
+            return
+        skill = self._window.get_skill_choice()
+        try:
+            self._set_container(
+                choice,
+                int(ObjAtLayer(BankLayer()) or 0),
+                bank=True,
+                skill=skill,
+                expected_char=self.character_id,
+            )
+        except ConnectionError:
+            self.mark_disconnected(skill)
+            self._update_character(skill)
+            self._status("Connect to a character before selecting.")
 
     def _lock_picker(self, locked: bool) -> None:
         lock_skill_controls(self._window, locked)
@@ -274,11 +320,15 @@ class ClientSelection:
         """Request a target or container without blocking the Tk event loop."""
         if not self._available(container):
             return
+        skill = self._window.get_skill_choice()
+        expected_char = self.character_id
         self._lock_picker(True)
         prompt = container.prompt.lower() if container else "target"
         self._status(f"Click the {prompt} in-game...")
         self.worker = threading.Thread(
-            target=self._wait_for_selection, args=(container,), daemon=True
+            target=self._wait_for_selection,
+            args=(container, skill, expected_char),
+            daemon=True,
         )
         try:
             self.worker.start()
@@ -287,7 +337,9 @@ class ClientSelection:
             self._status("Could not start target selection.")
             logger.exception("Could not start target selection.")
 
-    def _wait_for_selection(self, container) -> None:
+    def _wait_for_selection(
+        self, container, skill=None, expected_char: str | None = None
+    ) -> None:
         try:
             if self._closing.is_set():
                 return
@@ -301,14 +353,23 @@ class ClientSelection:
                 kind = "Container" if container else "Target"
                 self._status(f"{kind} selection cancelled.")
             elif container:
-                self._set_container(container, serial)
+                self._set_container(
+                    container, serial, skill=skill, expected_char=expected_char
+                )
             else:
                 name = GetName(serial) or "Target"
-                if character.identity() != self.character_id:
-                    self.target_id = 0
+                if self._closing.is_set():
+                    return
+                expected = self.character_id if expected_char is None else expected_char
+                current = character.identity()
+                if current != expected:
+                    self.sync_character(skill, current=current)
                     self._status("Character changed. Select the target again.")
-                elif not self._closing.is_set():
+                else:
                     self.target_id = serial
+                    self._window.Element("pick_target").Update(
+                        text=f"Target: {name}"
+                    )
                     self._status(f"Target locked: {name} (0x{serial:X})")
         except Exception as exc:  # noqa: BLE001
             logger.exception("Target selection failed.")

@@ -1,6 +1,7 @@
 """Persistent GUI preferences, independent of the Stealth client."""
 
 import json
+import threading
 from contextlib import suppress
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -20,6 +21,7 @@ class Settings:
 
     def __init__(self, path: Path = STATE_FILE) -> None:
         self.path = path
+        self._lock = threading.Lock()
 
     def _read(self) -> dict:
         try:
@@ -53,9 +55,10 @@ class Settings:
 
     def save_last_skill(self, choice: str) -> None:
         """Keep training available even when the project is read-only."""
-        data = self._read()
-        data["last_skill"] = choice
-        self._write(data)
+        with self._lock:
+            data = self._read()
+            data["last_skill"] = choice
+            self._write(data)
 
     def containers(self, character: str) -> dict:
         """Return valid serials and bank shortcuts for one character."""
@@ -73,20 +76,21 @@ class Settings:
         """Set one choice, or forget it when cleared."""
         if not character:
             return False
-        data = self._read()
-        profiles = data.get("containers")
-        if not isinstance(profiles, dict):
-            profiles = data["containers"] = {}
-        choices = profiles.get(character)
-        if not isinstance(choices, dict):
-            choices = profiles[character] = {}
-        if value:
-            choices[key] = value
-        else:
-            choices.pop(key, None)
-            if not choices:
-                profiles.pop(character)
-        return self._write(data)
+        with self._lock:
+            data = self._read()
+            profiles = data.get("containers")
+            if not isinstance(profiles, dict):
+                profiles = data["containers"] = {}
+            choices = profiles.get(character)
+            if not isinstance(choices, dict):
+                choices = profiles[character] = {}
+            if value:
+                choices[key] = value
+            else:
+                choices.pop(key, None)
+                if not choices:
+                    profiles.pop(character)
+            return self._write(data)
 
     def stat_limits(self, character: str) -> dict:
         """Return configured stat targets for one character."""
@@ -104,22 +108,24 @@ class Settings:
         """Save positive targets and remove unset stat limits."""
         if not character:
             return False
-        data = self._read()
-        profiles = data.get("stat_limits")
-        if not isinstance(profiles, dict):
-            profiles = data["stat_limits"] = {}
-        saved = {
-            key: value
-            for key in STAT_LIMIT_KEYS
-            if type(value := limits.get(key)) is int and 1 <= value <= MAX_STAT_VALUE
-        }
-        if saved:
-            profiles[character] = saved
-        else:
-            profiles.pop(character, None)
-            if not profiles:
-                data.pop("stat_limits", None)
-        return self._write(data)
+        with self._lock:
+            data = self._read()
+            profiles = data.get("stat_limits")
+            if not isinstance(profiles, dict):
+                profiles = data["stat_limits"] = {}
+            saved = {
+                key: value
+                for key in STAT_LIMIT_KEYS
+                if type(value := limits.get(key)) is int
+                and 1 <= value <= MAX_STAT_VALUE
+            }
+            if saved:
+                profiles[character] = saved
+            else:
+                profiles.pop(character, None)
+                if not profiles:
+                    data.pop("stat_limits", None)
+            return self._write(data)
 
     def walk_radius(self, character: str) -> int:
         """Return one character's walking radius, or the default."""
@@ -133,9 +139,10 @@ class Settings:
         """Save a valid walking radius for one character."""
         if not character or not MIN_WALK_RADIUS <= value <= MAX_WALK_RADIUS:
             return False
-        data = self._read()
-        profiles = data.get("walk_radius")
-        if not isinstance(profiles, dict):
-            profiles = data["walk_radius"] = {}
-        profiles[character] = value
-        return self._write(data)
+        with self._lock:
+            data = self._read()
+            profiles = data.get("walk_radius")
+            if not isinstance(profiles, dict):
+                profiles = data["walk_radius"] = {}
+            profiles[character] = value
+            return self._write(data)

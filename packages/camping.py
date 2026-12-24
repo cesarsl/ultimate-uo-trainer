@@ -2,7 +2,6 @@
 
 from stealth import UseObject
 
-from logger import logger
 from packages.base import BaseSkillTrainer
 from packages.client.inventory import find_type
 
@@ -19,9 +18,6 @@ class Camping(BaseSkillTrainer):
         """Execute one skill-training action."""
         kindling_id = find_type(self._KINDLING_TYPE)
         if not kindling_id:
-            logger.warning("Camping: no kindling found in backpack.")
-            self._window.Element("status_bar").Update(
-                "Camping: no kindling found in backpack"
-            )
+            self._skip("no kindling found in backpack")
             return
         UseObject(kindling_id)

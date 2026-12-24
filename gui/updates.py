@@ -38,6 +38,15 @@ class UpdateQueue:
                 break
             self._apply(*update)
 
+    def flush(self) -> None:
+        """Deliver all currently queued changes on the Tk thread immediately."""
+        while not self.closed:
+            try:
+                update = self._pending.get_nowait()
+            except Empty:
+                break
+            self._apply(*update)
+
     def close(self) -> None:
         """Stop processing updates when the window closes."""
         self.closed = True

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import tkinter as tk
 from collections.abc import Callable
 from typing import Any
@@ -25,6 +26,8 @@ class TrainerWindow:
         self.root.title(title)
         self.root.geometry(f"{size[0]}x{size[1]}")
         self._resize_pending = False
+        self._pending_lock = threading.Lock()
+        self._pending_fields = {"stat_limits": 0, "walk_radius": 0}
         configure_styles(self.root)
         self._view = TrainerWidgets(self.root)
         self._updates = UpdateQueue(self.root, self._apply_update)
@@ -48,7 +51,30 @@ class TrainerWindow:
         """Queue a widget update without accessing Tk from a worker thread."""
         self._updates.post(key, value, **kwargs)
 
+    def _adjust_pending(self, group: str, delta: int) -> None:
+        lock = getattr(self, "_pending_lock", None)
+        if lock is None:
+            lock = self._pending_lock = threading.Lock()
+        with lock:
+            counts = getattr(self, "_pending_fields", None)
+            if counts is None:
+                counts = self._pending_fields = {"stat_limits": 0, "walk_radius": 0}
+            counts[group] = max(0, counts[group] + delta)
+
+    def _has_pending(self, group: str) -> bool:
+        lock = getattr(self, "_pending_lock", None)
+        if lock is None:
+            return False
+        with lock:
+            counts = getattr(self, "_pending_fields", None)
+            return bool(counts and counts[group])
+
     def _apply_update(self, key: str, value: Any, kwargs: dict[str, Any]) -> None:
+        if value is not None:
+            if key in ("stat_limit_str", "stat_limit_dex", "stat_limit_int"):
+                self._adjust_pending("stat_limits", -1)
+            elif key == "walk_radius":
+                self._adjust_pending("walk_radius", -1)
         if self._view.apply(key, value, kwargs):
             self._schedule_content_resize()
 
@@ -77,6 +103,8 @@ class TrainerWindow:
 
     def get_stat_limits(self) -> dict[str, str]:
         """Return the editable STR, DEX and INT targets."""
+        if self._has_pending("stat_limits"):
+            self._updates.flush()
         return {
             key: self._view.variables[f"stat_limit_{key}"].get()
             for key in ("str", "dex", "int")
@@ -84,16 +112,20 @@ class TrainerWindow:
 
     def set_stat_limits(self, limits: dict) -> None:
         """Show a character's saved stat targets."""
+        self._adjust_pending("stat_limits", 3)
         for key in ("str", "dex", "int"):
             value = limits.get(key, 0)
             self.Element(f"stat_limit_{key}").Update(str(value))
 
     def get_walk_radius(self) -> str:
         """Return the editable walking radius."""
+        if self._has_pending("walk_radius"):
+            self._updates.flush()
         return self._view.variables["walk_radius"].get()
 
     def set_walk_radius(self, radius: int) -> None:
         """Show a character's saved walking radius."""
+        self._adjust_pending("walk_radius", 1)
         self.Element("walk_radius").Update(str(radius))
 
     def bind_walk_radius_changed(self, callback: Callable[[], None]) -> None:
@@ -101,6 +133,8 @@ class TrainerWindow:
         widget = self._view.widgets["walk_radius"]
 
         def _on_commit(_event=None) -> None:
+            if self._has_pending("walk_radius"):
+                return
             callback()
 
         widget.configure(command=_on_commit)
@@ -113,8 +147,11 @@ class TrainerWindow:
             widget = self._view.widgets[f"stat_limit_{key}"]
 
             def _on_commit(_event=None) -> None:
+                if self._has_pending("stat_limits"):
+                    return
                 callback()
 
+            widget.configure(command=_on_commit)
             widget.bind("<FocusOut>", _on_commit, add="+")
             widget.bind("<Return>", _on_commit, add="+")
 
