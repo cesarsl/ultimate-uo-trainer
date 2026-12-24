@@ -5,9 +5,7 @@ from stealth import (
     Ignore,
     Self,
     SetFindDistance,
-    TargetToObject,
     UseSkill,
-    WaitForTarget,
 )
 
 from logger import logger
@@ -23,11 +21,12 @@ class Provocation(TargetedMobileTrainer):
 
     def _find_two_targets(self):
         SetFindDistance(self._SEARCH_DISTANCE)
-        Ignore(Self())
-        targets = []
+        me = Self()
+        Ignore(me)
+        targets = [self._custom_target_id] if self._custom_target_id else []
         for noto in self._NOTORIETIES:
             for obj_id in mobile_ids(noto):
-                if obj_id and obj_id != Self() and obj_id not in targets:
+                if obj_id and obj_id != me and obj_id not in targets:
                     targets.append(obj_id)
                     if len(targets) == 2:
                         return targets
@@ -45,7 +44,5 @@ class Provocation(TargetedMobileTrainer):
 
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(targets[0])
-            if WaitForTarget(2000):
-                TargetToObject(targets[1])
+        if self._target_object(targets[0]):
+            self._target_object(targets[1])

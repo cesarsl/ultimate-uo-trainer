@@ -9,7 +9,6 @@ from typing import Any
 
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
 from gui.controls import SELECTION_BUTTONS, SELECTION_KEYS
-from gui.styles import PALETTE
 from gui.tooltip import Tooltip
 from gui.training_plan import TrainingPlan
 
@@ -39,27 +38,37 @@ class TrainerWidgets:
         container.pack(fill=tk.BOTH, expand=True)
 
         self._build_selector(container)
-        # Main panels: the training plan gets its own compact panel when present.
+        self._build_progress(container)
         middle = ttk.Frame(container)
         middle.pack(fill=tk.BOTH, expand=True)
-        middle.columnconfigure(0, weight=3)
-        middle.columnconfigure(1, weight=2)
+        middle.columnconfigure((0, 1), weight=1, uniform="panel")
         middle.rowconfigure(0, weight=1)
-        self.widgets["middle"] = middle
-
         self._build_instructions(middle)
         self._plan = TrainingPlan(middle)
         self._build_stats(middle)
-        self._sync_training_plan_visibility()
+        self._build_crafting(middle)
+        self._crafting = False
+        self._layout()
         self._build_footer()
+
+    def _value(self, parent, key, default="—", style="Value.TLabel", **options):
+        var = tk.StringVar(value=default)
+        label = ttk.Label(parent, textvariable=var, style=style, **options)
+        self.variables[key] = var
+        self.widgets[key] = label
+        return label
+
+    def _flag(self, filename):
+        image = tk.PhotoImage(file=_resolve_asset_path(filename))
+        self._images["skill_flag"] = image.subsample(2)
+        self.widgets["skill_flag"].configure(image=self._images["skill_flag"])
 
     def _build_selector(self, container) -> None:
         selector_frame = ttk.Frame(container)
-        selector_frame.pack(fill=tk.X, pady=(0, 12))
+        selector_frame.pack(fill=tk.X, pady=(0, 10))
         ttk.Label(selector_frame, text="Skill", style="Header.TLabel").pack(
-            anchor="w", pady=(0, 4)
+            side=tk.LEFT, padx=(0, 10)
         )
-
         combo_var = tk.StringVar(value=CHOOSE_SKILL)
         skill_combo = ttk.Combobox(
             selector_frame,
@@ -70,6 +79,12 @@ class TrainerWidgets:
         skill_combo.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self.variables["skill_combo"] = combo_var
         self.widgets["skill_combo"] = skill_combo
+        self._value(selector_frame, "session_clock", "Idle", "Muted.TLabel").pack(
+            side=tk.LEFT, padx=16
+        )
+        self._value(selector_frame, "char_name", "", "Header.TLabel").pack(
+            side=tk.LEFT, padx=8
+        )
         toggle = ttk.Button(
             selector_frame,
             text="Start",
@@ -83,7 +98,7 @@ class TrainerWidgets:
 
     def _build_instructions(self, middle) -> None:
         req_frame = ttk.LabelFrame(middle, text="Setup", padding=12)
-        req_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        self._setup = req_frame
         req_frame.columnconfigure(0, weight=1)
         req_var = tk.StringVar(value=TEXTS.get("default_requirements", ""))
         req_label = ttk.Label(
@@ -98,17 +113,16 @@ class TrainerWidgets:
             req_frame,
             text="Show details",
             style="Details.TButton",
-            command=self._toggle_details,
         )
-        self._details = ttk.Label(req_frame, justify=tk.LEFT, wraplength=320)
-        self._details.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-        self._details.grid_remove()
+        self._details = Tooltip(self._details_toggle, "")
+        self._details_toggle.configure(command=self._details.show)
+        self.root.bind("<Escape>", self._details.hide, add="+")
+        self._details_toggle.bind("<FocusOut>", self._details.hide, add="+")
 
         def wrap_text(event):
-            """Fit both setup labels to the available panel width."""
+            """Fit the setup label to the available panel width."""
             width = max(200, event.width - 32)
             req_label.configure(wraplength=width)
-            self._details.configure(wraplength=width)
 
         req_frame.bind("<Configure>", wrap_text)
         self.variables["requirements_text"] = req_var
@@ -121,7 +135,7 @@ class TrainerWidgets:
             ),
             "bank_resources": "Take materials and tools from your open bank box.",
             "output_container": (
-                "Choose where to deposit items crafted this run. "
+                "Choose where to deposit items made or gathered this run. "
                 "A trash barrel discards them."
             ),
             "bank_output": "Deposit items crafted this run in your open bank box.",
@@ -147,134 +161,145 @@ class TrainerWidgets:
             Tooltip(button, tip)
             button.grid_remove()
             self.widgets[key] = button
+        self._build_walk_radius(req_frame)
 
-    def _toggle_details(self):
-        if self._details.winfo_manager():
-            self._details.grid_remove()
-            self._details_toggle.configure(text="Show details")
-        else:
-            self._details.grid()
-            self._details_toggle.configure(text="Hide details")
+    def _build_walk_radius(self, parent) -> None:
+        row = ttk.Frame(parent)
+        ttk.Label(row, text="Walk radius (tiles)").pack(side=tk.LEFT, padx=(0, 6))
+        var = tk.StringVar(value="20")
+        control = ttk.Spinbox(row, from_=2, to=50, width=4, textvariable=var)
+        control.pack(side=tk.LEFT)
+        Tooltip(control, "How far from where training starts to look for trees.")
+        row.grid(row=1, column=0, columnspan=2, sticky="w", pady=(5, 0))
+        row.grid_remove()
+        self._radius_row = row
+        self.variables["walk_radius"] = var
+        self.widgets["walk_radius"] = control
 
-    def _build_stats(self, middle) -> None:
-        stats_frame = ttk.LabelFrame(middle, text="Training Information", padding=14)
-        self.widgets["training_information"] = stats_frame
-
-        flag_path = _resolve_asset_path(IMAGES.get("default_flag", ""))
-        flag_img = tk.PhotoImage(file=flag_path)
-        self._images["skill_flag"] = flag_img
-        flag_label = ttk.Label(stats_frame, image=flag_img, anchor="center")
-        flag_label.pack(fill=tk.X, pady=(0, 12))
-        self.widgets["skill_flag"] = flag_label
-
-        stats_grid = ttk.Frame(stats_frame, style="Card.TFrame")
-        stats_grid.pack(fill=tk.BOTH, expand=True)
-        stats_grid.columnconfigure(1, weight=1)
-
-        rows = (
-            ("Current", "skill_current", "Value.TLabel"),
-            ("Real", "skill_real", "Value.TLabel"),
-            ("Cap", "skill_cap", "Value.TLabel"),
-            ("Session Gain", "skill_session", "Gold.TLabel"),
-            ("Gain / hr", "skill_gain_rate", "Gold.TLabel"),
-            ("Str / Dex / Int", "char_stats", "Value.TLabel"),
-            ("Stat Total", "stat_total", "Value.TLabel"),
+    def _build_progress(self, parent):
+        frame = ttk.LabelFrame(parent, padding=(12, 10))
+        frame.pack(fill=tk.X, pady=(0, 10))
+        self.widgets["skill_flag"] = ttk.Label(frame)
+        self._flag(IMAGES["default_flag"])
+        self.widgets["skill_flag"].grid(row=0, column=0, rowspan=2, padx=(0, 12))
+        frame.columnconfigure((2, 3, 4), weight=1, uniform="metric")
+        self._value(frame, "score", "—", "Score.TLabel").grid(
+            row=0, column=1, sticky="w", padx=(0, 20)
         )
-        for idx, (label_text, key, val_style) in enumerate(rows):
-            ttk.Label(stats_grid, text=label_text, style="Muted.TLabel").grid(
-                row=idx, column=0, sticky="w", padx=(0, 12), pady=4
-            )
-            var = tk.StringVar(value=TEXTS[f"default_{key}"])
-            val_label = ttk.Label(
-                stats_grid, textvariable=var, style=val_style, anchor="e"
-            )
-            val_label.grid(row=idx, column=1, sticky="ew", pady=4)
-            self.variables[key] = var
-            self.widgets[key] = val_label
-
-        progress = ttk.Progressbar(
-            stats_frame,
-            style="Gold.Horizontal.TProgressbar",
-            orient=tk.HORIZONTAL,
-            mode="determinate",
-            maximum=100.0,
-            value=0.0,
+        self._value(frame, "modified", "Real skill / cap", "Muted.TLabel").grid(
+            row=1, column=1, sticky="w"
         )
-        progress.pack(fill=tk.X, pady=(10, 0))
-        self.widgets["skill_progress"] = progress
+        self._scores = dict.fromkeys(("skill_current", "skill_real", "skill_cap"), "-")
+        bar = ttk.Progressbar(frame, style="Gold.Horizontal.TProgressbar")
+        bar.grid(row=0, column=2, columnspan=2, sticky="ew")
+        self.widgets["skill_progress"] = bar
+        state = ttk.Frame(frame)
+        state.grid(row=0, column=4)
+        ttk.Label(state, text="State").pack(side=tk.LEFT)
+        self._value(state, "skill_state", style="Muted.TLabel").pack(
+            side=tk.LEFT, padx=(7, 0)
+        )
+        for col, (key, title) in enumerate((
+            ("skill_session", "Session gain"),
+            ("skill_gain_rate", "Est. gain/hr"),
+            ("skill_eta", "Time to cap"),
+        ), 2):
+            cell = ttk.Frame(frame)
+            cell.grid(row=1, column=col, pady=(4, 0))
+            ttk.Label(cell, text=title).pack(side=tk.LEFT)
+            self._value(cell, key, TEXTS["default_" + key], "Muted.TLabel").pack(
+                side=tk.LEFT, padx=(7, 0)
+            )
 
-    def _build_footer(self) -> None:
-        footer = tk.Frame(self.root, bg=PALETTE["bg"], padx=16, pady=8)
+    def _build_crafting(self, middle):
+        frame = ttk.LabelFrame(middle, text="Crafting session", padding=12)
+        self._craft_panel = frame
+        frame.columnconfigure(1, weight=1)
+        for i, (key, title) in enumerate((
+            ("attempts", "Attempts"),
+            ("pace", "Attempts per hour"),
+            ("success", "Success rate"),
+            ("units", "Material units used"),
+        )):
+            frame.rowconfigure(i, weight=1)
+            ttk.Label(frame, text=title, style="Muted.TLabel").grid(
+                row=i, column=0, sticky="w", pady=4
+            )
+            self._value(frame, key).grid(row=i, column=1, sticky="e")
+
+    def _build_stats(self, middle):
+        frame = ttk.LabelFrame(middle, text="Character stats", padding=12)
+        self._stats = frame
+        for col, title in enumerate(("Stat", "Current", "Limit", "State")):
+            frame.columnconfigure(col, weight=1)
+            ttk.Label(frame, text=title, style="Muted.TLabel").grid(
+                row=0, column=col, sticky="w", pady=(0, 4)
+            )
+        for row, key in enumerate(("str", "dex", "int"), 1):
+            ttk.Label(frame, text=key.upper()).grid(row=row, column=0, sticky="w")
+            self._value(frame, key).grid(row=row, column=1, sticky="w")
+            name = "stat_limit_" + key
+            var = tk.StringVar(value="0")
+            control = ttk.Spinbox(frame, from_=0, to=255, width=4, textvariable=var)
+            control.grid(row=row, column=2, sticky="w", pady=2)
+            self.variables[name] = var
+            self.widgets[name] = control
+            self._value(frame, key + "_state").grid(row=row, column=3, sticky="w")
+        ttk.Separator(frame).grid(row=4, columnspan=4, sticky="ew", pady=6)
+        ttk.Label(frame, text="Total", style="Muted.TLabel").grid(
+            row=5, column=0, sticky="w"
+        )
+        self._value(frame, "stat_total").grid(row=5, column=1, sticky="w")
+        ttk.Label(frame, text="0 disables a limit").grid(row=5, column=2, columnspan=2)
+
+    def _build_footer(self):
+        footer = ttk.Frame(self.root, style="Status.TFrame", padding=(14, 7))
         footer.pack(side=tk.BOTTOM, fill=tk.X)
-
-        left_cell = tk.Frame(
-            footer,
-            bg=PALETTE["status_bg"],
-            relief=tk.SUNKEN,
-            bd=1,
-            padx=10,
-            pady=4,
+        self._value(footer, "rate_hint", "", "StatusMuted.TLabel").pack(side=tk.RIGHT)
+        self._value(footer, "status_bar", "Ready", "Status.TLabel", anchor="w").pack(
+            fill=tk.X, expand=True
         )
-        left_cell.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        status_var = tk.StringVar(value="Ready")
-        status_bar = ttk.Label(
-            left_cell,
-            textvariable=status_var,
-            style="Status.TLabel",
-            anchor="w",
+    def _layout(self):
+        plan = self._plan.visible
+        self._setup.grid(
+            row=0, column=0, sticky="nsew", padx=(0, 6),
+            rowspan=2 if plan and not self._crafting else 1,
         )
-        status_bar.pack(fill=tk.X)
-        self.variables["status_bar"] = status_var
-        self.widgets["status_bar"] = status_bar
-
-        right_cell = tk.Frame(
-            footer,
-            bg=PALETTE["status_bg"],
-            relief=tk.SUNKEN,
-            bd=1,
-            padx=10,
-            pady=4,
+        if plan:
+            self._plan.panel.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+        else:
+            self._plan.panel.grid_remove()
+        if self._crafting:
+            self._craft_panel.grid(
+                row=1, column=0, sticky="nsew", padx=(0, 6), pady=(10, 0)
+            )
+        else:
+            self._craft_panel.grid_remove()
+        self._stats.grid(
+            row=int(plan), column=1, sticky="nsew", padx=(6, 0),
+            rowspan=2 if self._crafting and not plan else 1,
+            pady=(10 if plan else 0, 0),
         )
-        right_cell.pack(side=tk.RIGHT)
-
-        char_var = tk.StringVar(value="")
-        char_label = ttk.Label(
-            right_cell,
-            textvariable=char_var,
-            style="StatusMuted.TLabel",
-            anchor="e",
-        )
-        char_label.pack()
-        self.variables["char_name"] = char_var
-        self.widgets["char_name"] = char_label
-
-    def _sync_training_plan_visibility(self) -> None:
-        """Lay out a compact plan panel only for skills that have brackets."""
-        middle = self.widgets["middle"]
-        plan_panel = self._plan.panel
-        stats_frame = self.widgets["training_information"]
-        if not self._plan.visible:
-            middle.columnconfigure(0, weight=3)
-            middle.columnconfigure(1, weight=2)
-            middle.columnconfigure(2, weight=0)
-            plan_panel.grid_remove()
-            stats_frame.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
-            return
-
-        middle.columnconfigure(0, weight=1)
-        middle.columnconfigure(1, weight=0)
-        middle.columnconfigure(2, weight=0)
-        plan_panel.grid(row=0, column=1, sticky="nsew", padx=8)
-        stats_frame.grid(row=0, column=2, sticky="nsew", padx=(8, 0))
 
     def apply(self, key: str, value: Any, kwargs: dict[str, Any]) -> bool:
         """Update one widget and indicate whether its requested size may change."""
         if key == "training_plan":
             if not self._plan.update(**kwargs):
                 return False
-            self._sync_training_plan_visibility()
+            self._layout()
             return True
+        if key in self._scores:
+            self._scores[key] = value
+            current, real, cap = self._scores.values()
+            self.variables["score"].set(f"{real} / {cap}")
+            detail = f"Current {current}" if current != real else "Real skill / cap"
+            self.variables["modified"].set(detail)
+            return False
+        if key in ("char_stats", "craft_summary"):
+            for field, text in value.items():
+                self.variables[field].set(text)
+            return False
         widget = self.widgets.get(key)
         if widget is None:
             return False
@@ -287,22 +312,26 @@ class TrainerWidgets:
 
         if key == "requirements_text":
             details = kwargs.get("details", "")
-            self._details.grid_remove()
-            self._details.configure(text=details)
-            self._details_toggle.configure(text="Show details")
+            self._crafting = kwargs.get("crafting", False)
+            self._layout()
+            self._details.hide()
+            self._details.text = details
             if details:
                 self._details_toggle.grid(row=3, column=0, sticky="w", pady=(8, 0))
             else:
                 self._details_toggle.grid_remove()
 
         if "filename" in kwargs and key == "skill_flag":
-            img_path = _resolve_asset_path(kwargs["filename"])
-            img = tk.PhotoImage(file=img_path)
-            self._images[key] = img
-            widget.configure(image=img)
+            self._flag(kwargs["filename"])
 
         if "running" in kwargs and key == "toggle":
             running = bool(kwargs["running"])
+            self.widgets["session_clock"].configure(
+                style="Running.TLabel" if running else "Muted.TLabel"
+            )
+            self.variables["session_clock"].set("Running" if running else "Idle")
+            if not running:
+                self.variables["rate_hint"].set("")
             self._toggle_tip.text = (
                 "Stop the current training session."
                 if running
@@ -324,6 +353,12 @@ class TrainerWidgets:
                 else:
                     widget.grid_remove()
 
+        if key == "walk_radius" and "visible" in kwargs:
+            if kwargs["visible"]:
+                self._radius_row.grid()
+            else:
+                self._radius_row.grid_remove()
+
         if "disabled" in kwargs:
             enabled = "readonly" if key == "skill_combo" else tk.NORMAL
             widget.configure(state=tk.DISABLED if kwargs["disabled"] else enabled)
@@ -334,4 +369,6 @@ class TrainerWidgets:
         if value is not None and key in self.variables:
             self.variables[key].set(str(value))
 
-        return key in SELECTION_KEYS or key in {"requirements_text", "char_name"}
+        return key in SELECTION_KEYS or key in {
+            "requirements_text", "char_name", "walk_radius"
+        }

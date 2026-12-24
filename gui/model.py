@@ -75,6 +75,49 @@ class TrainerWindow:
         """Return the currently selected skill name."""
         return self._view.variables["skill_combo"].get()
 
+    def get_stat_limits(self) -> dict[str, str]:
+        """Return the editable STR, DEX and INT targets."""
+        return {
+            key: self._view.variables[f"stat_limit_{key}"].get()
+            for key in ("str", "dex", "int")
+        }
+
+    def set_stat_limits(self, limits: dict) -> None:
+        """Show a character's saved stat targets."""
+        for key in ("str", "dex", "int"):
+            value = limits.get(key, 0)
+            self.Element(f"stat_limit_{key}").Update(str(value))
+
+    def get_walk_radius(self) -> str:
+        """Return the editable walking radius."""
+        return self._view.variables["walk_radius"].get()
+
+    def set_walk_radius(self, radius: int) -> None:
+        """Show a character's saved walking radius."""
+        self.Element("walk_radius").Update(str(radius))
+
+    def bind_walk_radius_changed(self, callback: Callable[[], None]) -> None:
+        """Save the radius when a user commits an edited spinbox."""
+        widget = self._view.widgets["walk_radius"]
+
+        def _on_commit(_event=None) -> None:
+            callback()
+
+        widget.configure(command=_on_commit)
+        for event in ("<FocusOut>", "<Return>"):
+            widget.bind(event, _on_commit, add="+")
+
+    def bind_stat_limits_changed(self, callback: Callable[[], None]) -> None:
+        """Save limits when a user commits an edited spinbox."""
+        for key in ("str", "dex", "int"):
+            widget = self._view.widgets[f"stat_limit_{key}"]
+
+            def _on_commit(_event=None) -> None:
+                callback()
+
+            widget.bind("<FocusOut>", _on_commit, add="+")
+            widget.bind("<Return>", _on_commit, add="+")
+
     def bind_skill_selected(self, callback: Callable[[str], None]) -> None:
         """Bind a callback for skill dropdown selection changes."""
         combo = self._view.widgets["skill_combo"]

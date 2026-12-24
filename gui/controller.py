@@ -1,17 +1,20 @@
 """Coordinate the trainer window and the active skill session."""
 
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
-from gui.controls import set_training
+from gui.controls import lock_state_name, set_training, stat_rows
 from gui.model import TrainerWindow
 from gui.selection import ClientSelection
-from gui.settings import Settings
+from gui.settings import MAX_WALK_RADIUS, MIN_WALK_RADIUS, Settings
 from logger import logger
 from packages.client import character
+from packages.crafting import materials
 from packages.registry import (
     SKILL_TRAINERS,
     load_skill_info,
     supports_containers,
+    supports_walk_radius,
     training_plan,
+    training_plan_minimum,
 )
 
 
@@ -27,15 +30,14 @@ class UltimateUOTrainer:
         ]
         self._window.Element("skill_combo").Update(values=choices)
         self._window.Element("status_bar").Update("Ready")
-        self._window.Element("char_name").Update(character.name())
-        s_val, d_val, i_val = character.attributes()
-        self._window.Element("char_stats").Update(f"{s_val} / {d_val} / {i_val}")
-        self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {character.stat_cap()}"
-        )
         self._thread = None
-        self.selection = ClientSelection(self._window, self._is_running, self._settings)
+        self.selection = ClientSelection(
+            self._window, self._is_running, self._settings, self._update_character
+        )
+        self._update_character()
         self._window.bind_skill_selected(self._on_skill_selected)
+        self._window.bind_stat_limits_changed(self._save_stat_limits)
+        self._window.bind_walk_radius_changed(self._save_walk_radius)
         self._window.bind_toggle(self._on_toggle)
         self._window.bind_close(self._on_close)
 
@@ -44,20 +46,119 @@ class UltimateUOTrainer:
             self._window.Element("skill_combo").Update(last_skill)
             self._show_skill(last_skill)
 
+    def _reset_session_display(self) -> None:
+        self._window.Element("skill_session").Update("+0.0")
+        self._window.Element("skill_gain_rate").Update("—")
+        self._window.Element("skill_eta").Update("—")
+        self._window.Element("craft_summary").Update(
+            dict.fromkeys(("attempts", "pace", "success", "units"), "—")
+        )
+
+    def _update_character(self, skill=None) -> None:
+        self._reset_session_display()
+        self._window.set_stat_limits(
+            self._settings.stat_limits(self.selection.character_id)
+        )
+        self._window.set_walk_radius(
+            self._settings.walk_radius(self.selection.character_id)
+        )
+        if skill is not None:
+            self._refresh_skill(skill)
+        if not self.selection.character_id:
+            self._window.Element("char_name").Update("Disconnected")
+            self._window.Element("char_stats").Update(stat_rows())
+            self._window.Element("stat_total").Update("-")
+            return
+        self._window.Element("char_name").Update(character.name())
+        s_val, d_val, i_val = character.attributes()
+        states = {k: character.stat_lock_state(k) for k in ("str", "dex", "int")}
+        self._window.Element("char_stats").Update(
+            stat_rows((s_val, d_val, i_val), states=states)
+        )
+        self._window.Element("stat_total").Update(
+            f"{s_val + d_val + i_val} / {character.stat_cap()}"
+        )
+
+    def _read_stat_limits(self):
+        """Validate the three targets before storing or starting a session."""
+        try:
+            limits = {
+                key: int(value.strip() or 0)
+                for key, value in self._window.get_stat_limits().items()
+            }
+        except (AttributeError, TypeError, ValueError):
+            self._window.Element("status_bar").Update(
+                "Stat limits must be whole numbers from 0 to 255."
+            )
+            return None
+        if any(value < 0 or value > 255 for value in limits.values()):
+            self._window.Element("status_bar").Update(
+                "Stat limits must be whole numbers from 0 to 255."
+            )
+            return None
+        return {key: value for key, value in limits.items() if value > 0}
+
+    def _save_stat_limits(self) -> None:
+        """Persist valid limits for the selected character."""
+        if not self.selection.character_id:
+            return
+        limits = self._read_stat_limits()
+        if limits is not None and not self._settings.save_stat_limits(
+            self.selection.character_id, limits
+        ):
+            logger.warning(
+                "Could not save stat limits for %s", self.selection.character_id
+            )
+
+    def _read_walk_radius(self):
+        """Validate the radius before storing or starting a session."""
+        try:
+            radius = int(self._window.get_walk_radius().strip())
+        except (AttributeError, TypeError, ValueError):
+            radius = 0
+        if not MIN_WALK_RADIUS <= radius <= MAX_WALK_RADIUS:
+            self._window.Element("status_bar").Update(
+                f"Walk radius must be a whole number from {MIN_WALK_RADIUS} "
+                f"to {MAX_WALK_RADIUS}."
+            )
+            return None
+        return radius
+
+    def _save_walk_radius(self) -> None:
+        """Persist a valid radius for the selected character."""
+        if not self.selection.character_id:
+            return
+        radius = self._read_walk_radius()
+        if radius is not None and not self._settings.save_walk_radius(
+            self.selection.character_id, radius
+        ):
+            logger.warning(
+                "Could not save walk radius for %s", self.selection.character_id
+            )
+
     def start(self) -> None:
         """Start the trainer GUI event loop."""
         self._window.mainloop()
+        # Give the daemon worker time to write session.end after Tk closes.
+        if self._is_running():
+            self._thread.join(timeout=2.0)
 
     def _on_skill_selected(self, choice: str) -> None:
         self._settings.save_last_skill(choice)
         self._show_skill(choice)
 
     def _show_skill(self, choice: str) -> None:
-        stats = character.skill_stats(choice) if choice != CHOOSE_SKILL else None
-        self._update_requirements(choice, stats.real if stats else 0.0)
+        self._reset_session_display()
+        self.selection.show_for(choice)
+        self._refresh_skill(choice)
+
+    def _refresh_skill(self, choice: str) -> None:
+        stats = None
+        if self.selection.character_id and choice != CHOOSE_SKILL:
+            stats = character.skill_stats(choice)
+        self._update_requirements(choice, stats.current if stats else 0.0)
         self._update_info(choice, stats)
         self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
-        self.selection.show_for(choice)
 
     def _is_running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
@@ -88,10 +189,33 @@ class UltimateUOTrainer:
             )
             return
         try:
-            if supports_containers(choice) and not self.selection.validate_containers():
+            if not self.selection.validate_start(choice):
                 return
-            set_training(self._window, True)
+            stat_limits = self._read_stat_limits()
+            if stat_limits is None:
+                return
+            walk_radius = None
+            if supports_walk_radius(choice):
+                walk_radius = self._read_walk_radius()
+                if walk_radius is None:
+                    return
             trainer = trainer_cls(self._window)
+            if trainer.character_id != self.selection.character_id:
+                self._window.Element("status_bar").Update(
+                    "Character changed. Try again."
+                )
+                return
+            if not self._settings.save_stat_limits(
+                self.selection.character_id, stat_limits
+            ):
+                logger.warning(
+                    "Could not save stat limits for %s", self.selection.character_id
+                )
+            trainer.set_stat_limits(stat_limits)
+            if walk_radius is not None:
+                trainer._walk_radius = walk_radius
+                self._save_walk_radius()
+            set_training(self._window, True)
             self.selection.apply_to(trainer)
             self._thread = trainer
             trainer.start()
@@ -110,7 +234,7 @@ class UltimateUOTrainer:
     def _on_close(self) -> None:
         self.selection.close()
         if self._is_running():
-            self._on_stop()
+            self._thread.terminate("window_closed")
 
     def _update_requirements(self, skill: str, value: float) -> None:
         rows = training_plan(skill)
@@ -129,16 +253,32 @@ class UltimateUOTrainer:
             ]
             requirements = "\n".join(essentials) or "No setup needed."
             if supports_containers(skill):
-                details = TEXTS["crafting_requirements"]
+                details = TEXTS["crafting_requirements"].format(
+                    refill=materials.RESOURCE_REFILL_TARGET_RATIO,
+                    limit=materials.REFILL_LIMIT_RATIO,
+                    weight=materials.WEIGHT_LIMIT_RATIO,
+                    items=materials.BACKPACK_ITEM_LIMIT,
+                )
                 if rows:
                     details = "Recipes are selected automatically.\n\n" + details
                 if skill == "Carpentry":
-                    details += '\n\nIn your pack, "straw chair" appears as "chair".'
+                    details += (
+                        '\n\nIn your pack, "straw chair" appears as "chair".'
+                        "\nThe pentagram at 103.9 also needs 75 effective Magery."
+                    )
 
-        self._window.Element("requirements_text").Update(requirements, details=details)
-        self._window.Element("training_plan").Update(rows=rows, skill_value=value)
+        self._window.Element("requirements_text").Update(
+            requirements, details=details, crafting=supports_containers(skill)
+        )
+        self._window.Element("training_plan").Update(
+            rows=rows,
+            skill_value=value,
+            minimum_skill=training_plan_minimum(skill),
+        )
 
     def _update_info(self, skill: str, stats) -> None:
+        state = None if stats is None else character.shown_skill_lock_state(skill)
+        self._window.Element("skill_state").Update(lock_state_name(state))
         if stats is not None:
             self._window.Element("skill_flag").Update(
                 filename=self._skills_info[skill.casefold()].get("flag"),
@@ -154,6 +294,4 @@ class UltimateUOTrainer:
             self._window.Element("skill_current").Update("-")
             self._window.Element("skill_real").Update("-")
             self._window.Element("skill_cap").Update("-")
-            self._window.Element("skill_session").Update("+0.0")
-            self._window.Element("skill_gain_rate").Update("0.0")
             self._window.Element("skill_progress").Update(0.0)

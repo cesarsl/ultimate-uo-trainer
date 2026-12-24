@@ -15,7 +15,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
@@ -31,7 +31,24 @@ class CarpentryTests(TrainerTestCase):
 
         self.assertTrue(trainer._stop_event.is_set())
         self.stealth_mock.MoveItem.assert_not_called()
-        self.assertIn("75% target", elements["status_bar"].Update.call_args.args[0])
+        self.assertIn("75% limit", elements["status_bar"].Update.call_args.args[0])
+
+    def test_heavy_backpack_refills_a_batch_above_target(self):
+        """At 61/100, twenty seven-board recipes fit under the 75% limit."""
+        from packages.crafting import BowcraftFletching
+
+        window, _ = _make_mock_window()
+        trainer = BowcraftFletching(window)
+        trainer._resource_container_id = 0xCAFE
+        trainer._stop_event.wait = MagicMock(return_value=False)
+        self.stealth_mock.Weight.return_value = 61
+        self.stealth_mock.GetFindedList.return_value = [0xA001]
+        self.stealth_mock.GetType.return_value = 0x1BD7
+        self.stealth_mock.GetQuantity.return_value = 200
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 140]
+
+        self.assertEqual(trainer._refill_resources((0x1BD7,), ((0x1BD7, 7),)), 140)
+        self.stealth_mock.MoveItem.assert_called_once_with(0xA001, 140, 0xAAAA, 0, 0, 0)
 
     def test_carpentry_switches_from_staves_to_foot_stool_at_25(self):
         """Switch from Barrel Staves to Foot Stool at 25 skill."""
@@ -39,9 +56,9 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 24.9
+        trainer._effective = 24.9
         self.assertEqual(trainer._select_recipe().name, "Barrel Staves")
-        trainer._current = 25.0
+        trainer._effective = 25.0
         self.assertEqual(trainer._select_recipe().name, "Foot Stool")
 
     def test_carpentry_refills_only_materials_for_the_active_recipe(self):
@@ -50,7 +67,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         item_types = {0xA001: 0x1BD7, 0xA002: 0x1BF2}
@@ -141,12 +158,12 @@ class CarpentryTests(TrainerTestCase):
         )
 
     def test_carpentry_refill_batches_logs_to_weight_capacity(self):
-        """Batch two log stacks without exceeding 75% of carrying capacity."""
+        """Batch two log stacks without exceeding 60% of carrying capacity."""
         from packages.crafting import Carpentry
 
         window, _ = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.MaxWeight.return_value = 300
@@ -154,21 +171,21 @@ class CarpentryTests(TrainerTestCase):
         self.stealth_mock.GetFindedList.return_value = [0xA001, 0xA002]
         item_types = {0xA001: 0x1BDD, 0xA002: 0x1BE0}
         self.stealth_mock.GetType.side_effect = item_types.__getitem__
-        self.stealth_mock.GetQuantity.side_effect = lambda _item_id: 100
+        self.stealth_mock.GetQuantity.side_effect = lambda _item_id: 80
 
         recipe = trainer._select_recipe()
         resource_types = trainer._recipe_resource_types(recipe)
         resource_amounts = recipe.resource_amounts
-        self.stealth_mock.FindFullQuantity.side_effect = [0, 100, 0, 8]
+        self.stealth_mock.FindFullQuantity.side_effect = [0, 80, 0, 10]
         moved = trainer._refill_resources(resource_types, resource_amounts)
 
         self.assertEqual(resource_amounts, ((0x1BD7, 9),))
-        self.assertEqual(moved, 108)
-        self.assertLessEqual(moved * 2.0, 300 * 0.75)
+        self.assertEqual(moved, 90)
+        self.assertLessEqual(moved * 2.0, 300 * 0.60)
         self.stealth_mock.MoveItem.assert_has_calls(
             [
-                unittest.mock.call(0xA001, 100, 0xAAAA, 0, 0, 0),
-                unittest.mock.call(0xA002, 8, 0xAAAA, 0, 0, 0),
+                unittest.mock.call(0xA001, 80, 0xAAAA, 0, 0, 0),
+                unittest.mock.call(0xA002, 10, 0xAAAA, 0, 0, 0),
             ]
         )
         self.stealth_mock.FindTypesArrayEx.assert_any_call(
@@ -192,7 +209,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = trainer_class(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
 
@@ -390,10 +407,10 @@ class CarpentryTests(TrainerTestCase):
             ((0x1BD7, 9),),
         )
 
-        self.assertEqual(moved, 747)
-        self.assertEqual(state["boards"], 747)
-        self.assertEqual(state["bank_logs"], 253)
-        self.assertAlmostEqual(state["weight"], 74.7)
+        self.assertEqual(moved, 594)
+        self.assertEqual(state["boards"], 594)
+        self.assertEqual(state["bank_logs"], 406)
+        self.assertAlmostEqual(state["weight"], 59.4)
         self.assertGreater(self.stealth_mock.TargetToObject.call_count, 1)
         moved_ids = [call.args[0] for call in self.stealth_mock.MoveItem.call_args_list]
         self.assertEqual(len(moved_ids), len(set(moved_ids)))
@@ -435,7 +452,7 @@ class CarpentryTests(TrainerTestCase):
 
         window, elements = _make_mock_window()
         trainer = Carpentry(window)
-        trainer._current = 25.0
+        trainer._effective = 25.0
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
         self.stealth_mock.GetGumpFullLines.return_value = [

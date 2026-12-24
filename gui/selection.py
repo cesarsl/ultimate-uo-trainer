@@ -20,7 +20,12 @@ from stealth import (
 from gui.controls import lock_skill_controls
 from logger import logger
 from packages.client import character
-from packages.registry import supports_containers, supports_target
+from packages.registry import (
+    supports_containers,
+    supports_output_container,
+    supports_target,
+    supports_walk_radius,
+)
 
 
 @dataclass
@@ -74,48 +79,74 @@ def _in_backpack(serial: int) -> bool:
 class ClientSelection:
     """Coordinate a single pending Stealth picker with the trainer window."""
 
-    def __init__(self, window, is_running, settings) -> None:
+    def __init__(self, window, is_running, settings, update_character) -> None:
         self._window = window
         self._is_running = is_running
         self._settings = settings
-        self._character = None
+        self._update_character = update_character
         self._closing = threading.Event()
         self.worker = None
-        self.target_id = 0
         self.resources = ContainerChoice(
             "resource_container", "Resources", "Resource Container"
         )
         self.output = ContainerChoice("output_container", "Output", "Output Container")
+        self._containers = (self.resources, self.output)
+        self._load_character(character.identity())
         window.bind_pick_target(self.pick)
         window.bind_resource_container(lambda: self.pick(self.resources))
         window.bind_output_container(lambda: self.pick(self.output))
         window.bind_bank_resources(lambda: self.use_bank(self.resources))
         window.bind_bank_output(lambda: self.use_bank(self.output))
-        for choice in (self.resources, self.output):
+        for choice in self._containers:
             window.bind_clear_container(choice.key, lambda c=choice: self.clear(c))
 
-    def _load_character(self, *, refresh=False) -> bool:
-        current = character.identity()
-        changed = current != self._character
-        if changed:
-            self._character = current
-            saved = self._settings.containers(current)
-            for choice in (self.resources, self.output):
-                choice.reference = saved.get(choice.key, 0)
-        if changed or refresh:
-            for choice in (self.resources, self.output):
-                choice.resolve()
-        return changed
+    def _load_character(self, current: str) -> None:
+        self.character_id = current
+        self.target_id = 0
+        saved = self._settings.containers(current)
+        for choice in self._containers:
+            choice.reference = saved.get(choice.key, 0)
+            choice.serial, choice.name = 0, ""
 
-    def validate_containers(self) -> bool:
-        """Require visible external containers before starting with saved choices."""
-        self._load_character(refresh=True)
-        for choice in (self.resources, self.output):
-            self._window.Element(choice.key).Update(text=choice.text)
-        if not self._character:
-            self._status("Connect to a character before starting crafting.")
+    def _containers_for(self, skill) -> tuple:
+        if supports_containers(skill):
+            return self._containers
+        return (self.output,) if supports_output_container(skill) else ()
+
+    def _refresh_containers(self, skill) -> None:
+        used = self._containers_for(skill)
+        for choice in self._containers:
+            visible = choice in used
+            if visible:
+                choice.resolve()
+            self._window.Element(choice.key).Update(
+                visible=visible, disabled=not visible, text=choice.text
+            )
+
+    def _sync_character(self, skill=None) -> bool:
+        current = character.identity()
+        if current == self.character_id:
             return False
-        for choice in (self.resources, self.output):
+        self._load_character(current)
+        self._update_character(skill)
+        if skill and self._containers_for(skill):
+            self._refresh_containers(skill)
+        return True
+
+    def validate_start(self, skill: str) -> bool:
+        """Require a fresh Start after switching profiles."""
+        changed = self._sync_character(skill)
+        if not self.character_id:
+            self._status("Connect to a character before starting training.")
+            return False
+        if changed:
+            self._status("Character changed. Review your selections and start again.")
+            return False
+        used = self._containers_for(skill)
+        if not used:
+            return True
+        self._refresh_containers(skill)
+        for choice in used:
             if choice.reference and not choice.serial:
                 self._status(
                     f"{choice.label} unavailable. Open it, pick again or right-click "
@@ -130,7 +161,7 @@ class ClientSelection:
             return
         choice.serial, choice.name, choice.reference = 0, "", 0
         self._window.Element(choice.key).Update(text=choice.text)
-        if self._settings.save_container(self._character, choice.key, 0):
+        if self._settings.save_container(self.character_id, choice.key, 0):
             self._status(f"{choice.label} container cleared.")
         else:
             self._status(f"{choice.label} cleared for this session only.")
@@ -149,15 +180,15 @@ class ClientSelection:
         self.target_id = 0
         targeted = supports_target(skill)
         crafting = supports_containers(skill)
-        if crafting:
-            self._load_character(refresh=True)
+        self._sync_character()
         self._window.Element("pick_target").Update(
             visible=targeted, disabled=not targeted, text="Pick Target"
         )
-        for choice in (self.resources, self.output):
-            self._window.Element(choice.key).Update(
-                visible=crafting, disabled=not crafting, text=choice.text
-            )
+        self._refresh_containers(skill)
+        radius = supports_walk_radius(skill)
+        self._window.Element("walk_radius").Update(
+            visible=radius, disabled=not radius
+        )
         for key in ("bank_resources", "bank_output"):
             self._window.Element(key).Update(visible=crafting, disabled=not crafting)
 
@@ -166,6 +197,7 @@ class ClientSelection:
         trainer._custom_target_id = self.target_id
         if supports_containers(trainer._skill):
             trainer._resource_container_id = self.resources.serial
+        if supports_output_container(trainer._skill):
             trainer._output_container_id = self.output.serial
 
     def _status(self, message: str) -> None:
@@ -185,16 +217,22 @@ class ClientSelection:
         if container is None and not supports_target(skill):
             self._status("Target selection is not available for this skill.")
             return False
-        if container is not None and not supports_containers(skill):
+        if container is not None and (
+            container not in self._containers_for(skill)
+            or (bank and not supports_containers(skill))
+        ):
             self._status(
                 "Bank containers are only available for crafting skills."
                 if bank
                 else "Selection is not available for this skill."
             )
             return False
-        if container is not None and self._load_character():
-            for choice in (self.resources, self.output):
-                self._window.Element(choice.key).Update(text=choice.text)
+        if self._sync_character(skill):
+            self._status("Character changed. Select again.")
+            return False
+        if not self.character_id:
+            self._status("Connect to a character before selecting.")
+            return False
         return True
 
     def _set_container(self, choice: ContainerChoice, serial: int, *, bank=False):
@@ -211,14 +249,14 @@ class ClientSelection:
         name = GetName(serial) or ("Bank Box" if bank else "Target")
         if self._closing.is_set():
             return
-        if character.identity() != self._character:
+        if character.identity() != self.character_id:
             self._status("Character changed. Select the container again.")
             return
         choice.serial, choice.name = serial, name
         choice.reference = "bank" if bank else serial
         self._window.Element(choice.key).Update(text=choice.text)
         saved = self._settings.save_container(
-            self._character, choice.key, choice.reference
+            self.character_id, choice.key, choice.reference
         )
         suffix = "" if saved else " (session only)"
         self._status(f"{choice.label} container set: {name} (0x{serial:X}){suffix}")
@@ -266,7 +304,10 @@ class ClientSelection:
                 self._set_container(container, serial)
             else:
                 name = GetName(serial) or "Target"
-                if not self._closing.is_set():
+                if character.identity() != self.character_id:
+                    self.target_id = 0
+                    self._status("Character changed. Select the target again.")
+                elif not self._closing.is_set():
                     self.target_id = serial
                     self._status(f"Target locked: {name} (0x{serial:X})")
         except Exception as exc:  # noqa: BLE001

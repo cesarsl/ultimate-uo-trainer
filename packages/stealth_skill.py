@@ -26,11 +26,11 @@ class StealthSkill(BaseSkillTrainer):
                 self._MIN_HIDING_SKILL,
                 hiding_val,
             )
-            self._window.Element("status_bar").Update(
+            return self._stop_with_status(
+                "prerequisite",
                 f"Stealth requires Hiding >= {self._MIN_HIDING_SKILL:.1f} "
                 f"({hiding_val:.1f})"
             )
-            return False
         return True
 
     def perform_skill(self) -> None:

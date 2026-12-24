@@ -19,6 +19,10 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.GetSkillValue = MagicMock(return_value=50.0)
     stealth_mock.GetSkillCurrentValue = MagicMock(return_value=50.0)
     stealth_mock.GetSkillCap = MagicMock(return_value=100.0)
+    stealth_mock.GetStatLockState = MagicMock(return_value=0)
+    stealth_mock.GetSkillID = MagicMock(return_value=1)
+    stealth_mock.GetSkillLockState = MagicMock(return_value=0)
+    stealth_mock.SetSkillLockState = MagicMock()
     stealth_mock.GetQuantity = MagicMock(return_value=1)
     stealth_mock.IsContainer = MagicMock(return_value=True)
     stealth_mock.MaxWeight = MagicMock(return_value=100)
@@ -47,6 +51,11 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.RhandLayer = MagicMock(return_value=1)
     stealth_mock.LhandLayer = MagicMock(return_value=2)
     stealth_mock.Cast = MagicMock()
+    stealth_mock.HorseLayer = MagicMock(return_value=25)
+    stealth_mock.IsActiveSpellAbility = MagicMock(return_value=False)
+    stealth_mock.WarTargetID = MagicMock(return_value=0)
+    stealth_mock.IsNPC = MagicMock(return_value=True)
+    stealth_mock.IsDead = MagicMock(return_value=False)
     stealth_mock.Mana = MagicMock(return_value=50)
     stealth_mock.MaxMana = MagicMock(return_value=100)
     stealth_mock.UseObject = MagicMock()
@@ -61,8 +70,10 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.BpackLayer = MagicMock(return_value=21)
     stealth_mock.ObjAtLayerEx = MagicMock(return_value=0xBBBB)
     stealth_mock.GetGumpFullLines = MagicMock(return_value=[])
+    stealth_mock.GetGumpButtonsDescription = MagicMock(return_value=[])
     stealth_mock.GetGumpTextLines = MagicMock(return_value=[])
     stealth_mock.GetGumpsCount = MagicMock(return_value=0)
+    stealth_mock.GetGumpSerial = MagicMock(return_value=0)
     stealth_mock.NumGumpButton = MagicMock()
     stealth_mock.GetFindedList = MagicMock(return_value=[0x12345, 0x23456])
     stealth_mock.Attack = MagicMock()
@@ -70,16 +81,29 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.TargetToXYZ = MagicMock()
     stealth_mock.WaitTargetTile = MagicMock()
     stealth_mock.GetStaticTilesArray = MagicMock(return_value=[])
+    stealth_mock.GetLandTilesArray = MagicMock(return_value=[])
+    stealth_mock.GetCell = MagicMock()
+    stealth_mock.ReadStaticsXY = MagicMock(return_value=[])
+    stealth_mock.GetStaticTileData = MagicMock()
+    stealth_mock.IsWorldCellPassable = MagicMock(return_value=(False, 0))
+    stealth_mock.Ground = MagicMock(return_value=0)
     stealth_mock.WorldNum = MagicMock(return_value=0)
     stealth_mock.GetX = MagicMock(return_value=100)
     stealth_mock.GetY = MagicMock(return_value=200)
     stealth_mock.GetZ = MagicMock(return_value=0)
+    stealth_mock.GetColor = MagicMock(return_value=0)
+    stealth_mock.GetDirection = MagicMock(return_value=0)
+    stealth_mock.GetPathArray3D = MagicMock(return_value=[])
+    stealth_mock.StepQ = MagicMock(return_value=0)
+    stealth_mock.TargetToTile = MagicMock()
     stealth_mock.HP = MagicMock(return_value=100)
     stealth_mock.MaxHP = MagicMock(return_value=100)
     stealth_mock.Str = MagicMock(return_value=100)
     stealth_mock.Dex = MagicMock(return_value=80)
     stealth_mock.Int = MagicMock(return_value=45)
+    stealth_mock.GetBuffBarInfo = MagicMock(return_value=[])
     stealth_mock.GetExtInfo = MagicMock(return_value={"StatCap": 255})
+    stealth_mock.SetStatState = MagicMock()
     stealth_mock.ClientRequestObjectTarget = MagicMock()
     stealth_mock.WaitForClientTargetResponse = MagicMock(return_value=True)
     stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
@@ -103,6 +127,11 @@ def _make_mock_window():
             "skill_cap",
             "skill_session",
             "skill_gain_rate",
+            "skill_eta",
+            "skill_state",
+            "craft_summary",
+            "session_clock",
+            "rate_hint",
             "skill_progress",
             "skill_combo",
             "toggle",
@@ -111,8 +140,12 @@ def _make_mock_window():
             "bank_resources",
             "output_container",
             "bank_output",
+            "walk_radius",
             "char_stats",
             "stat_total",
+            "stat_limit_str",
+            "stat_limit_dex",
+            "stat_limit_int",
         )
     }
     window = MagicMock()
@@ -136,18 +169,24 @@ class TrainerTestCase(unittest.TestCase):
         """Reset mock return values and call histories."""
         self.stealth_mock.GetGumpsCount.side_effect = None
         self.stealth_mock.GetGumpsCount.return_value = 0
+        self.stealth_mock.GetGumpSerial.side_effect = None
+        self.stealth_mock.GetGumpSerial.return_value = 0
         self.stealth_mock.TargetToObject.side_effect = None
         self.stealth_mock.Connected.return_value = True
         self.stealth_mock.Dead.return_value = False
         self.stealth_mock.GetSkillValue.return_value = 50.0
         self.stealth_mock.GetSkillCurrentValue.return_value = 50.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
+        self.stealth_mock.GetSkillID.return_value = 1
+        self.stealth_mock.GetSkillLockState.side_effect = None
+        self.stealth_mock.GetSkillLockState.return_value = 0
+        self.stealth_mock.SetSkillLockState.reset_mock(side_effect=True)
         self.stealth_mock.GetName.return_value = "Wandering Healer"
         self.stealth_mock.ObjAtLayer.return_value = 0x77777
-        self.stealth_mock.GetClilocByID.return_value = (
-            "You don't have the resources required to make that item."
-        )
+        # Unmapped Clilocs use their individual English fallbacks.
+        self.stealth_mock.GetClilocByID.return_value = ""
         self.stealth_mock.GetGumpFullLines.return_value = []
+        self.stealth_mock.GetGumpButtonsDescription.return_value = []
         self.stealth_mock.GetGumpTextLines.return_value = []
         self.stealth_mock.GetType.side_effect = None
         self.stealth_mock.GetType.return_value = 0x13B9
@@ -183,6 +222,11 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.GetDistance.return_value = 3
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.Cast.reset_mock()
+        self.stealth_mock.MaxMana.return_value = 100
+        self.stealth_mock.WarTargetID.return_value = 0
+        self.stealth_mock.IsActiveSpellAbility.return_value = False
+        self.stealth_mock.GetBuffBarInfo.return_value = []
+        self.stealth_mock.WaitForTarget.return_value = True
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.WaitTargetSelf.reset_mock()
@@ -197,9 +241,18 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.CancelTarget.reset_mock()
         self.stealth_mock.WaitForTarget.reset_mock()
         self.stealth_mock.GetGumpFullLines.reset_mock()
+        self.stealth_mock.GetGumpButtonsDescription.reset_mock()
         self.stealth_mock.GetGumpTextLines.reset_mock()
         self.stealth_mock.GetStaticTilesArray.reset_mock()
         self.stealth_mock.GetStaticTilesArray.return_value = []
+        self.stealth_mock.GetLandTilesArray.return_value = []
         self.stealth_mock.WorldNum.return_value = 0
         self.stealth_mock.TargetToObject.reset_mock()
         self.stealth_mock.WaitTargetTile.reset_mock()
+        self.stealth_mock.TargetToTile.reset_mock()
+        self.stealth_mock.GetColor.side_effect = None
+        self.stealth_mock.GetColor.return_value = 0
+        self.stealth_mock.GetPathArray3D.reset_mock(side_effect=True)
+        self.stealth_mock.GetPathArray3D.return_value = []
+        self.stealth_mock.StepQ.reset_mock(side_effect=True)
+        self.stealth_mock.StepQ.return_value = 0

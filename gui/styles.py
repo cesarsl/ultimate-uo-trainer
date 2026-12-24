@@ -7,6 +7,7 @@ PALETTE = {
     "bg": "#efe6de",
     "surface": "#efe6de",
     "border": "#c5b3a1",
+    "panel_border": "#d3c4b5",
     "fg": "#463527",
     "muted": "#6e5a49",
     "gold": "#8c5e14",
@@ -15,9 +16,9 @@ PALETTE = {
     "start": "#cfd9c6",
     "start_active": "#c1cfb4",
     "start_fg": "#2b472a",
-    "stop": "#dfc5be",
-    "stop_active": "#d4b4ab",
-    "stop_fg": "#6b2623",
+    "stop": "#873c36",
+    "stop_active": "#71312c",
+    "stop_fg": "#fff9f3",
     "disabled_bg": "#e4d7ca",
     "disabled_fg": "#8f7e6e",
     "status_bg": "#d9cab9",
@@ -48,7 +49,7 @@ def configure_styles(root: tk.Tk) -> None:
     style.configure(
         "TLabelframe",
         background=PALETTE["surface"],
-        bordercolor=PALETTE["border"],
+        bordercolor=PALETTE["panel_border"],
         relief="solid",
         borderwidth=1,
     )
@@ -87,6 +88,9 @@ def configure_styles(root: tk.Tk) -> None:
         foreground=PALETTE["muted"],
         font=bold_font,
     )
+    style.configure("Running.TLabel", foreground=PALETTE["plan_active_fg"],
+                    font=bold_font)
+    style.configure("Score.TLabel", font=("TkDefaultFont", 17, "bold"))
     style.configure("Status.TFrame", background=PALETTE["status_bg"])
     style.configure(
         "Status.TLabel",

@@ -1,12 +1,6 @@
 """Healing skill trainer module."""
 
-from stealth import (
-    CancelTarget,
-    Self,
-    TargetToObject,
-    UseObject,
-    WaitForTarget,
-)
+from stealth import CancelTarget, Self, UseObject
 
 from logger import logger
 from packages.base import BaseSkillTrainer
@@ -32,5 +26,4 @@ class Healing(BaseSkillTrainer):
             return
         CancelTarget()
         UseObject(bandage_id)
-        if WaitForTarget(2000):
-            TargetToObject(Self())
+        self._target_object(Self())

@@ -19,6 +19,28 @@ class ControllerTests(TrainerTestCase):
         self.addCleanup(folder.cleanup)
         self.settings = Settings(Path(folder.name) / "state.json")
 
+    def test_crafting_setup_uses_live_limits(self):
+        """Display refill and deposit thresholds independently of the batch size."""
+        import uuot
+
+        from packages.crafting import materials
+
+        window, elements = _make_mock_window()
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        with patch.multiple(
+            materials,
+            RESOURCE_REFILL_TARGET_RATIO=0.51,
+            REFILL_LIMIT_RATIO=0.62,
+            WEIGHT_LIMIT_RATIO=0.73,
+            BACKPACK_ITEM_LIMIT=84,
+            RESOURCE_REFILL_LIMIT=95,
+        ):
+            app._on_skill_selected("Tinkering")
+        details = elements["requirements_text"].Update.call_args.kwargs["details"]
+        for expected in ("51%", "62%", "73%", "84 backpack items"):
+            self.assertIn(expected, details)
+        self.assertNotIn("95", details)
+
     def test_controller_lifecycle_and_selection(self):
         """Test controller lifecycle and selection."""
         import uuot
@@ -46,10 +68,14 @@ class ControllerTests(TrainerTestCase):
             visible=False, disabled=True, text="Pick Target"
         )
 
-        # Crafting bracket data drives the collapsible training plan.
+        # The plan follows bonuses even before the session starts.
+        self.stealth_mock.GetSkillCurrentValue.return_value = 56.0
         app._on_skill_selected("Carpentry")
         setup = elements["requirements_text"].Update.call_args
-        self.assertEqual(setup.args[0], "Saw/Plane & boards/logs in backpack")
+        self.assertEqual(
+            setup.args[0],
+            "Saw or plane, and boards\nLogs also work with an axe in hand or backpack",
+        )
         self.assertIn('"straw chair" appears as "chair"', setup.kwargs["details"])
         elements["training_plan"].Update.assert_any_call(
             rows=[
@@ -63,18 +89,22 @@ class ControllerTests(TrainerTestCase):
                 (103.9, "Gnarled Staff"),
                 (125.0, "pentagram"),
             ],
-            skill_value=50.0,
+            skill_value=56.0,
+            minimum_skill=0.0,
         )
         app._on_skill_selected("Magery")
         elements["training_plan"].Update.assert_any_call(
             rows=[
+                (10.0, "Reactive Armor"),
                 (45.0, "Bless"),
-                (65.0, "Greater Heal"),
-                (80.0, "Magic Reflection"),
-                (95.0, "Invisibility"),
-                (120.0, "Polymorph"),
+                (60.0, "Greater Heal"),
+                (75.0, "Magic Reflection"),
+                (85.0, "Invisibility"),
+                (100.0, "Mass Dispel"),
+                (120.0, "Air Elemental"),
             ],
-            skill_value=50.0,
+            skill_value=56.0,
+            minimum_skill=0.0,
         )
 
         # Selecting a targeted skill shows Pick Target
@@ -86,7 +116,7 @@ class ControllerTests(TrainerTestCase):
         # Selecting "Choose a skill..." resets fields and disables toggle
         app._on_skill_selected("Choose a skill...")
         elements["skill_current"].Update.assert_called_with("-")
-        elements["skill_gain_rate"].Update.assert_called_with("0.0")
+        elements["skill_gain_rate"].Update.assert_called_with("—")
         elements["toggle"].Update.assert_called_with(disabled=True)
 
         # Toggle starts and stops the trainer thread
@@ -351,3 +381,71 @@ class ControllerTests(TrainerTestCase):
             elements[key].Update.assert_called_with(disabled=False)
         app._on_skill_selected("Hiding")
         self.assertEqual(app.selection.target_id, 0)
+
+    def test_character_switch_clears_target_and_refreshes_stats_before_start(self):
+        """Review the new character before starting without the previous target."""
+        import uuot
+
+        from packages.anatomy import Anatomy
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Anatomy"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        app.selection.pick()
+        app.selection.worker.join(timeout=1)
+        self.assertEqual(app.selection.target_id, 0xCAFE)
+        with patch("packages.client.character.Self", return_value=123), patch(
+            "packages.client.character.CharName", return_value="Second"
+        ), patch(
+            "packages.client.character.GetSkillValue", return_value=34.5
+        ), patch.object(Anatomy, "start") as start:
+            app._on_start()
+            start.assert_not_called()
+            self.assertEqual(app.selection.target_id, 0)
+            elements["char_name"].Update.assert_called_with("Second")
+            elements["skill_real"].Update.assert_called_with("34.5")
+            elements["skill_session"].Update.assert_called_with("+0.0")
+            app._on_start()
+            start.assert_called_once()
+            self.assertEqual(app._thread._custom_target_id, 0)
+
+    def test_switch_during_picker_rejects_late_response(self):
+        """A response from another shard cannot lock a target."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Anatomy"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        with patch(
+            "packages.client.character.ShardName", side_effect=["TestShard", "Other"]
+        ):
+            app.selection.pick()
+            app.selection.worker.join(timeout=1)
+        self.assertFalse(app.selection.pending)
+        self.assertEqual(app.selection.target_id, 0)
+        elements["status_bar"].Update.assert_called_with(
+            "Character changed. Select the target again."
+        )
+
+    def test_shard_switch_refreshes_containers_before_crafting(self):
+        """Review the new profile even when its saved output is valid."""
+        import uuot
+
+        from packages.crafting import Carpentry
+
+        window, _ = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        self.settings.save_container("Other:99999", "output_container", 0xBEEF)
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        app._on_skill_selected("Carpentry")
+        app.selection.use_bank(app.selection.resources)
+        with patch(
+            "packages.client.character.ShardName", return_value="Other"
+        ), patch.object(Carpentry, "start") as start:
+            app._on_start()
+            start.assert_not_called()
+            self.assertEqual(app.selection.resources.serial, 0)
+            self.assertEqual(app.selection.output.serial, 0xBEEF)
+            app._on_start()
+            start.assert_called_once()
+            self.assertEqual(app._thread._output_container_id, 0xBEEF)

@@ -1,6 +1,6 @@
 """Peacemaking skill trainer module."""
 
-from stealth import CancelTarget, Self, TargetToObject, UseSkill, WaitForTarget
+from stealth import CancelTarget, Self, UseSkill
 
 from packages.base import BaseSkillTrainer
 
@@ -15,5 +15,4 @@ class Peacemaking(BaseSkillTrainer):
         """Execute one skill-training action."""
         CancelTarget()
         UseSkill(self._skill)
-        if WaitForTarget(2000):
-            TargetToObject(Self())
+        self._target_object(Self())

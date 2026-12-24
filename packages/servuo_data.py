@@ -36,6 +36,11 @@ def _key(value):
     return re.sub(r"[^a-z0-9]", "", str(value).casefold())
 
 
+def _client_graphic(item_id):
+    """Map ServUO's high art IDs to the 14-bit IDs Stealth returns."""
+    return item_id & 0x3FFF if isinstance(item_id, int) else item_id
+
+
 def servuo_skills():
     """Return skill names and IDs from the source skill table."""
     skills = _catalog().get("skills")
@@ -52,6 +57,8 @@ class SpellBracket:
     name: str
     mana_cost: int
     self_target: bool
+    special_move: bool
+    tithing: int
 
 
 def servuo_spell_plan(skill, plan) -> tuple[SpellBracket, ...]:
@@ -86,7 +93,16 @@ def servuo_spell_plan(skill, plan) -> tuple[SpellBracket, ...]:
                 f"{skill} target rule for {cast_name!r} differs from the "
                 "generated ServUO trainer catalog; regenerate the catalog."
             )
-        result.append(SpellBracket(max_skill, cast_name, mana_cost, self_target))
+        result.append(
+            SpellBracket(
+                max_skill,
+                cast_name,
+                mana_cost,
+                self_target,
+                definition["kind"] == "special_move",
+                definition.get("required_tithing") or 0,
+            )
+        )
     if not result:
         raise ValueError(f"{skill} has no spell brackets.")
     return tuple(result)
@@ -103,6 +119,7 @@ def _crafting_trainer(skill):
 class CraftRecipe:
     """One training bracket and its ServUO crafting menu selection."""
 
+    min_skill: float
     max_skill: float
     category_button: int
     item_button: int
@@ -131,27 +148,40 @@ def servuo_craft_plan(skill, selected_items) -> tuple[CraftRecipe, ...]:
     generated = [
         (row.get("item_class"), row.get("trainer_label")) for row in source_recipes
     ]
-    if requested != generated:
+    selected = set(requested)
+    ordered_selection = [item for item in generated if item in selected]
+    if (
+        requested != ordered_selection
+        or len(selected) != len(requested)
+        or any(item not in generated for item in requested)
+    ):
         raise RuntimeError(
-            f"{skill} recipe plan differs from the generated ServUO trainer catalog; "
-            "regenerate the catalog."
+            f"{skill} recipe plan must be an ordered subset of the generated "
+            "ServUO trainer catalog."
         )
 
     recipes = []
     for row in source_recipes:
+        if (row.get("item_class"), row.get("trainer_label")) not in selected:
+            continue
         recipe = CraftRecipe(
+            min_skill=row.get("min_skill"),
             max_skill=row.get("max_skill"),
             category_button=row.get("category_button_id"),
             item_button=row.get("recipe_button_id"),
             name=row.get("trainer_label"),
-            output_types=(row.get("output_item_id"),),
+            output_types=(_client_graphic(row.get("output_item_id")),),
             resource_amounts=tuple(
-                (resource.get("type_id"), resource.get("amount"))
+                (_client_graphic(resource.get("type_id")), resource.get("amount"))
                 for resource in row.get("resources", [])
             ),
         )
         if (
-            not isinstance(recipe.max_skill, (int, float))
+            isinstance(recipe.min_skill, bool)
+            or not isinstance(recipe.min_skill, (int, float))
+            or isinstance(recipe.max_skill, bool)
+            or not isinstance(recipe.max_skill, (int, float))
+            or recipe.max_skill < recipe.min_skill
             or not isinstance(recipe.category_button, int)
             or not isinstance(recipe.item_button, int)
             or not isinstance(recipe.name, str)
@@ -183,7 +213,10 @@ def servuo_craft_tool_types(skill, requested_types=()):
     if trainer is None:
         return tuple(requested_types)
     requested = tuple(sorted(set(requested_types)))
-    source_types = tuple(trainer.get("tool_type_ids", ()))
+    source_types = tuple(
+        _client_graphic(item_type) for item_type in trainer.get("tool_type_ids", ())
+    )
+    requested = tuple(_client_graphic(item_type) for item_type in requested)
     if requested and requested != source_types:
         raise RuntimeError(
             f"{skill} tool types differ from the generated ServUO trainer catalog; "
@@ -197,4 +230,6 @@ def servuo_craft_resource_types(skill, fallback=()):
     trainer = _crafting_trainer(skill)
     if trainer is None:
         return tuple(fallback)
-    return tuple(trainer.get("resource_type_ids", ()))
+    return tuple(
+        _client_graphic(item_type) for item_type in trainer.get("resource_type_ids", ())
+    )

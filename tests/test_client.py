@@ -57,6 +57,22 @@ class InventoryTests(TrainerTestCase):
             "confirm receipt", elements["status_bar"].Update.call_args.args[0]
         )
 
+    def test_buckler_deposit_with_simultaneous_craft(self):
+        """A flat count is safe only if the deposited Buckler was replaced."""
+        from packages.client.inventory import move_stack
+
+        client = self.stealth_mock
+        client.FindFullQuantity.side_effect = lambda: 2
+        stop = Event()
+        for remaining, success in (([2, 3], True), ([1, 3], False), ([1, 2], False)):
+            with self.subTest(remaining=remaining):
+                client.MoveItem.reset_mock()
+                client.GetFindedList.side_effect = [[1, 2]] + [remaining] * 7
+                with patch.object(stop, "wait", return_value=False):
+                    result = move_stack(1, 1, 0xCAFE, graphic=0x1B73, stop_event=stop)
+                self.assertEqual(result, success)
+                client.MoveItem.assert_called_once()
+
     def test_last_output_can_disappear_into_trash(self):
         """A missing graphic after depositing the last unit means zero remaining."""
         from packages.client.inventory import move_stack
@@ -72,6 +88,37 @@ class InventoryTests(TrainerTestCase):
 
 class ClientTests(TrainerTestCase):
     """Exercise shared character readings and dialog handling."""
+
+    def test_identity_is_empty_when_stealth_disconnects_mid_read(self):
+        """Every call used to read a character can lose its connection."""
+        from packages.client import character
+
+        for method in ("Connected", "Self", "ShardName"):
+            with self.subTest(method=method), patch.object(
+                character, method, side_effect=ConnectionError("Client not connected")
+            ):
+                self.assertEqual(character.identity(), "")
+
+    def test_connection_loss_ends_session_and_resets_controls(self):
+        """Handle a lost connection both during polling and during an action."""
+        from packages.anatomy import Anatomy
+
+        for method in ("packages.client.character.Connected", "packages.base.UseSkill"):
+            with self.subTest(method=method):
+                window, elements = _make_mock_window()
+                trainer = Anatomy(window)
+                trainer._custom_target_id = 0xCAFE
+                with patch(
+                    method, side_effect=ConnectionError("Client not connected")
+                ) as failed, patch("packages.base.logger.exception") as unexpected:
+                    trainer.run()
+                    failed.assert_called_once()
+                    unexpected.assert_not_called()
+                self.assertTrue(trainer._stop_event.is_set())
+                message = elements["status_bar"].Update.call_args.args[0]
+                self.assertTrue(message.startswith("Disconnected ("))
+                elements["toggle"].Update.assert_called_with(running=False)
+                self.stealth_mock.TargetToObject.assert_not_called()
 
     def test_progress_uses_real_skill_and_handles_missing_cap(self):
         """Temporary bonuses must not advance the training progress bar."""

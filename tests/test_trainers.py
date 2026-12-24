@@ -3,12 +3,90 @@
 import ast
 import json
 import time
+from unittest.mock import patch
 
 from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
 
 
 class TrainerTests(TrainerTestCase):
     """Exercise trainers behavior."""
+
+    def test_character_switch_stops_before_reading_new_skill_values(self):
+        """Do not credit a replacement character's skill to this session."""
+        from packages.anatomy import Anatomy
+
+        window, elements = _make_mock_window()
+        trainer = Anatomy(window)
+        with patch("packages.client.character.Self", return_value=123), patch(
+            "packages.client.character.GetSkillValue", return_value=90.0
+        ) as read:
+            self.assertFalse(trainer._poll_session())
+            read.assert_not_called()
+        self.assertTrue(trainer._stop_event.is_set())
+        message = elements["status_bar"].Update.call_args.args[0]
+        self.assertIn("Character changed", message)
+
+    def _stat_trainer(self, stats, limits):
+        """Build a trainer whose stat locks follow the requested state."""
+        from packages.anatomy import Anatomy
+
+        locks = {0: 2, 1: 2, 2: 2}
+        for name, side_effect in (
+            ("stat_lock_state", lambda key: locks[("str", "dex", "int").index(key)]),
+            (
+                "set_stat_lock_state",
+                lambda key, state: locks.__setitem__(
+                    ("str", "dex", "int").index(key), state
+                ),
+            ),
+        ):
+            patcher = patch(
+                f"packages.client.character.{name}", side_effect=side_effect
+            )
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        with patch("packages.client.character.attributes", return_value=stats):
+            trainer = Anatomy(_make_mock_window()[0])
+        trainer.set_stat_limits(limits)
+        return trainer, locks
+
+    def test_stat_above_limit_goes_down_then_locks(self):
+        """Lower INT to its target while DEX rises, leaving STR alone."""
+        trainer, locks = self._stat_trainer((100, 25, 100), {"dex": 75, "int": 50})
+        for values, expected in (
+            ((100, 25, 100), {0: 2, 1: 0, 2: 1}),
+            ((100, 74, 51), {0: 2, 1: 0, 2: 1}),
+            ((100, 75, 50), {0: 2, 1: 2, 2: 2}),
+        ):
+            self.assertTrue(
+                trainer._apply_stat_limits(dict(zip(("str", "dex", "int"), values)))
+            )
+            self.assertEqual(locks, expected)
+
+    def test_buff_past_limit_does_not_lower_stat(self):
+        """Lock a stat that only passes its target during the session."""
+        trainer, locks = self._stat_trainer((100, 25, 25), {"str": 100})
+        trainer._apply_stat_limits({"str": 111, "dex": 25, "int": 25})
+        self.assertEqual(locks[0], 2)
+
+    def test_shard_switch_while_waiting_for_target_stops_action(self):
+        """Never send the previous shard's target to a new character."""
+        from packages.base import TargetedItemTrainer, TargetedMobileTrainer
+
+        window, _ = _make_mock_window()
+        for cls in (TargetedMobileTrainer, TargetedItemTrainer):
+            with self.subTest(cls=cls):
+                trainer = cls(window, "Anatomy")
+                trainer._custom_target_id = 0xCAFE
+                with patch("packages.base.WaitForTarget", return_value=True) as wait:
+                    with patch(
+                        "packages.client.character.ShardName",
+                        side_effect=lambda: "Other" if wait.called else "TestShard",
+                    ):
+                        trainer.perform_skill()
+                    wait.assert_called_once()
+                self.assertTrue(trainer._stop_event.is_set())
+                self.stealth_mock.TargetToObject.assert_not_called()
 
     def test_skills_metadata_and_registry(self):
         """Test skills metadata and registry."""
@@ -200,7 +278,7 @@ class TrainerTests(TrainerTestCase):
 
         # Gain/hr update
         arms._update_stats()
-        elements["skill_gain_rate"].Update.assert_called_with("0.0")
+        elements["skill_gain_rate"].Update.assert_called_with("—")
 
     def test_musicianship_trainer(self):
         """Use a backpack instrument or report that none was found."""
@@ -416,8 +494,10 @@ class TrainerTests(TrainerTestCase):
             Throwing,
             Wrestling,
         )
+        from packages.fishing import Fishing
         from packages.focus import Focus
-        from packages.gathering import Fishing, Lumberjacking, Mining
+        from packages.gathering import Lumberjacking
+        from packages.mining import Mining
         from packages.stealing import Stealing
 
         window, _ = _make_mock_window()
@@ -446,19 +526,25 @@ class TrainerTests(TrainerTestCase):
             self.stealth_mock.Attack.assert_called_once_with(0x12345)
 
         for cls, expected_x in ((Mining, 100), (Lumberjacking, 101), (Fishing, 102)):
+            water = cls is Fishing
             self.stealth_mock.UseObject.reset_mock()
             self.stealth_mock.TargetToXYZ.reset_mock()
-            self.stealth_mock.WaitTargetTile.reset_mock()
+            self.stealth_mock.TargetToTile.reset_mock()
             if cls is Lumberjacking:
                 self.stealth_mock.GetStaticTilesArray.return_value = [
                     (0x0CCD, 101, 200, 0)
                 ]
             else:
                 self.stealth_mock.GetStaticTilesArray.return_value = []
+            self.stealth_mock.GetLandTilesArray.return_value = [
+                (0x00A8, 102, 200, 0) if water else (0x0245, 100, 200, 0)
+            ]
+            skill = 80.0 if water else 50.0
+            self.stealth_mock.GetSkillCurrentValue.return_value = skill
             cls(window).perform_skill()
             self.stealth_mock.UseObject.assert_called_once_with(0x88888)
             if cls is Lumberjacking:
-                self.stealth_mock.WaitTargetTile.assert_called_once_with(
+                self.stealth_mock.TargetToTile.assert_called_once_with(
                     0x0CCD, expected_x, 200, 0
                 )
                 self.stealth_mock.TargetToXYZ.assert_not_called()
@@ -483,24 +569,24 @@ class TrainerTests(TrainerTestCase):
         trainer.perform_skill()
 
         self.stealth_mock.GetStaticTilesArray.assert_called_once_with(
-            98,
-            198,
-            102,
-            202,
+            80,
+            180,
+            120,
+            220,
             0,
             list(Lumberjacking._TREE_TILE_TYPES),
         )
         self.stealth_mock.UseObject.assert_called_once_with(0x77777)
-        self.stealth_mock.WaitTargetTile.assert_called_once_with(0x0CCD, 101, 200, 2)
+        self.stealth_mock.TargetToTile.assert_called_once_with(0x0CCD, 101, 200, 2)
 
         self.stealth_mock.UseObject.reset_mock()
-        self.stealth_mock.WaitTargetTile.reset_mock()
+        self.stealth_mock.TargetToTile.reset_mock()
         self.stealth_mock.GetStaticTilesArray.return_value = []
         Lumberjacking(window).perform_skill()
         self.stealth_mock.UseObject.assert_not_called()
-        self.stealth_mock.WaitTargetTile.assert_not_called()
+        self.stealth_mock.TargetToTile.assert_not_called()
         elements["status_bar"].Update.assert_called_with(
-            "Lumberjacking: no tree within 2 tiles"
+            "Lumberjacking: no tree within 20 tiles of the start"
         )
 
     def test_trainer_exception_is_reported_and_controls_reset(self):
@@ -627,15 +713,21 @@ class TrainerTests(TrainerTestCase):
         self.stealth_mock.Str.return_value = 102
         hiding._update_stats()
         elements["skill_session"].Update.assert_called_with("+0.5")
-        elements["char_stats"].Update.assert_called_with("102 / 80 / 45 (+2/+0/+0)")
+        rows = elements["char_stats"].Update.call_args.args[0]
+        self.assertEqual(rows["str"], "102 (+2)")
+        self.assertEqual(rows["dex"], "80")
+        self.assertEqual(rows["str_state"], "Up")
         elements["stat_total"].Update.assert_called_with("227 / 255")
 
         self.stealth_mock.Dex.return_value = 79
         self.stealth_mock.Int.return_value = 44
         hiding._update_stats()
-        elements["char_stats"].Update.assert_called_with("102 / 79 / 44 (+2/-1/-1)")
+        rows = elements["char_stats"].Update.call_args.args[0]
+        self.assertEqual(rows["dex"], "79 (-1)")
+        self.assertEqual(rows["int"], "44 (-1)")
         elements["stat_total"].Update.assert_called_with("225 / 255")
 
         self.stealth_mock.Str.return_value = 99
         hiding._update_stats()
-        elements["char_stats"].Update.assert_called_with("99 / 79 / 44 (-1/-1/-1)")
+        rows = elements["char_stats"].Update.call_args.args[0]
+        self.assertEqual(rows["str"], "99 (-1)")
