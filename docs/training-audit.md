@@ -136,3 +136,27 @@ when gaps exist. The checker uses the generated catalog and the gain formulas
 reviewed above, with a mock Stealth client. Review any new spell for overrides
 and action requirements before relying on its school's formula. The checker
 does not simulate server state, skill locks, gear, targets or gain frequency.
+
+## Skills without brackets
+
+The trainers without a bracket sequence were compared with the same ServUO
+revision by reading the source. No live client was used. The fixes cover actions
+that ran but never reached a gain roll:
+
+- **Refused targets:** `packages/base.py` reads the reply to each attempt and
+  skips that target for 10 minutes, or 1 minute if the player can fix it.
+  Picked targets are reported but never replaced.
+- **Range and timing:** search distances and waits now match each skill's limits,
+  such as 1 tile for Snooping and Stealing, 2 for Begging and Veterinary, and
+  3 for Animal Taming.
+- **Equipment:** combat skills check the held weapon's tooltip. Parrying without
+  a shield needs a melee weapon and more than 60 Bushido, or 51.42 with a
+  two-handed weapon, because ServUO otherwise uses a roll that skips the skill.
+- **Skill windows:** Forensic Evaluation uses corpses from 30 to 55 and mobiles
+  from 36. Poisoning picks a potion whose range fits. Stealing picks items by
+  weight.
+- **Bard skills:** `packages/bard.py` chooses the instrument first, so the first
+  cursor asks for the target.
+
+Hiding cannot gain inside your own or a friend's house, and the trainer cannot
+detect that. The Setup panel mentions it.

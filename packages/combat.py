@@ -1,9 +1,51 @@
 """Combat skill trainer module."""
 
-from stealth import Attack, SetWarMode
+from stealth import Attack, LhandLayer, ObjAtLayer, SetWarMode
 
-from logger import logger
 from packages.base import TargetedMobileTrainer
+from packages.client import character, inventory
+
+# Weapon tooltip lines: "skill required: ..." (BaseWeapon.cs).
+_WEAPON_SKILLS = {
+    "Swordsmanship": 1061172,
+    "Mace Fighting": 1061173,
+    "Fencing": 1061174,
+    "Archery": 1061175,
+    "Throwing": 1112075,
+}
+_BEST_SKILL = 1060400  # use best weapon skill
+_TWO_HANDED = 1061171
+
+
+def _equipment_problem(skill: str) -> str:
+    """Explain why the held items cannot raise the skill, or return ""."""
+    if skill not in _WEAPON_SKILLS and skill not in ("Wrestling", "Parrying"):
+        return ""
+    required = frozenset(_WEAPON_SKILLS.values())
+    tooltips = [inventory.tooltip_ids(serial) for serial in inventory.held()]
+    weapon = next((ids for ids in tooltips if ids & required), frozenset())
+    if skill == "Wrestling":
+        return "unequip your weapon" if weapon else ""
+    if skill == "Parrying":
+        shield = ObjAtLayer(LhandLayer())
+        if shield and not inventory.tooltip_ids(shield) & required:
+            return ""
+        # Without a shield, ServUO checks the skill only when Bushido's parry
+        # chance is the higher one, and never for ranged weapons.
+        bushido = 51.42 if _TWO_HANDED in weapon else 60.0
+        ranged = {_WEAPON_SKILLS["Archery"], _WEAPON_SKILLS["Throwing"]}
+        if (
+            weapon
+            and not weapon & ranged
+            and character.effective_skill("Bushido") > bushido
+        ):
+            return ""
+        return "equip a shield"
+    if weapon & {_WEAPON_SKILLS[skill], _BEST_SKILL}:
+        return ""
+    if tooltips and not weapon and not all(tooltips):
+        return ""  # The tooltip has not arrived yet.
+    return f"equip a weapon that uses {skill}"
 
 
 class CombatTrainer(TargetedMobileTrainer):
@@ -18,12 +60,13 @@ class CombatTrainer(TargetedMobileTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
+        problem = _equipment_problem(self._skill)
+        if problem:
+            self._skip(problem)
+            return
         target_id = self._get_target()
         if not target_id:
-            logger.warning("%s: no nearby attackable target.", self._skill)
-            self._window.Element("status_bar").Update(
-                f"{self._skill}: no nearby target found"
-            )
+            self._no_target()
             return
         SetWarMode(True)
         Attack(target_id)

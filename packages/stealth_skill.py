@@ -11,6 +11,9 @@ class StealthSkill(BaseSkillTrainer):
     """Stealth Skill Trainer Thread"""
 
     _MIN_HIDING_SKILL = 30.0
+    _NOTICES = (
+        (502727, "You could not hope to move quietly wearing this much armor."),
+    )
 
     def __init__(self, window) -> None:
         super().__init__(window, skill_name="Stealth", wait_time=11.0)
@@ -38,4 +41,9 @@ class StealthSkill(BaseSkillTrainer):
         if not Hidden():
             UseSkill("Hiding")
             return
+        # ServUO rolls up to 60 + 2 * armor rating; mage armor counts as 0.
+        rating = (self._effective - 60) / 2
+        if rating >= 0 and not self._hint:
+            self._show_hint(f"gains need an armor rating above {rating:.0f}")
+        self._begin_attempt()
         UseSkill(self._skill)

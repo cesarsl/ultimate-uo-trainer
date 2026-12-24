@@ -98,6 +98,13 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.StepQ = MagicMock(return_value=0)
     stealth_mock.TargetToTile = MagicMock()
     stealth_mock.HP = MagicMock(return_value=100)
+    stealth_mock.Poisoned = MagicMock(return_value=False)
+    stealth_mock.Stam = MagicMock(return_value=50)
+    stealth_mock.MaxStam = MagicMock(return_value=100)
+    stealth_mock.IsPoisoned = MagicMock(return_value=False)
+    stealth_mock.GetHP = MagicMock(return_value=0)
+    stealth_mock.GetMaxHP = MagicMock(return_value=0)
+    stealth_mock.MobileCanBeRenamed = MagicMock(return_value=False)
     stealth_mock.MaxHP = MagicMock(return_value=100)
     stealth_mock.Str = MagicMock(return_value=100)
     stealth_mock.Dex = MagicMock(return_value=80)
@@ -236,6 +243,14 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.WaitTargetSelf.reset_mock()
         self.stealth_mock.HP.return_value = 100
+        self.stealth_mock.Poisoned.return_value = False
+        self.stealth_mock.Stam.return_value = 50
+        self.stealth_mock.MaxStam.return_value = 100
+        self.stealth_mock.GetHP.return_value = 0
+        self.stealth_mock.IsPoisoned.return_value = False
+        self.stealth_mock.GetMaxHP.return_value = 0
+        self.stealth_mock.MobileCanBeRenamed.return_value = False
+        self.stealth_mock.IsNPC.return_value = True
         self.stealth_mock.MaxHP.return_value = 100
         self.stealth_mock.Str.return_value = 100
         self.stealth_mock.Dex.return_value = 80

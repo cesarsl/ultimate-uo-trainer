@@ -20,11 +20,14 @@ from stealth import (
     Mana,
     MaxHP,
     MaxMana,
+    MaxStam,
     MaxWeight,
+    Poisoned,
     Self,
     SetSkillLockState,
     SetStatState,
     ShardName,
+    Stam,
     Str,
     Weight,
 )
@@ -187,6 +190,16 @@ def meditating() -> bool:
         buff.get("Attribute_ID") == 0x3F5 or buff.get("ClilocID1") == 1075657
         for buff in GetBuffBarInfo()
     )
+
+
+def poisoned() -> bool:
+    """Report whether poison is active on the character."""
+    return bool(Poisoned())
+
+
+def stamina_full() -> bool:
+    """Report whether stamina regeneration has stopped."""
+    return int(Stam()) >= int(MaxStam())
 
 
 def mana() -> int:

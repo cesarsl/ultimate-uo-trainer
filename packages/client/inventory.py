@@ -17,6 +17,7 @@ from stealth import (
     GetFindedList,
     GetParent,
     GetQuantity,
+    GetTooltipRec,
     GetType,
     LhandLayer,
     MoveItem,
@@ -30,6 +31,7 @@ from packages.client import search_lock
 ANY = 0xFFFF
 # Back-to-back scans can share one bad read. Believe a loss only after this long.
 SCAN_CONFIRM_SECONDS = 1.0
+_WEIGHT_CLILOCS = (1072788, 1072789)  # Weight: ~1_WEIGHT~ stone(s)
 _STALE_ITEM = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
 
 
@@ -72,11 +74,47 @@ def find_first(graphics, *, container=None, exclude=(), fallback=False) -> int:
         )
 
 
+def held() -> tuple[int, ...]:
+    """Return the items in the right and left hands."""
+    return tuple(
+        serial
+        for layer in (RhandLayer(), LhandLayer())
+        if (serial := ObjAtLayer(layer))
+    )
+
+
+def exists(serial: int) -> bool:
+    """Report whether Stealth still knows a consumed, sold or moved item."""
+    try:
+        return int(GetType(serial)) > 0
+    except _STALE_ITEM:
+        return False
+
+
+def tooltip_ids(serial: int) -> frozenset[int]:
+    """Return the tooltip's cliloc IDs, or an empty set when it is unreadable."""
+    try:
+        records = GetTooltipRec(serial) or ()
+        return frozenset(int(record["Cliloc_ID"]) for record in records)
+    except _STALE_ITEM:
+        return frozenset()
+
+
+def weight(serial: int) -> float | None:
+    """Return the tooltip weight in stones, or None when it is not shown."""
+    try:
+        for record in GetTooltipRec(serial) or ():
+            if int(record["Cliloc_ID"]) in _WEIGHT_CLILOCS:
+                return float(record["Params"][0])
+    except (IndexError, *_STALE_ITEM):
+        pass
+    return None
+
+
 def equipped(graphics, *, exclude=()) -> int:
     """Return a matching item already held in either hand."""
-    for layer in (RhandLayer(), LhandLayer()):
-        serial = ObjAtLayer(layer)
-        if serial and serial not in exclude and matches(serial, graphics):
+    for serial in held():
+        if serial not in exclude and matches(serial, graphics):
             return serial
     return 0
 
