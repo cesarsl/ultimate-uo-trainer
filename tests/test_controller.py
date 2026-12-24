@@ -449,3 +449,209 @@ class ControllerTests(TrainerTestCase):
             app._on_start()
             start.assert_called_once()
             self.assertEqual(app._thread._output_container_id, 0xBEEF)
+
+    def test_picked_target_updates_button_and_can_be_cleared(self):
+        """Show the locked target on the picker button and allow clearing it."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Anatomy"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+
+        app.selection.pick()
+        app.selection.worker.join(timeout=1)
+        self.assertEqual(app.selection.target_id, 0xCAFE)
+        elements["pick_target"].Update.assert_any_call(text="Target: Wandering Healer")
+
+        app.selection.clear_target()
+        self.assertEqual(app.selection.target_id, 0)
+        elements["pick_target"].Update.assert_called_with(text="Pick Target")
+        elements["status_bar"].Update.assert_called_with("Target cleared.")
+
+        # Clearing when no target is locked does nothing.
+        elements["status_bar"].Update.reset_mock()
+        app.selection.clear_target()
+        elements["status_bar"].Update.assert_not_called()
+
+    def test_switch_during_picker_syncs_character_for_immediate_retry(self):
+        """Syncing on a mid-picker switch lets the very next pick succeed."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Anatomy"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+
+        with patch(
+            "packages.client.character.ShardName",
+            side_effect=["TestShard", "Other", "Other", "Other"],
+        ):
+            app.selection.pick()
+            app.selection.worker.join(timeout=1)
+            self.assertEqual(app.selection.target_id, 0)
+            self.assertTrue(app.selection.character_id.startswith("Other:"))
+            elements["pick_target"].Update.assert_any_call(text="Pick Target")
+
+            app.selection.pick()
+            app.selection.worker.join(timeout=1)
+            self.assertEqual(app.selection.target_id, 0xCAFE)
+
+    def test_switch_during_container_picker_syncs_character(self):
+        """Syncing on a mid-container-picker switch avoids a second rejection."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+
+        with patch(
+            "packages.client.character.ShardName",
+            side_effect=["TestShard", "Other", "Other", "Other"],
+        ):
+            app.selection.pick(app.selection.resources)
+            app.selection.worker.join(timeout=1)
+            self.assertEqual(app.selection.resources.serial, 0)
+            self.assertTrue(app.selection.character_id.startswith("Other:"))
+            elements["status_bar"].Update.assert_called_with(
+                "Character changed. Select the container again."
+            )
+
+            app.selection.pick(app.selection.resources)
+            app.selection.worker.join(timeout=1)
+            self.assertEqual(app.selection.resources.serial, 0xCAFE)
+
+    def test_spinbox_save_syncs_instead_of_overwriting_previous_character(self):
+        """Editing spinboxes after a profile switch must not overwrite the old one."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Lumberjacking"
+        window.get_stat_limits.return_value = {"str": "100", "dex": "50", "int": "25"}
+        window.get_walk_radius.return_value = "25"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        first_char = app.selection.character_id
+        app._save_stat_limits()
+        app._save_walk_radius()
+        self.assertEqual(
+            self.settings.stat_limits(first_char), {"str": 100, "dex": 50, "int": 25}
+        )
+        self.assertEqual(self.settings.walk_radius(first_char), 25)
+
+        window.get_stat_limits.return_value = {"str": "10", "dex": "10", "int": "10"}
+        window.get_walk_radius.return_value = "5"
+        with patch("packages.client.character.ShardName", return_value="Other"):
+            app._save_stat_limits()
+            self.assertEqual(
+                self.settings.stat_limits(first_char),
+                {"str": 100, "dex": 50, "int": 25},
+            )
+            self.assertEqual(self.settings.stat_limits(app.selection.character_id), {})
+            elements["status_bar"].Update.assert_called_with(
+                "Character changed. Review your stat limits."
+            )
+
+        with patch("packages.client.character.ShardName", return_value="Third"):
+            app._save_walk_radius()
+            self.assertEqual(self.settings.walk_radius(first_char), 25)
+            self.assertEqual(self.settings.walk_radius(app.selection.character_id), 20)
+            elements["status_bar"].Update.assert_called_with(
+                "Character changed. Review your walk radius."
+            )
+
+    def test_connection_error_during_refresh_shows_disconnected(self):
+        """A client disconnect mid-refresh degrades cleanly and clears labels."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        app._on_skill_selected("Carpentry")
+        app.selection.pick(app.selection.output)
+        app.selection.worker.join(timeout=1)
+        self.assertEqual(app.selection.output.serial, 0xCAFE)
+
+        with patch(
+            "packages.client.character.shown_skill_lock_state",
+            side_effect=ConnectionError,
+        ):
+            app._on_skill_selected("Carpentry")
+        self.assertEqual(app.selection.character_id, "")
+        self.assertEqual(app.selection.output.serial, 0)
+        elements["char_name"].Update.assert_called_with("Disconnected")
+        elements["skill_real"].Update.assert_called_with("-")
+        elements["output_container"].Update.assert_called_with(
+            visible=True, disabled=False, text="Pick Output"
+        )
+
+    def test_picker_rejects_old_character_even_if_tk_synced_mid_pick(self):
+        """A pick started for character A cannot be saved under character B."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        first_char = app.selection.character_id
+        started = threading.Event()
+        release = threading.Event()
+
+        def _wait_for_target(_timeout):
+            started.set()
+            release.wait(timeout=1.0)
+            return True
+
+        self.stealth_mock.WaitForClientTargetResponse.side_effect = _wait_for_target
+        app.selection.pick(app.selection.resources)
+        try:
+            self.assertTrue(started.wait(timeout=1.0))
+            with patch("packages.client.character.ShardName", return_value="Other"):
+                # FocusOut during pending pick must not sync or save.
+                app._save_stat_limits()
+                self.assertEqual(app.selection.character_id, first_char)
+                # Even if character_id moved to Other, the pick started for A fails.
+                app.selection.sync_character("Carpentry")
+                self.assertTrue(app.selection.character_id.startswith("Other:"))
+                release.set()
+                app.selection.worker.join(timeout=1.0)
+        finally:
+            release.set()
+            app.selection.worker.join(timeout=1.0)
+
+        self.assertEqual(app.selection.resources.serial, 0)
+        self.assertEqual(self.settings.containers(app.selection.character_id), {})
+        elements["status_bar"].Update.assert_called_with(
+            "Character changed. Select the container again."
+        )
+
+    def test_savers_do_not_sync_while_training_is_running(self):
+        """FocusOut from a disabled spinbox mid-session must not disrupt training."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Lumberjacking"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        first_char = app.selection.character_id
+        app._thread = type("Alive", (), {"is_alive": lambda self: True})()
+
+        with patch("packages.client.character.ShardName", return_value="Other"):
+            app._save_stat_limits()
+            app._save_walk_radius()
+
+        self.assertEqual(app.selection.character_id, first_char)
+        elements["char_name"].Update.assert_called_with("TestChar")
+
+    def test_use_bank_handles_connection_error_cleanly(self):
+        """A drop during Use Bank resets state and shows a status message."""
+        import uuot
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Carpentry"
+        app = uuot.UltimateUOTrainer(window, self.settings)
+        app._on_skill_selected("Carpentry")
+
+        with patch("gui.selection.ObjAtLayer", side_effect=ConnectionError):
+            app.selection.use_bank(app.selection.resources)
+
+        self.assertEqual(app.selection.character_id, "")
+        elements["char_name"].Update.assert_called_with("Disconnected")
+        elements["status_bar"].Update.assert_called_with(
+            "Connect to a character before selecting."
+        )

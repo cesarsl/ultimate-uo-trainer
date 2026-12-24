@@ -54,6 +54,11 @@ class UltimateUOTrainer:
             dict.fromkeys(("attempts", "pace", "success", "units"), "—")
         )
 
+    def _show_disconnected(self) -> None:
+        self._window.Element("char_name").Update("Disconnected")
+        self._window.Element("char_stats").Update(stat_rows())
+        self._window.Element("stat_total").Update("-")
+
     def _update_character(self, skill=None) -> None:
         self._reset_session_display()
         self._window.set_stat_limits(
@@ -65,19 +70,24 @@ class UltimateUOTrainer:
         if skill is not None:
             self._refresh_skill(skill)
         if not self.selection.character_id:
-            self._window.Element("char_name").Update("Disconnected")
-            self._window.Element("char_stats").Update(stat_rows())
-            self._window.Element("stat_total").Update("-")
+            self._show_disconnected()
             return
-        self._window.Element("char_name").Update(character.name())
-        s_val, d_val, i_val = character.attributes()
-        states = {k: character.stat_lock_state(k) for k in ("str", "dex", "int")}
+        try:
+            name = character.name()
+            s_val, d_val, i_val = character.attributes()
+            states = {k: character.stat_lock_state(k) for k in ("str", "dex", "int")}
+            cap = character.stat_cap()
+        except ConnectionError:
+            self.selection.mark_disconnected(skill)
+            self._show_disconnected()
+            if skill is not None:
+                self._refresh_skill(skill)
+            return
+        self._window.Element("char_name").Update(name)
         self._window.Element("char_stats").Update(
             stat_rows((s_val, d_val, i_val), states=states)
         )
-        self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {character.stat_cap()}"
-        )
+        self._window.Element("stat_total").Update(f"{s_val + d_val + i_val} / {cap}")
 
     def _read_stat_limits(self):
         """Validate the three targets before storing or starting a session."""
@@ -100,6 +110,13 @@ class UltimateUOTrainer:
 
     def _save_stat_limits(self) -> None:
         """Persist valid limits for the selected character."""
+        if self._is_running() or self.selection.pending:
+            return
+        if self.selection.sync_character(self._window.get_skill_choice()):
+            self._window.Element("status_bar").Update(
+                "Character changed. Review your stat limits."
+            )
+            return
         if not self.selection.character_id:
             return
         limits = self._read_stat_limits()
@@ -126,6 +143,13 @@ class UltimateUOTrainer:
 
     def _save_walk_radius(self) -> None:
         """Persist a valid radius for the selected character."""
+        if self._is_running() or self.selection.pending:
+            return
+        if self.selection.sync_character(self._window.get_skill_choice()):
+            self._window.Element("status_bar").Update(
+                "Character changed. Review your walk radius."
+            )
+            return
         if not self.selection.character_id:
             return
         radius = self._read_walk_radius()
@@ -154,10 +178,18 @@ class UltimateUOTrainer:
 
     def _refresh_skill(self, choice: str) -> None:
         stats = None
+        lock_state = None
         if self.selection.character_id and choice != CHOOSE_SKILL:
-            stats = character.skill_stats(choice)
+            try:
+                stats = character.skill_stats(choice)
+                lock_state = character.shown_skill_lock_state(choice)
+            except ConnectionError:
+                self.selection.mark_disconnected(choice)
+                self._show_disconnected()
+                stats = None
+                lock_state = None
         self._update_requirements(choice, stats.current if stats else 0.0)
-        self._update_info(choice, stats)
+        self._update_info(choice, stats, lock_state)
         self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
 
     def _is_running(self) -> bool:
@@ -201,6 +233,7 @@ class UltimateUOTrainer:
                     return
             trainer = trainer_cls(self._window)
             if trainer.character_id != self.selection.character_id:
+                self.selection.sync_character(choice, current=trainer.character_id)
                 self._window.Element("status_bar").Update(
                     "Character changed. Try again."
                 )
@@ -214,7 +247,13 @@ class UltimateUOTrainer:
             trainer.set_stat_limits(stat_limits)
             if walk_radius is not None:
                 trainer._walk_radius = walk_radius
-                self._save_walk_radius()
+                if not self._settings.save_walk_radius(
+                    self.selection.character_id, walk_radius
+                ):
+                    logger.warning(
+                        "Could not save walk radius for %s",
+                        self.selection.character_id,
+                    )
             set_training(self._window, True)
             self.selection.apply_to(trainer)
             self._thread = trainer
@@ -276,8 +315,8 @@ class UltimateUOTrainer:
             minimum_skill=training_plan_minimum(skill),
         )
 
-    def _update_info(self, skill: str, stats) -> None:
-        state = None if stats is None else character.shown_skill_lock_state(skill)
+    def _update_info(self, skill: str, stats, lock_state=None) -> None:
+        state = None if stats is None else lock_state
         self._window.Element("skill_state").Update(lock_state_name(state))
         if stats is not None:
             self._window.Element("skill_flag").Update(

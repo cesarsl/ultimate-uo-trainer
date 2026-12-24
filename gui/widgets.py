@@ -156,7 +156,7 @@ class TrainerWidgets:
                 pady=(5, 0),
             )
             tip = tips[key]
-            if key in ("resource_container", "output_container"):
+            if key in ("pick_target", "resource_container", "output_container"):
                 tip += "\nRight-click or press Delete to clear."
             Tooltip(button, tip)
             button.grid_remove()
@@ -169,7 +169,7 @@ class TrainerWidgets:
         var = tk.StringVar(value="20")
         control = ttk.Spinbox(row, from_=2, to=50, width=4, textvariable=var)
         control.pack(side=tk.LEFT)
-        Tooltip(control, "How far from where training starts to look for trees.")
+        Tooltip(control, "How far from where training starts to look for spots.")
         row.grid(row=1, column=0, columnspan=2, sticky="w", pady=(5, 0))
         row.grid_remove()
         self._radius_row = row

@@ -432,6 +432,12 @@ class TrainerTests(TrainerTestCase):
         Camping(window).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x55555)
 
+        camping = Camping(window)
+        with patch("packages.camping.find_type", return_value=0):
+            camping.perform_skill()
+        self.assertTrue(camping._skipped)
+        self.assertEqual(camping._hint, "Camping: no kindling found in backpack")
+
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
         Veterinary(window).perform_skill()

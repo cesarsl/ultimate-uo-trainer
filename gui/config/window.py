@@ -14,8 +14,8 @@ TEXTS: dict[str, str] = {
         "{limit:.0%} if already full at that target. At {weight:.0%} weight or "
         "{items} backpack "
         "items, or sooner to make room, the trainer deposits only products "
-        "from this run. It deposits the rest at skill cap "
-        "or when you click Stop."
+        "from this run. It deposits the rest at skill cap, on Stop, "
+        "or when crafting stops automatically."
     ),
     "default_requirements": "Select a skill before proceeding.",
     "default_skill_session": "+0.0",

@@ -74,6 +74,76 @@ class WindowTests(unittest.TestCase):
         window.root.geometry.assert_called_once_with("980x760")
         self.assertFalse(window._resize_pending)
 
+    def test_stat_limit_spinboxes_bind_arrow_commands_and_commit_events(self):
+        """Clicking spinbox arrows must commit stat limits just like walk radius."""
+        window = self.window
+        widgets = {f"stat_limit_{k}": MagicMock() for k in ("str", "dex", "int")}
+        window._view.widgets = widgets
+        callback = MagicMock()
+
+        window.bind_stat_limits_changed(callback)
+
+        for widget in widgets.values():
+            widget.configure.assert_called_once()
+            command = widget.configure.call_args.kwargs["command"]
+            bound = {c.args[0] for c in widget.bind.call_args_list}
+            self.assertEqual(bound, {"<FocusOut>", "<Return>"})
+            command()
+        self.assertEqual(callback.call_count, 3)
+
+    def test_pending_field_updates_block_stale_commits_until_drained(self):
+        """A second commit before the queue drains must not save stale values."""
+        window = self.window
+        widgets = {
+            "walk_radius": MagicMock(),
+            **{f"stat_limit_{k}": MagicMock() for k in ("str", "dex", "int")},
+        }
+        variables = {
+            key: MagicMock(get=MagicMock(return_value="100"))
+            for key in widgets
+        }
+
+        def _apply(key, value, _kwargs):
+            if value is not None and key in variables:
+                variables[key].get.return_value = str(value)
+            return False
+
+        window._view.widgets = widgets
+        window._view.variables = variables
+        window._view.apply.side_effect = _apply
+        stat_cb = MagicMock()
+        radius_cb = MagicMock()
+        window.bind_stat_limits_changed(stat_cb)
+        window.bind_walk_radius_changed(radius_cb)
+
+        # Queue new character's fields without draining yet.
+        window.set_stat_limits({"str": 10})
+        window.set_walk_radius(15)
+
+        # Consecutive commits (arrow command + FocusOut) before drain are ignored.
+        widgets["stat_limit_str"].configure.call_args.kwargs["command"]()
+        focus_out = next(
+            c.args[1]
+            for c in widgets["stat_limit_dex"].bind.call_args_list
+            if c.args[0] == "<FocusOut>"
+        )
+        focus_out()
+        widgets["walk_radius"].configure.call_args.kwargs["command"]()
+        stat_cb.assert_not_called()
+        radius_cb.assert_not_called()
+
+        # Reading values flushes pending updates so Start sees fresh values.
+        self.assertEqual(
+            window.get_stat_limits(), {"str": "10", "dex": "0", "int": "0"}
+        )
+        self.assertEqual(window.get_walk_radius(), "15")
+
+        # After draining/flushing, subsequent edits commit normally.
+        widgets["stat_limit_str"].configure.call_args.kwargs["command"]()
+        widgets["walk_radius"].configure.call_args.kwargs["command"]()
+        stat_cb.assert_called_once()
+        radius_cb.assert_called_once()
+
 
 class TrainingPlanTests(unittest.TestCase):
     """Check bracket labels and incremental row highlighting."""
