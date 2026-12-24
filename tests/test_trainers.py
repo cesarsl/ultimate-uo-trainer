@@ -542,8 +542,10 @@ class TrainerTests(TrainerTestCase):
             skill = 80.0 if water else 50.0
             self.stealth_mock.GetSkillCurrentValue.return_value = skill
             # Lumberjacking chops only with the axe in hand.
+            trainer = cls(window)
+            trainer._RESULT_POLLS = 1  # No server reply comes in this test.
             with patch("packages.gathering.equipped", return_value=0x88888):
-                cls(window).perform_skill()
+                trainer.perform_skill()
             self.stealth_mock.UseObject.assert_called_once_with(0x88888)
             if cls is Lumberjacking:
                 self.stealth_mock.TargetToTile.assert_called_once_with(
@@ -568,6 +570,7 @@ class TrainerTests(TrainerTestCase):
         ]
 
         trainer = Lumberjacking(window)
+        trainer._RESULT_POLLS = 1
         trainer.perform_skill()
 
         self.stealth_mock.GetStaticTilesArray.assert_called_once_with(

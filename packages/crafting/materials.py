@@ -24,10 +24,18 @@ FLIPPED_MATERIAL_TYPES = {0x1766: 0x1768, 0x1767: 0x1765, LEATHER_TYPE: 0x1082}
 # ServUO consumes these by class, and coloured variants are separate classes
 # sharing the graphic, so ordinary recipes accept only the uncoloured stack.
 # Cloth is a single class in every hue and therefore is not listed.
-PLAIN_MATERIAL_HUES = dict.fromkeys(
-    (INGOT_TYPE, *BOARD_TYPES, *LOG_TYPES, LEATHER_TYPE, *HIDE_TYPES), 0
-)
 FISH_TYPES = (0x09CC, 0x09CD, 0x09CE, 0x09CF)
+PLAIN_MATERIAL_HUES = dict.fromkeys(
+    (
+        INGOT_TYPE,
+        *BOARD_TYPES,
+        *LOG_TYPES,
+        LEATHER_TYPE,
+        *HIDE_TYPES,
+        *FISH_TYPES,
+    ),
+    0,
+)
 FISH_CUTTER_TYPES = (
     0x0F51, 0x0F52,  # Dagger
     0x0EC2, 0x0EC3,  # Cleaver
@@ -47,6 +55,11 @@ SCROLL_SUPPLIES = {
 }
 # Skills that use every listed ingredient, so refills must stay balanced.
 INGREDIENT_NAMES = {
+    INGOT_TYPE: "ingots",
+    BOARD_TYPES[0]: "boards or logs",
+    LOG_TYPES[0]: "logs",
+    LEATHER_TYPE: "leather or hides",
+    CLOTH_TYPES[0]: "cloth",
     0x0F0E: "empty bottles",
     0x2DB1: "magical residue",
     0x2DB2: "enchanted essence",

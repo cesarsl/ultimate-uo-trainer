@@ -1,5 +1,6 @@
 """Tests for the walking Lumberjacking trainer and its GUI settings."""
 
+import itertools
 import tempfile
 import unittest
 from pathlib import Path
@@ -633,10 +634,14 @@ class LumberjackingTests(TrainerTestCase):
 
     def test_starting_boards_removed_mid_session_free_later_boards(self):
         """Boards gathered after the starting ones were taken out are surplus."""
+        self._patch(
+            "packages.gathering.monotonic", MagicMock(side_effect=itertools.count(1e3))
+        )
         self._backpack({1: (BOARD, 170)})
         self.trainer.perform_skill()
         self.assertEqual(self.trainer._surplus(), [])
         self._backpack({})
+        self.trainer.perform_skill()
         self.trainer.perform_skill()
         self._backpack({2: (BOARD, 163)})
         self.assertEqual(
@@ -710,6 +715,9 @@ class GatherCountTests(TrainerTestCase):
         super().setUp()
         self.pack = {}  # serial: (graphic, quantity)
         self.lines = []
+        clock = patch("packages.gathering.monotonic", return_value=1000.0)
+        self.clock = clock.start()
+        self.addCleanup(clock.stop)
 
     def _trainer(self, name):
         from packages.client.inventory import Stack
@@ -747,6 +755,7 @@ class GatherCountTests(TrainerTestCase):
 
     def _harvest(self, trainer, *lines):
         self.lines = list(lines)
+        self.clock.return_value += 2
         trainer._trim_baseline()
         trainer._harvest((0, 101, 200, 0))
 
@@ -823,6 +832,102 @@ class GatherCountTests(TrainerTestCase):
         trainer._finish_session()  # The last haul is read before any deposit.
         fields = trainer._session_fields(trainer._time_start)
         self.assertEqual(fields["gathered_items"], {"0x1BDD": 17})
+
+    def test_transient_empty_scan_preserves_baseline_and_yield_totals(self):
+        """A missing backpack read cannot turn the starting stack into yield."""
+        trainer = self._trainer("Lumberjacking")
+        self.pack = {1: (LOG, 10)}
+        trainer._baseline = trainer._gathered_quantities()
+        trainer._last_totals = dict(trainer._baseline)
+        self.pack.clear()
+        trainer._trim_baseline()
+        self.pack[1] = (LOG, 10)
+        trainer._trim_baseline()
+        self.assertEqual(trainer._baseline, {(LOG, 0): 10})
+        self.assertEqual(trainer._gathered, {})
+
+    def test_two_lower_scans_trim_gathering_baseline(self):
+        """Two actual removal reads reduce the baseline and retire totals."""
+        trainer = self._trainer("Lumberjacking")
+        self.pack = {1: (LOG, 10)}
+        trainer._baseline = trainer._gathered_quantities()
+        trainer._last_totals = dict(trainer._baseline)
+        self.pack.clear()
+        trainer._trim_baseline()
+        trainer._trim_baseline()  # An instant repeat proves nothing.
+        self.assertEqual(trainer._baseline, {(LOG, 0): 10})
+        self.clock.return_value += 2
+        trainer._trim_baseline()
+        self.assertEqual(trainer._baseline, {(LOG, 0): 0})
+        self.assertEqual(trainer._last_totals, {})
+
+    def test_unload_is_not_a_loss_and_the_next_haul_counts(self):
+        """Our own deposit neither starts a loss check nor hides new yield."""
+        trainer = self._trainer("Lumberjacking")
+        trainer._ensure_tool = lambda: 1
+        trainer._equip_tool = lambda: False
+        trainer._home = (100, 200, 0)
+        trainer._world = int(self.stealth_mock.WorldNum())
+        key = LOG, 0
+        self.pack = {1: (LOG, 200)}
+        trainer._baseline = {key: 100}
+        trainer._last_totals = {key: 200}
+        trainer._unload = lambda: self.pack.update({1: (LOG, 100)})
+        trainer._needs_unload = lambda: True
+        trainer.perform_skill()
+
+        trainer._needs_unload = lambda: False
+        self._harvest(trainer, "You put some logs into your backpack.")
+        self.pack[1] = (LOG, 105)
+        self.clock.return_value += 2
+        trainer.perform_skill()
+        self.assertEqual(trainer._gathered, {LOG: 5})
+
+        trainer._needs_unload = lambda: True
+        trainer.perform_skill()
+        trainer._needs_unload = lambda: False
+        for pack in ({1: (LOG, 100)}, {}):  # One good read, then a bad one.
+            self.pack = pack
+            self.clock.return_value += 2
+            trainer.perform_skill()
+        self.assertEqual(trainer._baseline, {key: 100})
+
+    def test_skill_cap_without_output_container_does_not_fail_unload(self):
+        """Hitting cap without Pick Output leaves items in pack without failing."""
+        for name, item in (
+            ("Lumberjacking", LOG),
+            ("Mining", 0x19B9),
+            ("Fishing", 0x09CC),
+        ):
+            with self.subTest(skill=name):
+                trainer = self._trainer(name)
+                trainer._home = (100, 200, 0)
+                trainer._output_container_id = 0
+                self.pack = {1: (item, 5)}
+                trainer._on_skill_cap()
+                self.assertFalse(trainer._stop_event.is_set())
+                self.assertIsNone(trainer._stop_reason)
+
+    def test_skill_cap_deposits_even_when_tool_broke_on_capping_gain(self):
+        """A broken tool on the capping gain still allows final deposit."""
+        trainer = self._trainer("Lumberjacking")
+        trainer._home = (100, 200, 0)
+        trainer._output_container_id = 0x500
+        trainer._container_position = (101, 200, 0)
+        trainer._tool_id = 0
+        self.pack = {1: (LOG, 10)}
+        with (
+            patch("packages.gathering.equipped", return_value=0),
+            patch("packages.gathering.IsContainer", return_value=True),
+            patch("packages.gathering.movement.distance", return_value=1),
+            patch(
+                "packages.client.inventory.move_stack", MagicMock(return_value=True)
+            ) as move,
+        ):
+            trainer._on_skill_cap()
+        self.assertFalse(trainer._stop_event.is_set())
+        move.assert_called_once()
+        self.assertEqual(move.call_args.args[:3], (1, 10, 0x500))
 
     def test_reading_the_last_haul_never_raises(self):
         """A broken client read at the end is ignored."""

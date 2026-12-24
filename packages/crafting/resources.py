@@ -14,7 +14,7 @@ from stealth import (
 )
 
 from logger import log_event, logger
-from packages.client import character, inventory, wood
+from packages.client import character, inventory, poll_until, wood
 from packages.client.inventory import (
     count_units,
     equipped,
@@ -255,7 +255,7 @@ class ResourceRefill:
 
     def _cut_backpack_fish(self, max_fish: int | None = None) -> bool:
         """Carve a safely sized whole-fish stack into raw fish steaks."""
-        fish_stacks = list(stacks(Backpack(), FISH_TYPES))
+        fish_stacks = list(stacks(Backpack(), FISH_TYPES, hue=0))
         if not fish_stacks:
             return True
         if (
@@ -277,7 +277,7 @@ class ResourceRefill:
         for stack in fish_stacks:
             if self._stop_event.is_set():
                 return False
-            fish_before = count_units(Backpack(), stack.graphic)
+            fish_before = self._count_units(Backpack(), stack.graphic)
             steaks_before = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
             if not self._can_act():
                 return False
@@ -291,24 +291,43 @@ class ResourceRefill:
                 CancelTarget()
                 return False
             TargetToObject(stack.serial)
-            if self._stop_event.wait(0.3):
-                return False
 
-            fish_after = count_units(Backpack(), stack.graphic)
-            steaks_after = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
-            consumed = fish_before - fish_after
-            steaks_gained = steaks_after - steaks_before
-            if consumed <= 0 or steaks_gained < consumed * 4:
-                logger.warning(
-                    "%s: could not verify fish carving (%d fish, %d steaks)",
-                    self._skill,
-                    consumed,
-                    steaks_gained,
-                )
-                self._stop_crafting(
-                    "fish cutting was not confirmed; check the backpack"
-                )
+            def carved(
+                graphic=stack.graphic,
+                fish_before=fish_before,
+                steaks_before=steaks_before,
+            ):
+                """Return (consumed, steaks_gained) once carving updates pack."""
+                fish_after = self._count_units(Backpack(), graphic)
+                steaks_after = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
+                consumed = fish_before - fish_after
+                steaks_gained = steaks_after - steaks_before
+                if consumed > 0 and steaks_gained >= consumed * 4:
+                    return consumed, steaks_gained
+                return None
+
+            result = poll_until(
+                carved,
+                polls=10,
+                interval=0.2,
+                stop_event=self._stop_event,
+                can_act=self._can_act,
+            )
+            if result is None:
+                if not self._stop_event.is_set() and self._can_act():
+                    fish_after = self._count_units(Backpack(), stack.graphic)
+                    steaks_after = count_units(Backpack(), RAW_FISH_STEAK_TYPE)
+                    logger.warning(
+                        "%s: could not verify fish carving (%d fish, %d steaks)",
+                        self._skill,
+                        fish_before - fish_after,
+                        steaks_after - steaks_before,
+                    )
+                    self._stop_crafting(
+                        "fish cutting was not confirmed; check the backpack"
+                    )
                 return False
+            consumed, steaks_gained = result
             log_event(
                 "craft.fish_cut",
                 "%s: carved %d fish into %d raw fish steaks",
@@ -417,7 +436,7 @@ class ResourceRefill:
             # Isolate a small batch in the backpack before carving. ServUO's
             # fish carve consumes whole fish stacks and can yield up to 60,000
             # steaks at once, so a large stack must be split in storage first.
-            for stack in list(stacks(backpack, FISH_TYPES)):
+            for stack in list(stacks(backpack, FISH_TYPES, hue=0)):
                 if not move_stack(
                     stack.serial,
                     stack.quantity,
@@ -465,9 +484,11 @@ class ResourceRefill:
         )
 
         if source_is_external and IsContainer(source):
-            source_types = (RAW_FISH_STEAK_TYPE, *FISH_TYPES)
             source_items = self._search_source(
-                lambda container: list(stacks(container, source_types))
+                lambda container: [
+                    *stacks(container, (RAW_FISH_STEAK_TYPE,)),
+                    *stacks(container, FISH_TYPES, hue=0),
+                ]
             )
             if not source_items and (self._stop_event.is_set() or not self._can_act()):
                 return False
@@ -534,7 +555,7 @@ class ResourceRefill:
                         1.0, materials.WEIGHT_LIMIT_RATIO
                     )
                     fish_needed = (remaining_steaks + 3) // 4
-                    stack = next(stacks(source, (fish_type,)), None)
+                    stack = next(stacks(source, (fish_type,), hue=0), None)
                     if stack is None or fish_room <= 0:
                         break
                     amount = min(stack.quantity, fish_needed, fish_room)
@@ -572,7 +593,10 @@ class ResourceRefill:
         if steaks < required:
             remaining_fish = 0
             if source_is_external and IsContainer(source):
-                for stack in stacks(source, (RAW_FISH_STEAK_TYPE, *FISH_TYPES)):
+                for stack in (
+                    *stacks(source, (RAW_FISH_STEAK_TYPE,)),
+                    *stacks(source, FISH_TYPES, hue=0),
+                ):
                     remaining_fish += (
                         stack.quantity
                         if stack.graphic == RAW_FISH_STEAK_TYPE
@@ -696,32 +720,43 @@ class ResourceRefill:
     def _batch_requirements(self, requirements, stock, convertible, max_weight):
         """Share a single remaining quantity across each material's substitutes."""
         needs = {}
+        primary = {}
         weight = 0.0
         for graphic, amount in requirements:
             accepted = frozenset((graphic, *self._RESOURCE_ALIASES.get(graphic, ())))
             needs[accepted] = needs.get(accepted, 0) + amount
+            primary.setdefault(accepted, graphic)
             candidates = accepted.intersection(stock) or accepted
             weight += amount * max(
                 materials.unit_weight(BOARD_TYPES[0] if item in convertible else item)
                 for item in candidates
             )
         crafts = self._refill_capacity(max_weight, weight) if max_weight > 0 else 10
-        if self._skill in ("Alchemy", "Imbuing", "Inscription") and crafts:
-            # Account for returned bottles and unused reagents across recipes.
+        if (
+            self._skill in ("Alchemy", "Imbuing", "Inscription") or len(needs) > 1
+        ) and crafts:
+            # Account for returned bottles and unused materials across recipes.
             # Limit the batch to the scarcest ingredient before moving stacks.
             backpack = Backpack()
-            held = {g: self._count_units(backpack, g) for g, _ in requirements}
-            for graphic, amount in requirements:
-                available = held[graphic] + stock.get(graphic, 0)
+            held = {}
+            for accepted, amount in needs.items():
+                backpack_units = sum(
+                    self._count_units(backpack, g) for g in accepted
+                )
+                held[accepted] = backpack_units
+                available = backpack_units + sum(stock.get(g, 0) for g in accepted)
                 if available < amount:
-                    name = materials.INGREDIENT_NAMES[graphic]
+                    graphic = primary[accepted]
+                    name = materials.INGREDIENT_NAMES.get(
+                        graphic, f"material 0x{graphic:04X}"
+                    )
                     self._stop_crafting(f"out of {name}; check resource container")
                     return {}
                 crafts = min(crafts, available // amount)
             return {
-                frozenset((g,)): amount * crafts - held[g]
-                for g, amount in requirements
-                if amount * crafts > held[g]
+                accepted: amount * crafts - held[accepted]
+                for accepted, amount in needs.items()
+                if amount * crafts > held[accepted]
             }
         return {types: amount * crafts for types, amount in needs.items() if crafts}
 
@@ -745,8 +780,11 @@ class ResourceRefill:
                 return 0
             if max_weight > 0:
                 remaining_limit = sum(needs.values())
+            else:
+                remaining_limit = max(remaining_limit, sum(needs.values()))
 
         moved = 0
+        attempted_types = set()
         for item_type, available in stock.items():
             needed_resource = next(
                 (types for types, left in needs.items() if item_type in types and left),
@@ -780,6 +818,7 @@ class ResourceRefill:
                 if amount <= 0:
                     break
 
+                attempted_types.add(item_type)
                 if not move_stack(
                     stack.serial,
                     amount,
@@ -793,7 +832,7 @@ class ResourceRefill:
                             f"could not confirm receipt of {amount} of type "
                             f"0x{item_type:04X}; check backpack and container"
                         )
-                    return moved
+                    break
                 moved += amount
                 available -= amount
                 remaining_limit -= amount
@@ -810,4 +849,21 @@ class ResourceRefill:
                     break
             if self._stop_event.is_set() or not remaining_limit:
                 break
+        if attempted_types:
+            # Refill materials may share graphics with a recipe product. Take a
+            # baseline-only snapshot, even after an unconfirmed move, so their
+            # arrival cannot become output.
+            overlap = tuple(
+                item_type
+                for item_type in attempted_types
+                if item_type in self._OUTPUT_TYPES
+                or item_type in self._last_output_types
+            )
+            if overlap:
+                self._refresh_outputs(
+                    (),
+                    baseline_types=tuple(
+                        dict.fromkeys((*self._last_output_types, *overlap))
+                    ),
+                )
         return moved

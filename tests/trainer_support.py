@@ -191,6 +191,8 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.GetGumpTextLines.return_value = []
         self.stealth_mock.GetType.side_effect = None
         self.stealth_mock.GetType.return_value = 0x13B9
+        self.stealth_mock.GetTooltipRec.side_effect = None
+        self.stealth_mock.GetTooltipRec.return_value = []
         self.stealth_mock.GetQuantity.side_effect = None
         self.stealth_mock.GetQuantity.return_value = 1
         self.stealth_mock.IsContainer.return_value = True

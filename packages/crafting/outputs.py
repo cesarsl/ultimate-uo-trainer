@@ -1,10 +1,13 @@
 """Crafted output accounting and deposits."""
 
+from time import monotonic
+
 from stealth import (
     Backpack,
     CancelTarget,
     GetParent,
     GetQuantity,
+    GetTooltipRec,
     GetType,
     IsContainer,
     TargetToObject,
@@ -14,9 +17,18 @@ from stealth import (
 
 from logger import logger
 from packages.client import character, inventory
-from packages.client.inventory import count_units, find_first, find_ids, move_stack
+from packages.client.inventory import (
+    SCAN_CONFIRM_SECONDS,
+    count_units,
+    find_first,
+    find_ids,
+    move_stack,
+)
 
 from . import materials
+
+_CRAFTED_MAP_CLILOCS = frozenset((1015230, 1015231, 1015232, 1015233))
+_MAP_GRAPHIC = 0x14EC
 
 
 class OutputTracking:
@@ -81,25 +93,83 @@ class OutputTracking:
 
     def _refresh_outputs(self, crafted_types, *, baseline_types=()) -> None:
         """Credit growth only for possible products and retire missing serials."""
+        tracked = (self._observed_outputs[key][0] for key in self._pending_outputs)
+        scanned_types = frozenset(
+            item_type
+            for item_type in (*crafted_types, *baseline_types, *tracked)
+            if item_type in self._OUTPUT_TYPES
+        )
         snapshot = self._inventory_snapshot((*crafted_types, *baseline_types))
         pending = {}
-        for serial, (graphic, quantity) in snapshot.items():
-            old_graphic, previous = self._observed_outputs.get(serial, (graphic, 0))
+        now = monotonic()
+        next_lower_scans = {}
+
+        def confirmed(serial):
+            """Require a second lower scan, separated in time from the first."""
+            first = self._lower_output_scans.get(serial, now)
+            if now - first >= SCAN_CONFIRM_SECONDS:
+                return True
+            next_lower_scans[serial] = first
+            return False
+
+        for serial, (graphic, quantity) in list(snapshot.items()):
+            returned = self._retired_outputs.pop(serial, (graphic, 0))
+            old_graphic, previous = self._observed_outputs.get(serial, returned)
             amount = self._pending_outputs.get(serial, 0)
             if old_graphic != graphic:
                 previous = amount = 0
 
+            if quantity < previous and not confirmed(serial):
+                quantity = previous
+                snapshot[serial] = (graphic, previous)
+
             # Count losses against our production first to protect existing stock.
             delta = quantity - previous
-            if delta > 0 and graphic in crafted_types:
+            is_non_product = self._is_non_product_input(serial, graphic)
+            if delta > 0 and graphic in crafted_types and not is_non_product:
                 self._craft_stats.observe_product(graphic)
-            if delta < 0 or graphic in crafted_types:
+            if delta < 0 or (graphic in crafted_types and not is_non_product):
                 amount += delta
             if amount > 0:
                 pending[serial] = amount
 
+        # Missing serials need two separated scans before they are retired.
+        for serial, previous in self._observed_outputs.items():
+            if serial in snapshot or previous[0] not in scanned_types:
+                continue
+            if confirmed(serial):
+                self._retired_outputs[serial] = previous
+            else:
+                snapshot[serial] = previous
+                if self._pending_outputs.get(serial, 0) > 0:
+                    pending[serial] = self._pending_outputs[serial]
+
         self._observed_outputs = snapshot
         self._pending_outputs = pending
+        self._lower_output_scans = next_lower_scans
+
+    def _is_non_product_input(self, serial: int, graphic: int) -> bool:
+        """Exclude non-crafted items that share an output graphic (e.g. blank maps)."""
+        if self._skill != "Cartography" or graphic != _MAP_GRAPHIC:
+            return False
+        try:
+            records = GetTooltipRec(serial) or ()
+        except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
+            return False
+        if not records:
+            return False
+        for row in records:
+            try:
+                cliloc_id = int(
+                    row.get("Cliloc_ID", 0)
+                    if isinstance(row, dict)
+                    else getattr(row, "Cliloc_ID", 0)
+                )
+            except (TypeError, ValueError):
+                continue
+            if cliloc_id in _CRAFTED_MAP_CLILOCS:
+                return False
+        return True
 
     def _record_crafted_outputs(self, output_types) -> None:
         """Allow the previous recipe's last product through the first new craft."""
@@ -144,6 +214,7 @@ class OutputTracking:
                 return False
             del self._pending_outputs[serial]
             del self._observed_outputs[serial]
+            self._lower_output_scans.pop(serial, None)
             self._craft_stats.recycled[hex(graphic)] += 1
         return True
 
@@ -197,6 +268,14 @@ class OutputTracking:
 
         if self._output_container_id or self._skill == "Tailoring":
             self._refresh_outputs(self._last_output_types)
+            if self._lower_output_scans:
+                # Settle a doubtful scan before moving items or giving up.
+                if (
+                    self._stop_event.wait(SCAN_CONFIRM_SECONDS)
+                    or not self._can_act()
+                ):
+                    return False
+                self._refresh_outputs(self._last_output_types)
         if self._pending_outputs and self._skill == "Tailoring":
             if not self._recycle_tailoring():
                 return False
@@ -278,7 +357,7 @@ class OutputTracking:
         if not IsContainer(self._output_container_id):
             self._stop_crafting("output container is no longer valid")
             return False
-        split_stack = False
+        split_types = []
         for item_id, amount in list(self._pending_outputs.items()):
             if self._stop_event.is_set() and not allow_after_stop:
                 return False
@@ -304,11 +383,20 @@ class OutputTracking:
                 return False
             self._craft_stats.deposited[hex(graphic)] += amount
             del self._pending_outputs[item_id]
-            if amount < quantity:
-                split_stack = True
+            self._lower_output_scans.pop(item_id, None)
+            if amount >= quantity:
+                self._retired_outputs[item_id] = self._observed_outputs.pop(item_id)
+            else:
+                self._observed_outputs[item_id] = (graphic, quantity - amount)
+                split_types.append(graphic)
 
         # ServUO can assign the remainder a new serial. Treat it as existing
         # stock before crediting any more products of the active recipe.
-        if split_stack:
-            self._refresh_outputs((), baseline_types=self._last_output_types)
+        if split_types:
+            self._refresh_outputs(
+                (),
+                baseline_types=tuple(
+                    dict.fromkeys((*self._last_output_types, *split_types))
+                ),
+            )
         return True

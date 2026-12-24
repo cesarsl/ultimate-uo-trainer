@@ -8181,6 +8181,149 @@
       ]
     },
     {
+      "type_id": "0x0E76",
+      "uses": [
+        {
+          "trainer": "unravel",
+          "role": "BAG_TYPE"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "InitiationSuitBag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Artifacts/Equipment/Armor/Sets/Initiation/InitiationBag.cs"
+        },
+        {
+          "class": "AverageImbuingBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1113768,
+          "source_file": "Scripts/Items/Containers/AverageImbuingBag.cs"
+        },
+        {
+          "class": "BagOfAllReagents",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/BagOfAllReagents.cs"
+        },
+        {
+          "class": "BagOfNecroReagents",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/BagOfNecroReagents.cs"
+        },
+        {
+          "class": "BagOfReagents",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/BagOfReagents.cs"
+        },
+        {
+          "class": "BagOfSmokeBombs",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/BagOfSmokeBombs.cs"
+        },
+        {
+          "class": "BulgingMuseumBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1112995,
+          "source_file": "Scripts/Items/Containers/BulgingMuseumBag.cs"
+        },
+        {
+          "class": "Bag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/Container.cs"
+        },
+        {
+          "class": "DustyMuseumBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1112994,
+          "source_file": "Scripts/Items/Containers/DustyMuseumBag.cs"
+        },
+        {
+          "class": "GemologistsSatchel",
+          "type_id": 3702,
+          "label_cliloc_id": 1113378,
+          "source_file": "Scripts/Items/Containers/GemologistsSatchel.cs"
+        },
+        {
+          "class": "MeagerImbuingBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1112994,
+          "source_file": "Scripts/Items/Containers/MeagerImbuingBag.cs"
+        },
+        {
+          "class": "MeagerMuseumBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1112993,
+          "source_file": "Scripts/Items/Containers/MeagerMuseumBag.cs"
+        },
+        {
+          "class": "BaseRewardBag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/RewardBag.cs"
+        },
+        {
+          "class": "SmallTrinketBag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/RewardBag.cs"
+        },
+        {
+          "class": "TrinketBag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/RewardBag.cs"
+        },
+        {
+          "class": "TreasureBag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/RewardBag.cs"
+        },
+        {
+          "class": "LargeTreasureBag",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Containers/RewardBag.cs"
+        },
+        {
+          "class": "ValuableImbuingBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1113769,
+          "source_file": "Scripts/Items/Containers/ValuableImbuingBag.cs"
+        },
+        {
+          "class": "BagOfJewels",
+          "type_id": 3702,
+          "label_cliloc_id": 1075307,
+          "source_file": "Scripts/Items/Quest/BagOfJewels.cs"
+        },
+        {
+          "class": "HouseTeleporterTileBag",
+          "type_id": 3702,
+          "label_cliloc_id": 1113917,
+          "source_file": "Scripts/Multis/HouseTeleporterTile.cs"
+        },
+        {
+          "class": "AnniversaryBag18th",
+          "type_id": 3702,
+          "label_cliloc_id": 1156141,
+          "source_file": "Scripts/Services/18th Anniversary/18th AnniversaryBag.cs"
+        },
+        {
+          "class": "KrampusCoinPurse",
+          "type_id": 3702,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Services/Seasonal Events/KrampusEncounter/Items/KrampusCoinPurse.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x0E7A",
       "uses": [
         {
@@ -8429,6 +8572,23 @@
           "type_id": 3713,
           "label_cliloc_id": 1155624,
           "source_file": "Scripts/Services/Seasonal Events/TreasuresOfDoom/Items/CrookOfHumility.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x0E85",
+      "uses": [
+        {
+          "trainer": "Mining",
+          "role": "_TOOL_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "Pickaxe",
+          "type_id": 3717,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/Pickaxe.cs"
         }
       ]
     },
@@ -9475,6 +9635,10 @@
       "type_id": "0x0F15",
       "uses": [
         {
+          "trainer": "Imbuing",
+          "role": "resource_types"
+        },
+        {
           "trainer": "Tinkering",
           "role": "craft_resource"
         }
@@ -9513,10 +9677,6 @@
       "type_id": "0x0F18",
       "uses": [
         {
-          "trainer": "Imbuing",
-          "role": "resource_types"
-        },
-        {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
         },
@@ -9547,6 +9707,10 @@
     {
       "type_id": "0x0F25",
       "uses": [
+        {
+          "trainer": "Imbuing",
+          "role": "resource_types"
+        },
         {
           "trainer": "Tinkering",
           "role": "craft_resource"
@@ -9587,6 +9751,10 @@
     {
       "type_id": "0x0F28",
       "uses": [
+        {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
@@ -9637,6 +9805,16 @@
       ]
     },
     {
+      "type_id": "0x0F3A",
+      "uses": [
+        {
+          "trainer": "Mining",
+          "role": "_TOOL_TYPES"
+        }
+      ],
+      "servuo_classes": []
+    },
+    {
       "type_id": "0x0F3F",
       "uses": [
         {
@@ -9659,10 +9837,6 @@
         {
           "trainer": "materials",
           "role": "LOG_CUTTER_TYPES"
-        },
-        {
-          "trainer": "Lumberjacking",
-          "role": "_TOOL_TYPES"
         },
         {
           "trainer": "Tinkering",
@@ -9696,10 +9870,6 @@
         {
           "trainer": "materials",
           "role": "LOG_CUTTER_TYPES"
-        },
-        {
-          "trainer": "Lumberjacking",
-          "role": "_TOOL_TYPES"
         }
       ],
       "servuo_classes": [
@@ -9714,6 +9884,10 @@
     {
       "type_id": "0x0F45",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_output"
@@ -9741,8 +9915,29 @@
       ]
     },
     {
+      "type_id": "0x0F46",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "ExecutionersAxe",
+          "type_id": 3910,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/ExecutionersAxe.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x0F47",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_output"
@@ -9770,15 +9965,34 @@
       ]
     },
     {
+      "type_id": "0x0F48",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "AxeOfAbandon",
+          "type_id": 3912,
+          "label_cliloc_id": 1113863,
+          "source_file": "Scripts/Items/Artifacts/Equipment/Weapons/AxeOfAbandon.cs"
+        },
+        {
+          "class": "BattleAxe",
+          "type_id": 3912,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/BattleAxe.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x0F49",
       "uses": [
         {
           "trainer": "materials",
           "role": "LOG_CUTTER_TYPES"
-        },
-        {
-          "trainer": "Lumberjacking",
-          "role": "_TOOL_TYPES"
         },
         {
           "trainer": "Blacksmithy",
@@ -9795,15 +10009,28 @@
       ]
     },
     {
+      "type_id": "0x0F4A",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "Axe",
+          "type_id": 3914,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/Axe.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x0F4B",
       "uses": [
         {
           "trainer": "materials",
           "role": "LOG_CUTTER_TYPES"
-        },
-        {
-          "trainer": "Lumberjacking",
-          "role": "_TOOL_TYPES"
         },
         {
           "trainer": "Blacksmithy",
@@ -9820,6 +10047,23 @@
         {
           "class": "DoubleAxe",
           "type_id": 3915,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/DoubleAxe.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x0F4C",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "DoubleAxe",
+          "type_id": 3916,
           "label_cliloc_id": null,
           "source_file": "Scripts/Items/Equipment/Weapons/DoubleAxe.cs"
         }
@@ -9883,6 +10127,10 @@
         {
           "trainer": "materials",
           "role": "FISH_CUTTER_TYPES"
+        },
+        {
+          "trainer": "unravel",
+          "role": "DAGGER_TYPES"
         }
       ],
       "servuo_classes": [
@@ -9900,6 +10148,10 @@
         {
           "trainer": "materials",
           "role": "FISH_CUTTER_TYPES"
+        },
+        {
+          "trainer": "unravel",
+          "role": "DAGGER_TYPES"
         },
         {
           "trainer": "Blacksmithy",
@@ -11858,8 +12110,82 @@
       ]
     },
     {
+      "type_id": "0x1078",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "HIDE_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "Hides",
+          "type_id": 4216,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        },
+        {
+          "class": "SpinedHides",
+          "type_id": 4216,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        },
+        {
+          "class": "HornedHides",
+          "type_id": 4216,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        },
+        {
+          "class": "BarbedHides",
+          "type_id": 4216,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x1079",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "HIDE_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "Hides",
+          "type_id": 4217,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        },
+        {
+          "class": "SpinedHides",
+          "type_id": 4217,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        },
+        {
+          "class": "HornedHides",
+          "type_id": 4217,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        },
+        {
+          "class": "BarbedHides",
+          "type_id": 4217,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Resource/Hides.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x1081",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LEATHER_TYPE"
+        },
         {
           "trainer": "Tailoring",
           "role": "craft_resource"
@@ -14017,10 +14343,6 @@
         {
           "trainer": "materials",
           "role": "LOG_CUTTER_TYPES"
-        },
-        {
-          "trainer": "Lumberjacking",
-          "role": "_TOOL_TYPES"
         }
       ],
       "servuo_classes": [
@@ -14035,6 +14357,10 @@
     {
       "type_id": "0x13FB",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_output"
@@ -14958,15 +15284,34 @@
       ]
     },
     {
+      "type_id": "0x1442",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "TheDeceiver",
+          "type_id": 5186,
+          "label_cliloc_id": 1157344,
+          "source_file": "Scripts/Items/Artifacts/Equipment/Weapons/TheDeceiver.cs"
+        },
+        {
+          "class": "TwoHandedAxe",
+          "type_id": 5186,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/TwoHandedAxe.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x1443",
       "uses": [
         {
           "trainer": "materials",
           "role": "LOG_CUTTER_TYPES"
-        },
-        {
-          "trainer": "Lumberjacking",
-          "role": "_TOOL_TYPES"
         },
         {
           "trainer": "Blacksmithy",
@@ -19416,6 +19761,10 @@
       "type_id": "0x1766",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "CLOTH_TYPES"
+        },
+        {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
         },
@@ -19440,6 +19789,10 @@
     {
       "type_id": "0x1767",
       "uses": [
+        {
+          "trainer": "materials",
+          "role": "CLOTH_TYPES"
+        },
         {
           "trainer": "Tailoring",
           "role": "craft_output"
@@ -19479,6 +19832,10 @@
     {
       "type_id": "0x1779",
       "uses": [
+        {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Carpentry",
           "role": "craft_resource"
@@ -26877,6 +27234,10 @@
       "type_id": "0x2D28",
       "uses": [
         {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        },
+        {
           "trainer": "Blacksmithy",
           "role": "craft_output"
         }
@@ -27150,6 +27511,23 @@
       ]
     },
     {
+      "type_id": "0x2D34",
+      "uses": [
+        {
+          "trainer": "materials",
+          "role": "LOG_CUTTER_TYPES"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "OrnateAxe",
+          "type_id": 11572,
+          "label_cliloc_id": null,
+          "source_file": "Scripts/Items/Equipment/Weapons/OrnateAxe.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x2D35",
       "uses": [
         {
@@ -27271,12 +27649,42 @@
       ]
     },
     {
-      "type_id": "0x2DB3",
+      "type_id": "0x2DB1",
       "uses": [
         {
           "trainer": "Imbuing",
           "role": "resource_types"
-        },
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "MagicalResidue",
+          "type_id": 11697,
+          "label_cliloc_id": 1031697,
+          "source_file": "Scripts/Items/Quest/SAQuestItems.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x2DB2",
+      "uses": [
+        {
+          "trainer": "Imbuing",
+          "role": "resource_types"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "EnchantedEssence",
+          "type_id": 11698,
+          "label_cliloc_id": 1031698,
+          "source_file": "Scripts/Items/Quest/SAQuestItems.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x2DB3",
+      "uses": [
         {
           "trainer": "Carpentry",
           "role": "craft_resource"
@@ -27593,6 +28001,10 @@
     {
       "type_id": "0x2F5F",
       "uses": [
+        {
+          "trainer": "gathering",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Carpentry",
           "role": "craft_resource"
@@ -28553,6 +28965,10 @@
       "type_id": "0x318F",
       "uses": [
         {
+          "trainer": "gathering",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Carpentry",
           "role": "craft_resource"
         },
@@ -28574,6 +28990,10 @@
       "type_id": "0x3190",
       "uses": [
         {
+          "trainer": "gathering",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Alchemy",
           "role": "craft_resource"
         }
@@ -28590,6 +29010,10 @@
     {
       "type_id": "0x3191",
       "uses": [
+        {
+          "trainer": "gathering",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Alchemy",
           "role": "craft_resource"
@@ -28611,6 +29035,10 @@
     {
       "type_id": "0x3192",
       "uses": [
+        {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Alchemy",
           "role": "craft_resource"
@@ -28651,6 +29079,10 @@
       "type_id": "0x3193",
       "uses": [
         {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
         },
@@ -28680,6 +29112,10 @@
       "type_id": "0x3194",
       "uses": [
         {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
         },
@@ -28708,6 +29144,10 @@
     {
       "type_id": "0x3195",
       "uses": [
+        {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
@@ -28771,6 +29211,10 @@
       "type_id": "0x3197",
       "uses": [
         {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
         },
@@ -28804,6 +29248,10 @@
       "type_id": "0x3198",
       "uses": [
         {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Alchemy",
           "role": "craft_resource"
         },
@@ -28836,6 +29284,10 @@
     {
       "type_id": "0x3199",
       "uses": [
+        {
+          "trainer": "gathering",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Blacksmithy",
           "role": "craft_resource"
@@ -30790,6 +31242,10 @@
       "type_id": "0x5732",
       "uses": [
         {
+          "trainer": "mining",
+          "role": "_BONUS_TYPES"
+        },
+        {
           "trainer": "Tailoring",
           "role": "craft_resource"
         }
@@ -30846,6 +31302,10 @@
     {
       "type_id": "0x5738",
       "uses": [
+        {
+          "trainer": "gathering",
+          "role": "_BONUS_TYPES"
+        },
         {
           "trainer": "Tinkering",
           "role": "craft_resource"
@@ -30999,6 +31459,23 @@
       ]
     },
     {
+      "type_id": "0x5746",
+      "uses": [
+        {
+          "trainer": "Imbuing",
+          "role": "resource_types"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "SlithTongue",
+          "type_id": 22342,
+          "label_cliloc_id": 1113359,
+          "source_file": "Scripts/Items/Resource/SlithTongue.cs"
+        }
+      ]
+    },
+    {
       "type_id": "0x5748",
       "uses": [
         {
@@ -31018,6 +31495,29 @@
           "type_id": 22344,
           "label_cliloc_id": 1156617,
           "source_file": "Scripts/Quests/Eodon/MyrmidexThreat/Items/QuestItems.cs"
+        }
+      ]
+    },
+    {
+      "type_id": "0x5749",
+      "uses": [
+        {
+          "trainer": "Imbuing",
+          "role": "resource_types"
+        }
+      ],
+      "servuo_classes": [
+        {
+          "class": "ReflectiveWolfEye",
+          "type_id": 22345,
+          "label_cliloc_id": 1113362,
+          "source_file": "Scripts/Items/Resource/ReflectiveWolfEye.cs"
+        },
+        {
+          "class": "SlithEye",
+          "type_id": 22345,
+          "label_cliloc_id": 1112396,
+          "source_file": "Scripts/Items/Resource/SlithEye.cs"
         }
       ]
     },
@@ -102713,6 +103213,8 @@
     1031635,
     1031677,
     1031696,
+    1031697,
+    1031698,
     1031699,
     1031702,
     1031705,
@@ -103687,6 +104189,7 @@
     1075197,
     1075239,
     1075299,
+    1075307,
     1075308,
     1075345,
     1075400,
@@ -104065,6 +104568,7 @@
     1112361,
     1112393,
     1112394,
+    1112396,
     1112405,
     1112406,
     1112407,
@@ -104088,6 +104592,9 @@
     1112883,
     1112907,
     1112909,
+    1112993,
+    1112994,
+    1112995,
     1113004,
     1113005,
     1113018,
@@ -104115,8 +104622,11 @@
     1113353,
     1113354,
     1113358,
+    1113359,
     1113361,
+    1113362,
     1113376,
+    1113378,
     1113498,
     1113515,
     1113517,
@@ -104158,6 +104668,8 @@
     1113760,
     1113761,
     1113762,
+    1113768,
+    1113769,
     1113770,
     1113819,
     1113820,
@@ -104168,6 +104680,7 @@
     1113865,
     1113868,
     1113873,
+    1113917,
     1113918,
     1113919,
     1113934,
@@ -104569,6 +105082,7 @@
     1156129,
     1156130,
     1156132,
+    1156141,
     1156147,
     1156148,
     1156200,

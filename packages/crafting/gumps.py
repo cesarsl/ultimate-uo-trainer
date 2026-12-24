@@ -56,7 +56,12 @@ class CraftGump:
     )
     _SUCCESSES = (
         (500279, "You pour the potion into a bottle..."),
+        (1048136, "You create the potion and pour it into a keg."),
         (501629, "You inscribe the spell and put the scroll in your backpack."),
+        (
+            502785,
+            "You were barely able to make this item.  It's quality is below average.",
+        ),
         (1044154, "You create the item."),
         (1044155, "You create an exceptional quality item."),
         (
@@ -65,12 +70,34 @@ class CraftGump:
         ),
         (1079775, "You successfully imbue the item!"),
     )
+    _BACKPACK_FULL_CLILOCS = (
+        (502868, "Your backpack is too full."),
+        (1048147, "Your backpack can't hold anything else."),
+        (500720, "You don't have enough room in your backpack!"),
+        (1151844, "There is not enough room in your backpack!"),
+    )
     _BACKPACK_FULL_MESSAGES = (
         "Your backpack can't hold anything else.",
         "Your backpack cannot hold anything else.",
         "Your backpack is too full.",
         "You don't have enough room in your backpack!",
         "You cannot fit any more items in your backpack.",
+    )
+    _INSUFFICIENT_MANA = (
+        (1044380, "You don't have enough mana to inscribe that spell."),
+    )
+    # Station requirements that repeating the attempt cannot fix.
+    _LOCATION_STOPS = (
+        (
+            1044267,
+            "You must be near an anvil and a forge to smith items.",
+            "move closer to an anvil and a forge",
+        ),
+        (
+            1044487,
+            "You must be near a fire source to cook.",
+            "move closer to a fire source",
+        ),
     )
     # Imbuing refusals that repeating the attempt cannot fix.
     _IMBUING_STOPS = (
@@ -106,9 +133,23 @@ class CraftGump:
 
     def has_backpack_full(self, gump_text: str) -> bool:
         """Check normalized gump text for a backpack-capacity failure."""
-        return any(
+        return self._matches(gump_text, self._BACKPACK_FULL_CLILOCS) or any(
             message.casefold() in gump_text for message in self._BACKPACK_FULL_MESSAGES
         )
+
+    def has_insufficient_mana(self, gump_text: str) -> bool:
+        """Recognize an insufficient-mana crafting refusal."""
+        return (
+            self._matches(gump_text, self._INSUFFICIENT_MANA)
+            or "you lack the required mana" in gump_text
+        )
+
+    def location_stop_reason(self, text: str) -> str:
+        """Return why a missing crafting station blocks crafting, or empty."""
+        for code, fallback, reason in self._LOCATION_STOPS:
+            if self._matches(text, ((code, fallback),)):
+                return reason
+        return ""
 
     def _matches(self, text, entries):
         if not text:
@@ -155,7 +196,8 @@ class CraftGump:
             self.has_resource_shortage(text)
             or self.has_backpack_full(text)
             or self.missing_spell(text)
-            or "you lack the required mana" in text
+            or self.has_insufficient_mana(text)
+            or bool(self.location_stop_reason(text))
         ):
             return "blocked"
         return "unconfirmed"

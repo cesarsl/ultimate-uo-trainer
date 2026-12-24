@@ -42,7 +42,7 @@ class CartographyDecodingTests(TrainerTestCase):
         self.assertTrue(trainer._stop_event.is_set())
 
     def test_decode_moves_only_after_confirmed_success(self):
-        """Deposit a map only after its tooltip changes."""
+        """Deposit a map only after its tooltip changes, tolerating lag."""
         from packages.crafting import Cartography
         from packages.crafting import trainer as module
 
@@ -53,11 +53,46 @@ class CartographyDecodingTests(TrainerTestCase):
         with (
             patch.object(module.inventory, "find_ids", return_value=(123,)),
             patch.object(
-                module, "level_four_map_state", side_effect=("fresh", "decoded")
+                module,
+                "level_four_map_state",
+                side_effect=("fresh", "fresh", "fresh", "decoded"),
             ),
             patch.object(module.inventory, "move_stack", return_value=True) as move,
         ):
             trainer._decode_treasure_map()
         self.stealth_mock.UseObject.assert_called_with(123)
         self.assertEqual(trainer._craft_stats.successes, 1)
+        self.assertEqual(trainer._stop_event.wait.call_count, 3)
         self.assertEqual(move.call_args.args[:3], (123, 1, 0xCAFE))
+
+    def test_convert_logs_polls_until_boards_arrive(self):
+        """Log-to-board conversion tolerates delayed inventory updates."""
+        from packages.client import wood
+        from packages.crafting.materials import BOARD_TYPES, LOG_TYPES
+
+        stop_event = MagicMock()
+        stop_event.is_set.return_value = False
+        stop_event.wait.return_value = False
+        log_reads = iter((10, 10, 10, 0))
+        board_reads = iter((0, 0, 0, 10))
+
+        def count(graphics):
+            """Return delayed log and board totals."""
+            return next(log_reads) if graphics[0] in LOG_TYPES else next(board_reads)
+
+        self.stealth_mock.GetType.return_value = LOG_TYPES[0]
+        self.stealth_mock.GetQuantity.return_value = 10
+        with patch.object(wood.inventory, "find_ids", side_effect=([50], [])):
+            ok = wood.convert_logs(
+                LOG_TYPES,
+                0x111,
+                skill="Carpentry",
+                stop_event=stop_event,
+                can_act=lambda: True,
+                count=count,
+                use_object=MagicMock(),
+                wait_for_target=MagicMock(return_value=True),
+            )
+        self.assertTrue(ok)
+        self.assertEqual(stop_event.wait.call_count, 3)
+        self.assertEqual(BOARD_TYPES[0], 0x1BD7)

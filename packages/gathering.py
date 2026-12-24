@@ -127,6 +127,7 @@ class WalkingGatherer(BaseSkillTrainer):
         self._world = 0
         self._container_position = None
         self._baseline = {}
+        self._baseline_lower_scans = {}
         self._depleted = {}
         self._blacklist = {}
         self._current_spot = None
@@ -264,6 +265,9 @@ class WalkingGatherer(BaseSkillTrainer):
         self._no_spare = False
         if self._needs_unload():
             self._unload()
+            # Our own processing and deposits are not losses to confirm.
+            self._last_totals = None
+            self._baseline_lower_scans.clear()
             return
         if not self._equip_tool():
             return
@@ -275,16 +279,32 @@ class WalkingGatherer(BaseSkillTrainer):
         self._home = movement.position()
         self._world = int(WorldNum())
         self._baseline = self._gathered_quantities()
+        self._baseline_lower_scans = {}
         self._last_totals = dict(self._baseline)
         self._locate_container()
 
     def _trim_baseline(self) -> None:
         """Forget starting items the player has since taken out of the backpack."""
         totals = self._gathered_quantities()
-        self._count_yield(totals)
-        self._last_totals = totals
-        for key, kept in self._baseline.items():
-            self._baseline[key] = min(kept, totals.get(key, 0))
+        stable_totals = dict(totals)
+        now = monotonic()
+        previous_totals = self._last_totals or {}
+        for key in self._baseline.keys() | previous_totals.keys():
+            kept = self._baseline.get(key, 0)
+            current = totals.get(key, 0)
+            previous = previous_totals.get(key, kept)
+            if current < previous:
+                first = self._baseline_lower_scans.setdefault(key, now)
+                if now - first < inventory.SCAN_CONFIRM_SECONDS:
+                    stable_totals[key] = previous
+                else:
+                    self._baseline_lower_scans.pop(key, None)
+                    if key in self._baseline:
+                        self._baseline[key] = min(kept, current)
+            else:
+                self._baseline_lower_scans.pop(key, None)
+        self._count_yield(stable_totals)
+        self._last_totals = stable_totals
 
     def _ensure_tool(self) -> int:
         tool = self._tool_id
@@ -766,10 +786,15 @@ class WalkingGatherer(BaseSkillTrainer):
 
     def _on_skill_cap(self) -> None:
         self._flush_yield()
-        if self._home is None or not self._can_walk() or not self._surplus():
+        if (
+            self._home is None
+            or not self._can_walk()
+            or not self._surplus()
+            or not self._output_container_id
+        ):
             return
-        if self._ensure_tool():
-            self._unload(final=True)
+        self._ensure_tool()
+        self._unload(final=True)
 
     def _finish_session(self) -> None:
         """After a manual Stop, deposit only if the container is already in reach."""
@@ -831,7 +856,8 @@ class Lumberjacking(WalkingGatherer):
         )
 
     def _process(self) -> bool:
-        self._cut_logs()
+        if self._tool_id:
+            self._cut_logs()
         return False
 
     def _cut_logs(self) -> None:

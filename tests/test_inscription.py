@@ -172,3 +172,15 @@ class InscriptionTests(TrainerTestCase):
             self.trainer.perform_skill()
         self.assertTrue(self.trainer._stop_event.is_set())
         self.assertEqual(self.trainer._craft_stats.blocked, 1)
+
+    def test_long_mana_recovery_does_not_trip_idle_watchdog(self):
+        """Recovering mana for more than 5 minutes must not stop Inscription."""
+        now = [100.0]
+        self.stealth_mock.Mana.return_value = 3
+        self.stealth_mock.MaxMana.return_value = 120
+        with patch("packages.crafting.trainer.monotonic", side_effect=lambda: now[0]):
+            self.trainer.perform_skill()
+            self.assertTrue(self.trainer._recovering_mana)
+            now[0] += 360.0
+            self.trainer.perform_skill()
+        self.assertFalse(self.trainer._stop_event.is_set())

@@ -28,6 +28,8 @@ from logger import log_event, logger
 from packages.client import search_lock
 
 ANY = 0xFFFF
+# Back-to-back scans can share one bad read. Believe a loss only after this long.
+SCAN_CONFIRM_SECONDS = 1.0
 _STALE_ITEM = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
 
 
@@ -96,10 +98,11 @@ def find_ids(container, graphics=None, *, include_first=False, hue=None):
     with search_lock:
         if graphics is None:
             first = FindTypeEx(ANY, ANY, container, True)
-        elif hue is not None:
+        elif hue is not None and len(graphics) == 1:
             first = FindTypeEx(graphics[0], hue, container, True)
         else:
-            first = FindTypesArrayEx(list(graphics), [ANY], [container], True)
+            hues = [ANY if hue is None else hue]
+            first = FindTypesArrayEx(list(graphics), hues, [container], True)
         found = GetFindedList() or ()
         if include_first and first:
             found = (first, *found)
