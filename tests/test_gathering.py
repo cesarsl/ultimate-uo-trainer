@@ -210,6 +210,168 @@ class LumberjackingTests(TrainerTestCase):
         self.trainer._tool_id = 0x111
         self.assertEqual(self.trainer._ensure_tool(), 0x222)
 
+    def _without_tool(self, spares=(0x222,), arrives=True):
+        """Break the tool, with spares in an output container next door."""
+        del self.trainer._ensure_tool
+        self.trainer._tool_id = 0
+        self.trainer._output_container_id = 0x500
+        self.trainer._container_position = (101, 200, 0)
+        self.trainer._stop_event.wait = lambda _s: self.trainer._stop_event.is_set()
+        self.spares, held, moves = list(spares), [], []
+        self._patch("packages.gathering.equipped", lambda _types: 0)
+
+        def find(_types, *, container=None, exclude=()):
+            """Search the container, or else the backpack."""
+            items = self.spares if container == 0x500 else held
+            return next((item for item in items if item not in exclude), 0)
+
+        def move(serial, _quantity, destination, **_kwargs):
+            """Move a spare into the backpack unless the move goes unnoticed."""
+            moves.append((serial, destination))
+            if arrives:
+                self.spares.remove(serial)
+                held.append(serial)
+            return arrives
+
+        self._patch("packages.gathering.find_first", find)
+        self._patch(
+            "packages.client.inventory.find_ids", lambda *a, **k: list(held)
+        )
+        self._patch("packages.client.inventory.move_stack", move)
+        return held, moves
+
+    def _ticks(self, count=3):
+        for _ in range(count):
+            self.trainer.perform_skill()
+
+    def _used(self):
+        return [call.args[0] for call in self.stealth_mock.UseObject.call_args_list]
+
+    def test_spare_tool_is_taken_and_harvesting_resumes(self):
+        """A broken tool is replaced from the output container, which is opened."""
+        _, moves = self._without_tool((0x222, 0x333))
+        log = self._patch("packages.gathering.log_event", MagicMock())
+        self.trainer.perform_skill()
+        self.assertEqual(moves, [(0x222, 0xAAAA)])
+        self.assertEqual(self._used(), [0x500])
+        self.assertIn("getting a spare tool", self._status())
+        self.assertEqual(log.call_args.args[0], "gather.tool_taken")
+        self.trainer.perform_skill()
+        self.assertEqual(self._used(), [0x500, 0x222])
+        self.assertEqual(len(moves), 1)
+
+    def test_no_spare_means_one_trip_until_a_tool_is_held(self):
+        """An empty container is not searched again until the player helps."""
+        held, moves = self._without_tool(())
+        with self.assertLogs("stealth_scripts.uuot", "WARNING") as logs:
+            self._ticks()
+        self.assertEqual(len(logs.output), 1)
+        self.assertEqual(self._used(), [0x500])
+        self.assertIn("no tool found", self._status())
+        held.append(0x111)
+        self.trainer.perform_skill()
+        self.assertEqual(self._used(), [0x500, 0x111])
+        held.clear()
+        self.spares.append(0x222)
+        self.trainer.perform_skill()
+        self.assertEqual(moves, [(0x222, 0xAAAA)])
+
+    def test_unreachable_container_is_tried_once(self):
+        """A missing path or an unplaced container ends in waiting."""
+        for position in ((110, 200, 0), None):
+            with self.subTest(position=position):
+                self.setUp()
+                _, moves = self._without_tool()
+                self.trainer._container_position = position
+                for name in ("GetX", "GetY"):
+                    self._patch(f"packages.gathering.{name}", lambda _serial: 0)
+                self.stealth_mock.GetPathArray3D.reset_mock()
+                self._ticks()
+                self.assertEqual(
+                    self.stealth_mock.GetPathArray3D.call_count, bool(position)
+                )
+                self.assertFalse(moves)
+                self.assertFalse(self._used())
+                self.assertIn("no tool found", self._status())
+
+    def test_stop_on_the_way_to_a_spare(self):
+        """A stopped trip moves nothing and is not remembered as failed."""
+        _, moves = self._without_tool()
+        self.trainer._container_position = (106, 200, 0)
+        self._path(6)
+
+        def step(_direction, _running):
+            """Move one tile east."""
+            self.position[0] += 1
+            self.trainer.terminate()
+            return 1
+
+        self.stealth_mock.StepQ.side_effect = step
+        self.trainer.perform_skill()
+        self.stealth_mock.StepQ.assert_called_once()
+        self.assertFalse(moves)
+        self.assertFalse(self._used())
+        self.assertFalse(self.trainer._no_spare)
+
+    def test_character_switch_while_searching_moves_nothing(self):
+        """A container opened before a switch is left alone."""
+        _, moves = self._without_tool()
+        self.stealth_mock.UseObject.side_effect = lambda _serial: setattr(
+            self.trainer, "character_id", "other"
+        )
+        self.trainer.perform_skill()
+        self.stealth_mock.UseObject.side_effect = None
+        self.assertFalse(moves)
+        self.assertFalse(self.trainer._no_spare)
+
+    def test_unconfirmed_spare_move_is_not_repeated(self):
+        """The same serial is never moved twice, even after another break."""
+        held, moves = self._without_tool(arrives=False)
+        self._ticks()
+        self.assertEqual(len(moves), 1)
+        held.append(0x222)  # It arrives late and is used.
+        self.trainer.perform_skill()
+        self.assertEqual(self._used()[-1], 0x222)
+        held.clear()
+        self._ticks()
+        self.assertEqual(len(moves), 1)
+
+    def test_no_output_container_only_waits(self):
+        """Without a selected container nothing is opened or moved."""
+        _, moves = self._without_tool()
+        self.trainer._output_container_id = 0
+        self._ticks()
+        self.assertFalse(moves)
+        self.assertFalse(self._used())
+        self.assertIn("no tool found", self._status())
+
+    def test_tools_are_never_deposited(self):
+        """No gathering tool counts as haul for its trainer."""
+        from packages.fishing import Fishing
+        from packages.gathering import Lumberjacking
+        from packages.mining import Mining
+
+        for cls in (Lumberjacking, Mining, Fishing):
+            with self.subTest(cls=cls.__name__):
+                self.assertTrue(cls._TOOL_TYPES)
+                self.assertFalse(set(cls._TOOL_TYPES) & set(cls._GATHERED_TYPES))
+
+    def test_reaching_a_bank_clears_its_failures(self):
+        """Only failures in a row skip a bank."""
+        bank = (0, 25, 66)
+        far = (0x0CCD, 103, 200, 0)  # Same bank as TREE, with no path to it.
+        self.position[0] = 100
+        self.trainer._HARVEST_REACH = 2
+        for _ in range(2):
+            self.assertFalse(self.trainer._approach(far))
+        self.assertTrue(self.trainer._approach(TREE))
+        self.assertNotIn(bank, self.trainer._unreachable)
+        for _ in range(2):
+            self.assertFalse(self.trainer._approach(far))
+        self.assertFalse(self.trainer._depleted)
+        self.assertFalse(self.trainer._approach(far))
+        self.assertIn(bank, self.trainer._depleted)
+
     def _path(self, length):
         path = [
             (100 + step, 200, 0) for step in range(1, length + 1)

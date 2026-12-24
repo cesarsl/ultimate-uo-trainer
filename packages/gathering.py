@@ -127,6 +127,7 @@ class WalkingGatherer(BaseSkillTrainer):
         self._silent_ticks = 0
         self._pack_full = False
         self._attempted_moves = set()
+        self._no_spare = False  # A trip for a spare tool failed.
         self._activity_text = ""
         self._last_warning = ""
         self._reset_gather_counts()
@@ -248,8 +249,10 @@ class WalkingGatherer(BaseSkillTrainer):
             self._fail("left_area", "left the map where training started")
             return
         if not self._ensure_tool():
-            self._warn_once("no gathering tool found", "no tool found")
+            if not self._fetch_spare_tool() and self._can_act():
+                self._warn_once("no gathering tool found", "no tool found")
             return
+        self._no_spare = False
         if self._needs_unload():
             self._unload()
             return
@@ -282,6 +285,71 @@ class WalkingGatherer(BaseSkillTrainer):
             tool = 0
         self._tool_id = tool or self._find_tool()
         return self._tool_id
+
+    def _fetch_spare_tool(self) -> bool:
+        """Take a tool from the output container, giving up after one failed trip."""
+        if not self._output_container_id or self._no_spare:
+            return False
+        taken = self._take_spare_tool()
+        # None means the trip was interrupted, so it may be made again.
+        self._no_spare = taken is False
+        return bool(taken)
+
+    def _take_spare_tool(self):
+        """Walk to the output container and move one tool to the backpack."""
+        if not self._can_walk():
+            return None
+        position = self._locate_container()
+        if position is None:
+            return False
+        x, y, z = position
+        self._show("getting a spare tool")
+        if movement.distance(x, y) > self._REACH:
+            result = movement.walk_to(x, y, z, self._REACH, self._can_walk)
+            if result == movement.STOPPED:
+                return None
+            if result != movement.ARRIVED:
+                return False
+        if not self._can_walk():
+            return None
+        container = self._output_container_id
+        if movement.distance(x, y) > self._REACH or not IsContainer(container):
+            return False
+        tool = self._search_for_tool(container)
+        if not self._can_walk():
+            return None
+        if not tool:
+            return False
+        self._attempted_moves.add(tool)
+        if not inventory.move_stack(
+            tool,
+            1,
+            Backpack(),
+            stop_event=self._stop_event,
+            can_act=self._can_walk,
+        ):
+            return False if self._can_walk() else None
+        self._attempted_moves.discard(tool)
+        log_event(
+            "gather.tool_taken",
+            "%s: took a spare tool from the output container",
+            self._skill,
+            serial=hex(tool),
+        )
+        return True
+
+    def _search_for_tool(self, container: int) -> int:
+        """Open the container and wait briefly for a tool to show up in it."""
+        UseObject(container)
+        for _ in range(4):
+            if self._stop_event.wait(0.25) or not self._can_walk():
+                return 0
+            tool = find_first(
+                self._TOOL_TYPES, container=container, exclude=self._attempted_moves
+            )
+            if tool:
+                return tool
+        return 0
 
     def _over_limit(self) -> bool:
         weight_limit = character.max_weight() * materials.WEIGHT_LIMIT_RATIO
@@ -402,6 +470,7 @@ class WalkingGatherer(BaseSkillTrainer):
                 self._skip_spot(spot)
                 self._count_unreachable(self._bank(x, y))
                 return False
+        self._unreachable.pop(self._bank(x, y), None)
         return True
 
     def _count_unreachable(self, bank) -> None:
