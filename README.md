@@ -50,6 +50,11 @@ Start near the trees you want to work. The character walks by itself to the
 nearest tree within **Walk radius** tiles (default 20, range 2-50) of where
 training started, and waits when every tree there is depleted.
 
+ServUO only chops with the axe in hand, so the trainer equips one from the
+backpack, first moving whatever your hands hold into the backpack. If it cannot,
+it warns, stops chopping and retries every minute, or continues as soon as you
+equip an axe yourself.
+
 At 80% weight, 100 backpack items or a full-pack message, it cuts logs into
 boards, walks to the **Pick Output** container and deposits only the wood and
 bonus drops (bark, fungi, switches, plants, amber) gained this session. The container must stand near the start (not a bank box or a bag

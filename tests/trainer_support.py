@@ -27,6 +27,7 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.IsContainer = MagicMock(return_value=True)
     stealth_mock.MaxWeight = MagicMock(return_value=100)
     stealth_mock.MoveItem = MagicMock(return_value=True)
+    stealth_mock.Equip = MagicMock(return_value=True)
     stealth_mock.Wait = MagicMock()
     stealth_mock.Weight = MagicMock(return_value=0)
     stealth_mock.GetParent = MagicMock(return_value=0)
@@ -197,6 +198,8 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.MoveItem.reset_mock()
         self.stealth_mock.MoveItem.side_effect = None
         self.stealth_mock.MoveItem.return_value = True
+        self.stealth_mock.Equip.reset_mock(side_effect=True)
+        self.stealth_mock.Equip.return_value = True
         self.stealth_mock.Wait.reset_mock()
         self.stealth_mock.Weight.side_effect = None
         self.stealth_mock.Weight.return_value = 0

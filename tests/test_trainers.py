@@ -541,7 +541,9 @@ class TrainerTests(TrainerTestCase):
             ]
             skill = 80.0 if water else 50.0
             self.stealth_mock.GetSkillCurrentValue.return_value = skill
-            cls(window).perform_skill()
+            # Lumberjacking chops only with the axe in hand.
+            with patch("packages.gathering.equipped", return_value=0x88888):
+                cls(window).perform_skill()
             self.stealth_mock.UseObject.assert_called_once_with(0x88888)
             if cls is Lumberjacking:
                 self.stealth_mock.TargetToTile.assert_called_once_with(
