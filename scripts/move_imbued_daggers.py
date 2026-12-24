@@ -11,16 +11,18 @@ from stealth import (
     ClientPrint,
     ClientRequestObjectTarget,
     ClientTargetResponse,
+    Connected,
     FindTypeEx,
     GetFindedList,
     GetParent,
     GetTooltipRec,
     IsContainer,
     MoveItem,
+    Self,
+    ShardName,
     Wait,
     WaitForClientTargetResponse,
 )
-
 
 ANY = 0xFFFF
 DAGGER_TYPES = (0x0F52, 0x0F51)
@@ -32,6 +34,14 @@ def say(message: str) -> None:
     """Show status in the journal and script output."""
     print(message, flush=True)
     ClientPrint(message)
+
+
+def character_identity() -> tuple[str, int] | None:
+    """Return the active (shard, serial), or None when disconnected."""
+    if not Connected():
+        return None
+    shard, serial = ShardName(), int(Self() or 0)
+    return (shard, serial) if shard and serial else None
 
 
 def choose_container() -> int:
@@ -46,9 +56,13 @@ def choose_container() -> int:
 def backpack_daggers() -> tuple[int, ...]:
     """Find daggers anywhere inside the backpack, including nested bags."""
     backpack = Backpack()
+    if not backpack:
+        return ()
     found = []
     for dagger_type in DAGGER_TYPES:
-        FindTypeEx(dagger_type, ANY, backpack, True)
+        first = FindTypeEx(dagger_type, ANY, backpack, True)
+        if first:
+            found.append(int(first))
         found.extend(int(item) for item in (GetFindedList() or ()) if item)
     return tuple(dict.fromkeys(found))
 
@@ -60,6 +74,8 @@ def is_imbued_dagger(serial: int) -> bool:
             _cliloc_id(record) == IMBUED_CLILOC
             for record in GetTooltipRec(serial) or ()
         )
+    except ConnectionError:
+        raise
     except STALE_ITEM:
         return False
 
@@ -83,19 +99,30 @@ def wait_until_moved(serial: int, destination: int) -> bool:
         try:
             if int(GetParent(serial) or 0) == destination:
                 return True
+        except ConnectionError:
+            raise
         except STALE_ITEM:
             return False
         Wait(200)
     return False
 
 
-def main() -> None:
+def _run() -> None:
     """Move imbued backpack daggers to the targeted container."""
+    identity = character_identity()
+    if identity is None:
+        say("Connect to a character before running this script.")
+        return
+
     destination = choose_container()
+    if character_identity() != identity:
+        say("Character changed or disconnected. Nothing moved.")
+        return
     if not destination or not IsContainer(destination):
         say("No container was selected. Nothing moved.")
         return
-    if destination == Backpack():
+    backpack = Backpack()
+    if not backpack or destination == backpack:
         say("Choose a container other than the backpack.")
         return
 
@@ -108,6 +135,12 @@ def main() -> None:
     already_there = 0
     failed = []
     for serial in daggers:
+        if character_identity() != identity:
+            say(f"Stopped after {moved} moved: character changed or disconnected.")
+            return
+        if not IsContainer(destination):
+            say(f"Stopped after {moved} moved: destination container is unavailable.")
+            return
         try:
             if int(GetParent(serial) or 0) == destination:
                 already_there += 1
@@ -118,6 +151,8 @@ def main() -> None:
                 moved += 1
             else:
                 failed.append(serial)
+        except ConnectionError:
+            raise
         except STALE_ITEM:
             failed.append(serial)
 
@@ -131,6 +166,14 @@ def main() -> None:
         )
     else:
         say(f"Moved {moved} imbued daggers{suffix}.")
+
+
+def main() -> None:
+    """Run dagger move helper, reporting disconnects cleanly."""
+    try:
+        _run()
+    except ConnectionError:
+        print("Stopped: client disconnected.", flush=True)
 
 
 if __name__ == "__main__":

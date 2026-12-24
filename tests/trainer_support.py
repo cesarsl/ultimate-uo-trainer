@@ -113,6 +113,8 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.GetExtInfo = MagicMock(return_value={"StatCap": 255})
     stealth_mock.SetStatState = MagicMock()
     stealth_mock.ClientRequestObjectTarget = MagicMock()
+    stealth_mock.ClientPrint = MagicMock()
+    stealth_mock.UOSay = MagicMock()
     stealth_mock.WaitForClientTargetResponse = MagicMock(return_value=True)
     stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
     stealth_mock.HighJournal = MagicMock(return_value=0)
@@ -240,6 +242,9 @@ class TrainerTestCase(unittest.TestCase):
         self.stealth_mock.GetBuffBarInfo.return_value = []
         self.stealth_mock.WaitForTarget.return_value = True
         self.stealth_mock.UseObject.reset_mock()
+        self.stealth_mock.ClientPrint.reset_mock()
+        self.stealth_mock.UOSay.reset_mock()
+        self.stealth_mock.UOSay.side_effect = None
         self.stealth_mock.NumGumpButton.reset_mock()
         self.stealth_mock.WaitTargetSelf.reset_mock()
         self.stealth_mock.HP.return_value = 100
