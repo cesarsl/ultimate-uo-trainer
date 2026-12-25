@@ -1,5 +1,7 @@
 """Coordinate the trainer window and the active skill session."""
 
+from __future__ import annotations
+
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
 from gui.controls import lock_state_name, set_training, stat_rows
 from gui.model import TrainerWindow
@@ -277,37 +279,38 @@ class UltimateUOTrainer:
 
     def _update_requirements(self, skill: str, value: float) -> None:
         rows = training_plan(skill)
+        setup_rows: list[tuple[str, str]] = []
         requirements = TEXTS["default_requirements"]
         details = ""
         if skill != CHOOSE_SKILL:
-            raw = self._skills_info[skill.casefold()]["requirements"]
-            if rows:
-                raw = raw.partition("\n\nSkill brackets:")[0]
-            lines = [line.lstrip("* ").strip() for line in raw.splitlines()]
-            essentials = [
-                line
-                for line in lines
-                if line not in {"", "You", "Your time"}
-                and not line.startswith("Recipes are selected automatically")
-            ]
-            requirements = "\n".join(essentials) or "No setup needed."
+            info = self._skills_info[skill.casefold()]
+            setup_rows = [(label, text) for label, text in info["setup"]]
+            requirements = (
+                "\n".join(f"{label}: {text}" for label, text in setup_rows)
+                or "No setup needed."
+            )
+            parts: list[str] = []
             if supports_containers(skill):
-                details = TEXTS["crafting_requirements"].format(
-                    refill=materials.RESOURCE_REFILL_TARGET_RATIO,
-                    limit=materials.REFILL_LIMIT_RATIO,
-                    weight=materials.WEIGHT_LIMIT_RATIO,
-                    items=materials.BACKPACK_ITEM_LIMIT,
-                )
-                if rows:
-                    details = "Recipes are selected automatically.\n\n" + details
-                if skill == "Carpentry":
-                    details += (
-                        '\n\nIn your pack, "straw chair" appears as "chair".'
-                        "\nThe pentagram at 103.9 also needs 75 effective Magery."
+                if rows and skill != "Imbuing":
+                    parts.append("Recipes are selected automatically.")
+                parts.append(
+                    TEXTS["crafting_requirements"].format(
+                        refill=materials.RESOURCE_REFILL_TARGET_RATIO,
+                        limit=materials.REFILL_LIMIT_RATIO,
+                        weight=materials.WEIGHT_LIMIT_RATIO,
+                        items=materials.BACKPACK_ITEM_LIMIT,
                     )
+                )
+            extra = info.get("details", "").strip()
+            if extra:
+                parts.append(extra)
+            details = "\n\n".join(parts)
 
         self._window.Element("requirements_text").Update(
-            requirements, details=details, crafting=supports_containers(skill)
+            requirements,
+            rows=setup_rows,
+            details=details,
+            crafting=supports_containers(skill),
         )
         self._window.Element("training_plan").Update(
             rows=rows,

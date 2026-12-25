@@ -100,29 +100,40 @@ class TrainerWidgets:
         req_frame = ttk.LabelFrame(middle, text="Setup", padding=12)
         self._setup = req_frame
         req_frame.columnconfigure(0, weight=1)
+        body = ttk.Frame(req_frame)
+        body.grid(row=0, column=0, columnspan=2, sticky="new", pady=(0, 6))
+        body.columnconfigure(1, weight=1)
+        self._setup_body = body
+        self._setup_row_widgets: list[tuple[ttk.Label, ttk.Label]] = []
+        self._setup_plain_wrap = 420
+        self._setup_value_wrap = 340
         req_var = tk.StringVar(value=TEXTS.get("default_requirements", ""))
         req_label = ttk.Label(
-            req_frame,
+            body,
             textvariable=req_var,
             justify=tk.LEFT,
             anchor="nw",
-            wraplength=420,
+            wraplength=self._setup_plain_wrap,
         )
-        req_label.grid(row=0, column=0, columnspan=2, sticky="new", pady=(0, 6))
+        req_label.grid(row=0, column=0, columnspan=2, sticky="new")
+        self._setup_plain = req_label
         self._details_toggle = ttk.Button(
             req_frame,
             text="Show details",
             style="Details.TButton",
         )
-        self._details = Tooltip(self._details_toggle, "")
+        self._details = Tooltip(self._details_toggle, "", wraplength=360)
         self._details_toggle.configure(command=self._details.show)
         self.root.bind("<Escape>", self._details.hide, add="+")
         self._details_toggle.bind("<FocusOut>", self._details.hide, add="+")
 
         def wrap_text(event):
-            """Fit the setup label to the available panel width."""
-            width = max(200, event.width - 32)
-            req_label.configure(wraplength=width)
+            """Fit the setup labels to the available panel width."""
+            self._setup_plain_wrap = max(200, event.width - 32)
+            self._setup_value_wrap = max(160, event.width - 104)
+            req_label.configure(wraplength=self._setup_plain_wrap)
+            for _, value_label in self._setup_row_widgets:
+                value_label.configure(wraplength=self._setup_value_wrap)
 
         req_frame.bind("<Configure>", wrap_text)
         self.variables["requirements_text"] = req_var
@@ -260,6 +271,36 @@ class TrainerWidgets:
             fill=tk.X, expand=True
         )
 
+    def _set_setup_rows(self, rows) -> None:
+        for label_widget, value_widget in self._setup_row_widgets:
+            label_widget.destroy()
+            value_widget.destroy()
+        self._setup_row_widgets.clear()
+        if not rows:
+            self._setup_plain.grid(row=0, column=0, columnspan=2, sticky="new")
+            return
+        self._setup_plain.grid_remove()
+        for idx, (label, text) in enumerate(rows):
+            pad_top = 0 if idx == 0 else 4
+            key_label = ttk.Label(
+                self._setup_body,
+                text=label,
+                style="Muted.TLabel",
+                anchor="nw",
+            )
+            key_label.grid(
+                row=idx, column=0, sticky="nw", padx=(0, 12), pady=(pad_top, 0)
+            )
+            value_label = ttk.Label(
+                self._setup_body,
+                text=text,
+                justify=tk.LEFT,
+                anchor="nw",
+                wraplength=self._setup_value_wrap,
+            )
+            value_label.grid(row=idx, column=1, sticky="new", pady=(pad_top, 0))
+            self._setup_row_widgets.append((key_label, value_label))
+
     def _layout(self):
         plan = self._plan.visible
         self._setup.grid(
@@ -312,7 +353,11 @@ class TrainerWidgets:
 
         if key == "requirements_text":
             details = kwargs.get("details", "")
+            rows = kwargs.get("rows")
             self._crafting = kwargs.get("crafting", False)
+            self._set_setup_rows(rows)
+            if value is None and rows:
+                value = "\n".join(f"{label}: {text}" for label, text in rows)
             self._layout()
             self._details.hide()
             self._details.text = details

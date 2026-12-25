@@ -9,13 +9,12 @@ MIN_SIZE: tuple[int, int] = (840, 600)
 TEXTS: dict[str, str] = {
     "crafting_requirements": (
         "Pick a supply source and an output container. "
-        "Use Bank requires an open bank box. A trash barrel discards output."
-        "\n\nRefills target {refill:.0%} of carrying capacity, or up to "
-        "{limit:.0%} if already full at that target. At {weight:.0%} weight or "
-        "{items} backpack "
-        "items, or sooner to make room, the trainer deposits only products "
-        "from this run. It deposits the rest at skill cap, on Stop, "
-        "or when crafting stops automatically."
+        "Use Bank requires an open bank box; a trash barrel discards output."
+        "\n\nRefills target {refill:.0%} of carrying capacity (up to "
+        "{limit:.0%} when needed). At {weight:.0%} weight or {items} backpack "
+        "items, or sooner to make room, the trainer deposits products from "
+        "this run. Remaining products are deposited at skill cap, on Stop, "
+        "or on an automatic stop."
     ),
     "default_requirements": "Select a skill before proceeding.",
     "default_skill_session": "+0.0",

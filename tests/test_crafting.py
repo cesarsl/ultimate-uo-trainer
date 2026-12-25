@@ -183,12 +183,12 @@ class CraftingTests(TrainerTestCase):
             recipes_by_class = {
                 recipe["item_class"]: recipe for recipe in source_recipes
             }
-            requirements = skill_metadata[trainer["skill"].casefold()][
-                "requirements"
-            ].casefold()
-            self.assertNotIn("craft one item", requirements)
-            self.assertNotIn("make last", requirements)
-            self.assertIn("selected automatically", requirements)
+            entry = skill_metadata[trainer["skill"].casefold()]
+            combined = " ".join(
+                [text for _, text in entry["setup"]] + [entry.get("details", "")]
+            ).casefold()
+            self.assertNotIn("craft one item", combined)
+            self.assertNotIn("make last", combined)
 
             for plan in trainer["recipes"]:
                 source_recipe = recipes_by_class[plan["item_class"]]
