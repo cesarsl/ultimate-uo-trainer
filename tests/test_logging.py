@@ -215,7 +215,7 @@ class LoggingTests(TrainerTestCase):
 
         window, elements = _make_mock_window()
         display = elements["skill_gain_rate"].Update
-        with patch("packages.base.monotonic", return_value=0) as clock:
+        with patch("packages.base.progress.monotonic", return_value=0) as clock:
             trainer = Tinkering(window)
             for seconds, gain in [(30, 0.1), (60, 0.2), (180, 0.6), (360, 0.6)]:
                 clock.return_value = seconds
@@ -247,7 +247,7 @@ class LoggingTests(TrainerTestCase):
 
         configure_logging(self.directory)
         window, elements = _make_mock_window()
-        timer = patch("packages.base.monotonic", return_value=0)
+        timer = patch("packages.base.progress.monotonic", return_value=0)
         with timer as clock, training_session("Tinkering"):
             trainer = Tinkering(window)
             status = elements["status_bar"].Update
@@ -278,7 +278,7 @@ class LoggingTests(TrainerTestCase):
         from packages.crafting import Inscription
 
         window, elements = _make_mock_window()
-        with patch("packages.base.monotonic", return_value=0) as clock:
+        with patch("packages.base.progress.monotonic", return_value=0) as clock:
             trainer = Inscription(window)
             display = elements["craft_summary"].Update
             trainer._update_stats()

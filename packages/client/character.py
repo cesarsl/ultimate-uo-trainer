@@ -201,7 +201,14 @@ def poisoned() -> bool:
 
 def stamina_full() -> bool:
     """Report whether stamina regeneration has stopped."""
-    return int(Stam()) >= int(MaxStam())
+    maximum = int(MaxStam())
+    return 0 < maximum <= int(Stam())
+
+
+def mana_full() -> bool:
+    """Report whether mana regeneration has stopped."""
+    maximum = int(MaxMana())
+    return 0 < maximum <= int(Mana())
 
 
 def mana() -> int:

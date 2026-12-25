@@ -21,7 +21,7 @@ class SkillLockTests(TrainerTestCase):
             )
         with patch.object(
             trainer, "perform_skill", side_effect=trainer.terminate
-        ) as perform, patch("packages.base.log_event") as log:
+        ) as perform, patch("packages.base.progress.log_event") as log:
             trainer._run_session()
         events = [c for c in log.call_args_list if c.args[0] == "session.skill_lock"]
         return trainer, perform, events, elements

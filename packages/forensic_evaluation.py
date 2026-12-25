@@ -3,7 +3,7 @@
 from stealth import Ground, SetFindDistance
 
 from packages.base import TargetedMobileTrainer
-from packages.client.inventory import find_type
+from packages.client.inventory import find_ids
 
 _CORPSE_TYPE = 0x2006
 
@@ -24,7 +24,17 @@ class ForensicEvaluation(TargetedMobileTrainer):
             return self._custom_target_id
         if self._effective < self._CORPSE_MAX:
             SetFindDistance(self._SEARCH_DISTANCE)
-            corpse = find_type(_CORPSE_TYPE, container=Ground())
+            excluded = self._excluded()
+            corpse = next(
+                (
+                    serial
+                    for serial in find_ids(
+                        Ground(), (_CORPSE_TYPE,), include_first=True
+                    )
+                    if serial not in excluded
+                ),
+                0,
+            )
             if corpse:
                 return corpse
         if self._effective < self._MOBILE_SKILL:

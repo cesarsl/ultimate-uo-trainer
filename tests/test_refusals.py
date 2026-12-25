@@ -14,7 +14,7 @@ class RefusalCase(TrainerTestCase):
         """Start with an empty journal and a clock the test controls."""
         super().setUp()
         self.now = 1000.0
-        clock = patch("packages.base.monotonic", side_effect=lambda: self.now)
+        clock = patch("packages.base.trainer.monotonic", side_effect=lambda: self.now)
         clock.start()
         self.addCleanup(clock.stop)
         self.window, self.elements = _make_mock_window()
@@ -111,6 +111,17 @@ class SharedRefusalTests(RefusalCase):
         self.act(trainer, "This is neither weapon nor armor.")
         self.assertEqual(self.targets(), [0x77777])
         self.act(trainer)
+        self.assertEqual(self.targets(), [0x55555])
+
+    def test_item_trainer_falls_back_to_sub_bag_when_top_level_is_empty(self):
+        """Scan nested backpack items when FindType(ANY) returns nothing."""
+        from packages.arms_lore import ArmsLore
+
+        self.stealth_mock.ObjAtLayer.return_value = 0
+        self.stealth_mock.FindType.return_value = 0
+        self.stealth_mock.FindItem.return_value = 0
+        self.stealth_mock.GetFindedList.return_value = [0x55555]
+        self.act(ArmsLore(self.window))
         self.assertEqual(self.targets(), [0x55555])
 
 
@@ -269,30 +280,81 @@ class TrainerRefusalTests(RefusalCase):
         self.act(trainer)
         self.assert_skipped(trainer, "no poison potion that can gain at 75.0")
 
+    def _mock_ground_and_mobiles(self, corpses):
+        """Route Stealth's shared find buffer for corpses vs mobiles."""
+        results = []
+
+        def find_types(graphics, _hues, _containers, _in_sub):
+            """Return matching corpses and populate the shared find buffer."""
+            results[:] = corpses if graphics == [0x2006] else []
+            return results[0] if results else 0
+
+        def find_notoriety(_graphic, _notoriety):
+            """Return nearby mobiles and populate the shared find buffer."""
+            results[:] = [FIRST, SECOND]
+            return results[0]
+
+        self.stealth_mock.FindTypesArrayEx.side_effect = find_types
+        self.stealth_mock.FindNotoriety.side_effect = find_notoriety
+        self.stealth_mock.GetFindedList.side_effect = lambda: list(results)
+        for name in ("FindTypesArrayEx", "FindNotoriety", "GetFindedList"):
+            self.addCleanup(
+                setattr, getattr(self.stealth_mock, name), "side_effect", None
+            )
+
     def test_forensics_uses_corpses_until_mobiles_can_gain(self):
         """Corpses roll from 30 and mobiles from 36."""
         from packages.forensic_evaluation import ForensicEvaluation
 
-        for skill, corpse, expected in (
-            (20.0, 0x55555, []),
-            (32.0, 0x55555, [0x55555]),
-            (32.0, 0, []),
-            (40.0, 0, [FIRST]),
-            (70.0, 0x55555, [FIRST]),
+        corpses = []
+        self._mock_ground_and_mobiles(corpses)
+        for skill, found, expected in (
+            (20.0, [0x55555], []),
+            (32.0, [0x55555], [0x55555]),
+            (32.0, [], []),
+            (40.0, [], [FIRST]),
+            (70.0, [0x55555], [FIRST]),
         ):
-            with self.subTest(skill=skill, corpse=corpse):
+            with self.subTest(skill=skill, found=found):
+                corpses[:] = found
                 self.stealth_mock.GetSkillCurrentValue.return_value = skill
-                self.stealth_mock.FindType.return_value = corpse
-                self.stealth_mock.FindItem.return_value = corpse
                 self.act(ForensicEvaluation(self.window))
                 self.assertEqual(self.targets(), expected)
+
+    def test_forensics_skips_excluded_corpses(self):
+        """A passed-over corpse is skipped for another corpse or mobile."""
+        from packages.forensic_evaluation import ForensicEvaluation
+
+        corpse_a, corpse_b = 0x55555, 0x66666
+        self._mock_ground_and_mobiles([corpse_a, corpse_b])
+        self.stealth_mock.GetSkillCurrentValue.return_value = 40.0
+        trainer = ForensicEvaluation(self.window)
+        trainer._pass_over(corpse_a, "cannot inspect", 60.0)
+        self.act(trainer)
+        self.assertEqual(self.targets(), [corpse_b])
+        trainer._pass_over(corpse_b, "cannot inspect", 60.0)
+        self.act(trainer)
+        self.assertEqual(self.targets(), [FIRST])
 
     def test_regeneration_skills_wait_while_full(self):
         """Neither skill rolls once there is nothing to regenerate."""
         from packages.focus import Focus
         from packages.meditation import Meditation
 
+        # Unknown maxima (0) must not be treated as full.
+        self.stealth_mock.Mana.return_value = 0
+        self.stealth_mock.MaxMana.return_value = 0
+        self.stealth_mock.Stam.return_value = 0
+        self.stealth_mock.MaxStam.return_value = 0
+        meditation, focus = Meditation(self.window), Focus(self.window)
+        self.act(meditation)
+        self.assertFalse(meditation._skipped)
+        self.act(focus)
+        self.assertFalse(focus._skipped)
+
         self.stealth_mock.Mana.return_value = 100
+        self.stealth_mock.MaxMana.return_value = 100
+        self.stealth_mock.MaxStam.return_value = 100
         meditation, focus = Meditation(self.window), Focus(self.window)
         self.act(meditation)
         self.assert_skipped(meditation, "spend mana")

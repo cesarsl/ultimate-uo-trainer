@@ -103,14 +103,19 @@ class ClientTests(TrainerTestCase):
         """Handle a lost connection both during polling and during an action."""
         from packages.anatomy import Anatomy
 
-        for method in ("packages.client.character.Connected", "packages.base.UseSkill"):
+        for method in (
+            "packages.client.character.Connected",
+            "packages.base.targeted.UseSkill",
+        ):
             with self.subTest(method=method):
                 window, elements = _make_mock_window()
                 trainer = Anatomy(window)
                 trainer._custom_target_id = 0xCAFE
                 with patch(
                     method, side_effect=ConnectionError("Client not connected")
-                ) as failed, patch("packages.base.logger.exception") as unexpected:
+                ) as failed, patch(
+                    "packages.base.trainer.logger.exception"
+                ) as unexpected:
                     trainer.run()
                     failed.assert_called_once()
                     unexpected.assert_not_called()

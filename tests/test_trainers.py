@@ -78,7 +78,9 @@ class TrainerTests(TrainerTestCase):
             with self.subTest(cls=cls):
                 trainer = cls(window, "Anatomy")
                 trainer._custom_target_id = 0xCAFE
-                with patch("packages.base.WaitForTarget", return_value=True) as wait:
+                with patch(
+                    "packages.base.trainer.WaitForTarget", return_value=True
+                ) as wait:
                     with patch(
                         "packages.client.character.ShardName",
                         side_effect=lambda: "Other" if wait.called else "TestShard",
@@ -587,7 +589,7 @@ class TrainerTests(TrainerTestCase):
             # Lumberjacking chops only with the axe in hand.
             trainer = cls(window)
             trainer._RESULT_POLLS = 1  # No server reply comes in this test.
-            with patch("packages.gathering.equipped", return_value=0x88888):
+            with patch("packages.gathering.tools.equipped", return_value=0x88888):
                 trainer.perform_skill()
             self.stealth_mock.UseObject.assert_called_once_with(0x88888)
             if cls is Lumberjacking:
