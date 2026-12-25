@@ -65,15 +65,27 @@ class DashboardTests(TrainerTestCase):
                 data = info[skill.casefold()]
                 self.view.apply("skill_flag", None, {"filename": data["flag"]})
                 self.view.apply(
-                    "requirements_text", data["requirements"], {"crafting": crafting}
+                    "requirements_text",
+                    None,
+                    {
+                        "rows": data["setup"],
+                        "details": data.get("details", ""),
+                        "crafting": crafting,
+                    },
                 )
                 self.view.apply(
                     "training_plan", None, {"rows": rows, "skill_value": 85}
                 )
                 self.root.update_idletasks()
+                self.assertEqual(len(self.view._setup_row_widgets), len(data["setup"]))
                 self.assertEqual(bool(self.view._craft_panel.grid_info()), crafting)
                 self.assertEqual(bool(self.view._plan.panel.grid_info()), bool(rows))
                 self.assertEqual(self.view._stats.grid_info()["row"], int(bool(rows)))
+
+        self.view.apply("requirements_text", "Select a skill before proceeding.", {})
+        self.root.update_idletasks()
+        self.assertEqual(self.view._setup_row_widgets, [])
+        self.assertTrue(bool(self.view._setup_plain.grid_info()))
 
     def test_running_dashboard(self):
         """Deliver simulated training updates through the Tk queue."""

@@ -89,18 +89,42 @@ class TrainerTests(TrainerTestCase):
                 self.stealth_mock.TargetToObject.assert_not_called()
 
     def test_skills_metadata_and_registry(self):
-        """Test skills metadata and registry."""
+        """Test skills metadata, setup schema consistency, and registry."""
         import uuot
 
+        from packages.registry import supports_output_container, supports_target
+
+        allowed_labels = {"Bring", "Equip", "Stand", "Target", "Output", "Note"}
         skills_path = ROOT_DIR / "assets" / "metadata" / "skills.json"
         with open(skills_path, "r", encoding="utf-8") as fh:
             skills = json.load(fh)
 
         skill_names = {info["name"] for info in skills.values()}
         for key, info in skills.items():
+            name = info["name"]
             self.assertIn("name", info, f"Missing name for {key}")
-            self.assertIn("requirements", info, f"Missing requirements for {key}")
             self.assertIn("flag", info, f"Missing flag for {key}")
+            self.assertIn("setup", info, f"Missing setup for {key}")
+            rows = info["setup"]
+            self.assertIsInstance(rows, list, f"setup must be a list for {key}")
+            self.assertTrue(1 <= len(rows) <= 3, f"setup must have 1-3 rows for {key}")
+            for row in rows:
+                self.assertEqual(len(row), 2, f"setup row must be [label, text]: {key}")
+                label, text = row
+                self.assertIn(label, allowed_labels, f"Unexpected label in {key}")
+                self.assertTrue(text and text == text.strip(), f"Empty text in {key}")
+                self.assertFalse(text.startswith("*"), f"Bullet prefix in {key}")
+                self.assertFalse(text.endswith("."), f"Trailing period in {key}")
+                if "Pick Target" in text:
+                    self.assertTrue(supports_target(name), f"No Pick Target for {name}")
+                if "Pick Output" in text:
+                    self.assertTrue(
+                        supports_output_container(name), f"No Pick Output for {name}"
+                    )
+            if "details" in info:
+                details = info["details"]
+                self.assertIsInstance(details, str, f"details must be str for {key}")
+                self.assertTrue(details and details == details.strip())
             flag_path = (ROOT_DIR / "scripts" / info["flag"]).resolve()
             self.assertTrue(flag_path.is_file(), f"Missing flag image: {flag_path}")
         self.assertEqual(skill_names, set(uuot.SKILL_TRAINERS.keys()))

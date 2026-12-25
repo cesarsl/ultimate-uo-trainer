@@ -73,9 +73,21 @@ class ControllerTests(TrainerTestCase):
         app._on_skill_selected("Carpentry")
         setup = elements["requirements_text"].Update.call_args
         self.assertEqual(
-            setup.args[0],
-            "Saw or plane, and boards\nLogs also work with an axe in hand or backpack",
+            setup.kwargs["rows"],
+            [
+                ("Bring", "Saw or plane, and boards (or logs with an axe)"),
+                (
+                    "Note",
+                    "Pentagram at 103.9 also needs 75 effective Magery and iron ingots",
+                ),
+            ],
         )
+        self.assertEqual(
+            setup.args[0],
+            "Bring: Saw or plane, and boards (or logs with an axe)\n"
+            "Note: Pentagram at 103.9 also needs 75 effective Magery and iron ingots",
+        )
+        self.assertIn("Recipes are selected automatically.", setup.kwargs["details"])
         self.assertIn('"straw chair" appears as "chair"', setup.kwargs["details"])
         elements["training_plan"].Update.assert_any_call(
             rows=[
@@ -92,7 +104,21 @@ class ControllerTests(TrainerTestCase):
             skill_value=56.0,
             minimum_skill=0.0,
         )
+        app._on_skill_selected("Imbuing")
+        imbuing_details = elements["requirements_text"].Update.call_args.kwargs[
+            "details"
+        ]
+        self.assertNotIn("Recipes are selected automatically.", imbuing_details)
+        self.assertIn("Hit Dispel", imbuing_details)
+        app._on_skill_selected("Hiding")
+        self.assertEqual(
+            elements["requirements_text"].Update.call_args.kwargs["details"], ""
+        )
         app._on_skill_selected("Magery")
+        self.assertIn(
+            "Air Elemental",
+            elements["requirements_text"].Update.call_args.kwargs["details"],
+        )
         elements["training_plan"].Update.assert_any_call(
             rows=[
                 (10.0, "Reactive Armor"),

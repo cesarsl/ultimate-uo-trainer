@@ -8,9 +8,10 @@ from gui.styles import PALETTE
 class Tooltip:
     """Show help while the pointer rests over a control."""
 
-    def __init__(self, widget, text: str):
+    def __init__(self, widget, text: str, wraplength: int = 280):
         self.widget = widget
         self.text = text
+        self._wraplength = wraplength
         self._timer = None
         self._popup = None
         widget.bind("<Enter>", self._schedule, add="+")
@@ -33,7 +34,7 @@ class Tooltip:
         tk.Label(
             popup,
             text=self.text,
-            wraplength=280,
+            wraplength=self._wraplength,
             justify=tk.LEFT,
             padx=9,
             pady=6,
