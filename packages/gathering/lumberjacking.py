@@ -97,8 +97,8 @@ class Lumberjacking(WalkingGatherer):
     def _cut_logs(self) -> None:
         """Cut stacks holding gathered logs that the character is able to cut."""
         skill = max(
-            character.skill_value("Carpentry"),
-            character.skill_value("Lumberjacking"),
+            character.effective_skill("Carpentry"),
+            character.effective_skill("Lumberjacking"),
         )
         totals = self._gathered_quantities()
         hues = {}

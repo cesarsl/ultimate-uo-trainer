@@ -95,6 +95,24 @@ class TrainerWidgets:
         toggle.pack(side=tk.RIGHT, fill=tk.Y, padx=(8, 0))
         self.widgets["toggle"] = toggle
         self._toggle_tip = Tooltip(toggle, "Start training the selected skill.")
+        history = ttk.Button(
+            selector_frame,
+            text="History",
+            width=-1,
+            style="Secondary.TButton",
+        )
+        history.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
+        self.widgets["history"] = history
+        Tooltip(history, "View recent completed training sessions.")
+        queue = ttk.Button(
+            selector_frame,
+            text="Queue",
+            width=-1,
+            style="Secondary.TButton",
+        )
+        queue.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
+        self.widgets["queue"] = queue
+        Tooltip(queue, "Run several skills in sequence (e.g. Hiding:30, Stealth:100).")
 
     def _build_instructions(self, middle) -> None:
         req_frame = ttk.LabelFrame(middle, text="Setup", padding=12)

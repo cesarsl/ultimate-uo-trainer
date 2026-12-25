@@ -59,6 +59,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         self._effective = skill.current
         self._gain = 0.0
         self._cap = skill.cap
+        self._stop_at = None
+        self._reset_controls = True
         self._stop_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._stop_reason = None
@@ -247,20 +249,25 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
             self._try_auto_heal(hp, max_hp)
             if self._stop_event.is_set():
                 return False
-        if self._current >= self._cap:
+        goal = self._cap if self._stop_at is None else min(self._cap, self._stop_at)
+        if self._current >= goal:
+            reason = "skill_target" if goal < self._cap else "skill_cap"
+            label = "target" if reason == "skill_target" else "cap"
             log_event(
-                "session.cap",
-                "%s reached cap (%.1f).",
+                f"session.{label}",
+                "%s reached %s (%.1f).",
                 self._skill,
-                self._cap,
+                label,
+                goal,
                 cap=self._cap,
+                target=goal,
             )
             self._on_skill_cap()
             if self._stop_event.is_set():
                 return False
             return self._stop_with_status(
-                "skill_cap",
-                f"{self._skill} reached cap ({self._cap:.1f}) "
+                reason,
+                f"{self._skill} reached {label} ({goal:.1f}) "
                 f"({self._session_summary()})",
             )
         return True
@@ -343,7 +350,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
                 self._finish_session()
             except Exception:  # noqa: BLE001 - always release the GUI controls
                 logger.exception("Could not finalize %s session", self._skill)
-            set_training(self._window, False)
+            if self._reset_controls:
+                set_training(self._window, False)
             log_event(
                 "session.end",
                 "%s: %s",

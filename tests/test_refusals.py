@@ -187,6 +187,17 @@ class TrainerRefusalTests(RefusalCase):
         self.act(trainer)
         self.assert_skipped(trainer, "no nearby injured pet/animal found")
 
+    def test_veterinary_passes_over_disallowed_beneficial_target(self):
+        """Skip a target ServUO refuses to let the player heal."""
+        from packages.veterinary import Veterinary
+
+        self.stealth_mock.GetType.side_effect = {FIRST: 0xC8, SECOND: 0xC8}.get
+        trainer = Veterinary(self.window)
+        self.act(trainer, "You cannot perform beneficial acts on your target.")
+        self.assertEqual(self.targets(), [FIRST])
+        self.act(trainer)
+        self.assertEqual(self.targets(), [SECOND])
+
     def test_healing_continues_while_poisoned(self):
         """Curing poison also rolls the skill at full health."""
         from packages.healing import Healing
@@ -427,3 +438,60 @@ class TrainerRefusalTests(RefusalCase):
         self.act(trainer)
         self.stealth_mock.UseSkill.assert_called_once_with("Stealth")
         self.assertIn("armor rating above 10", trainer._activity())
+
+    def test_smoke_only_skill_refusals_and_notices(self):
+        """Cover refusal, retry and notice paths for the remaining simple skills."""
+        from packages.begging import Begging
+        from packages.evaluating_intelligence import EvaluatingIntelligence
+        from packages.herding import Herding
+        from packages.spirit_speak import SpiritSpeak
+        from packages.taste_identification import TasteIdentification
+
+        beg = Begging(self.window)
+        self.act(beg, "Perhaps just asking would work better.")
+        self.act(beg)
+        self.assertEqual(self.targets(), [SECOND])
+
+        eval_int = EvaluatingIntelligence(self.window)
+        self.act(eval_int, "He looks smart enough to remember the news.")
+        self.act(eval_int)
+        self.assertEqual(self.targets(), [SECOND])
+
+        herding = Herding(self.window)
+        self.act(herding, "That animal looks tame already.")
+        self.assertEqual(self.targets(), [FIRST, 0x99999])
+        self.act(herding)
+        self.assertEqual(self.targets(), [SECOND, 0x99999])
+
+        taste = TasteIdentification(self.window)
+        self.act(taste, "That's not something you can taste.")
+        self.assertEqual(self.targets(), [0x77777])
+        self.act(taste)
+        self.assertEqual(self.targets(), [0x55555])
+
+        spirit = SpiritSpeak(self.window)
+        self.act(spirit, "You lack the mana required to use this skill.")
+        self.act(spirit)
+        self.assertIn("lack the mana", spirit._activity())
+
+    def test_mace_and_throwing_equipment_checks(self):
+        """Require a mace or throwing weapon unless the weapon uses best skill."""
+        from packages import combat
+
+        mace, throw, bow, best = (1061173,), (1112075,), (1061175,), (1061172, 1060400)
+        for cls, tooltips, attacks in (
+            (combat.MaceFighting, [mace], True),
+            (combat.MaceFighting, [best], True),
+            (combat.MaceFighting, [bow], False),
+            (combat.Throwing, [throw], True),
+            (combat.Throwing, [best], True),
+            (combat.Throwing, [bow], False),
+        ):
+            with self.subTest(skill=cls.__name__, held=tooltips):
+                self.hold(*tooltips)
+                trainer = cls(self.window)
+                self.act(trainer)
+                if attacks:
+                    self.stealth_mock.Attack.assert_called_once_with(FIRST)
+                else:
+                    self.assert_skipped(trainer, "equip")

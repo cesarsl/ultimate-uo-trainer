@@ -145,6 +145,8 @@ def _make_mock_window():
             "skill_progress",
             "skill_combo",
             "toggle",
+            "queue",
+            "history",
             "pick_target",
             "resource_container",
             "bank_resources",

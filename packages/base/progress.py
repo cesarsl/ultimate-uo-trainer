@@ -75,13 +75,14 @@ class ProgressMixin:
         return round(self._weighted_rate / weight, 1)
 
     def _minutes_to_cap(self):
-        if self._current >= self._cap:
+        goal = self._cap if self._stop_at is None else min(self._cap, self._stop_at)
+        if self._current >= goal:
             return 0
         rate = self._recent_rate()
         idle = self._rate_time - self._last_gain
         if not rate or rate < 0 or idle >= self._STALL_SECONDS:
             return None
-        return ceil(round(self._cap - self._current, 4) * 60 / rate)
+        return ceil(round(goal - self._current, 4) * 60 / rate)
 
     def _session_fields(self, now: float) -> dict:
         elapsed = now - self._time_start

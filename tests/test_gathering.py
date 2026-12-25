@@ -594,7 +594,7 @@ class LumberjackingTests(TrainerTestCase):
 
     def _prepare_unload(self, stacks, hues=None, skill=50.0):
         self._backpack(stacks, hues)
-        self._patch("packages.client.character.skill_value", lambda _name: skill)
+        self._patch("packages.client.character.effective_skill", lambda _name: skill)
         self.trainer._record_start()
         self.trainer._pack_full = True
         self.trainer._output_container_id = 0x500

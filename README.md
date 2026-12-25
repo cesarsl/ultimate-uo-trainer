@@ -461,6 +461,8 @@ not define. The **Training plan** panel displays the loaded trainer plan.
 Run `python3 -m scripts.audit_training_plans --all` to compare the active
 brackets with ServUO's skill gain ranges. The [training audit](docs/training-audit.md)
 lists the verified ranges and actions that need equipment, targeting or combat.
+For unobtrusive live testing using simultaneous `GM` and `Char` Stealth
+sessions without switching workspaces, see [live testing](docs/live-testing.md).
 
 The full `assets/metadata/servuo_crafting.json` contains 1,114 recipes across
 11 craft systems. A small number of source recipes have dynamic outputs without
