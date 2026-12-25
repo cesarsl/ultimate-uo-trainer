@@ -1,9 +1,6 @@
 [tool.ruff]
 extend-exclude = [
     "assets/metadata/cliloc.py",
-    "scripts/buff.py",
-    "scripts/item_to_prop.py",
-    "scripts/test.py",
 ]
 
 [tool.ruff.lint]
