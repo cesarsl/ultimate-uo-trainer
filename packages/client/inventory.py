@@ -93,11 +93,18 @@ def exists(serial: int) -> bool:
         return False
 
 
+def record_field(record, name: str, default=None):
+    """Read a field from either a dict or a py_astealth struct record."""
+    if isinstance(record, dict):
+        return record.get(name, default)
+    return getattr(record, name, default)
+
+
 def tooltip_ids(serial: int) -> frozenset[int]:
     """Return the tooltip's cliloc IDs, or an empty set when it is unreadable."""
     try:
         records = GetTooltipRec(serial) or ()
-        return frozenset(int(record["Cliloc_ID"]) for record in records)
+        return frozenset(int(record_field(record, "Cliloc_ID")) for record in records)
     except ConnectionError:
         raise
     except _STALE_ITEM:
@@ -108,8 +115,8 @@ def weight(serial: int) -> float | None:
     """Return the tooltip weight in stones, or None when it is not shown."""
     try:
         for record in GetTooltipRec(serial) or ():
-            if int(record["Cliloc_ID"]) in _WEIGHT_CLILOCS:
-                return float(record["Params"][0])
+            if int(record_field(record, "Cliloc_ID")) in _WEIGHT_CLILOCS:
+                return float(record_field(record, "Params")[0])
     except ConnectionError:
         raise
     except (IndexError, *_STALE_ITEM):

@@ -186,10 +186,15 @@ def health() -> tuple:
     return int(HP()), int(MaxHP())
 
 
+def _record_field(record, name: str):
+    return record.get(name) if isinstance(record, dict) else getattr(record, name, None)
+
+
 def meditating() -> bool:
     """Check ServUO's ActiveMeditation buff without relying on translated text."""
     return any(
-        buff.get("Attribute_ID") == 0x3F5 or buff.get("ClilocID1") == 1075657
+        _record_field(buff, "Attribute_ID") == 0x3F5
+        or _record_field(buff, "ClilocID1") == 1075657
         for buff in GetBuffBarInfo() or ()
     )
 
