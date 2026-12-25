@@ -24,15 +24,16 @@ Locked, and leaves it that way. If that fails, training does not start. The
 skill panel shows the current **State**; a change you make during a session is
 shown, not overridden.
 
-For unattended sessions, set optional STR, DEX and INT limits in **Training
-Information** before starting. The trainer moves each configured stat up
+For unattended sessions, set optional STR, DEX and INT limits in **Character
+stats** before starting. The trainer moves each configured stat up
 or down to its target, then locks it while training continues.
 
 Stealth remembers the script path if you set `LastScriptFullPath` under your
 profile in `Profiles.ini`. The trainer remembers your last skill. Changing
-skills clears your picked target. For Poisoning, pick the food or infectious
-weapon to poison. Lockpicking and Remove Trap also accept a picked box.
-For Provocation, pick the first creature. The trainer selects a different
+skills clears your picked target; right-click **Pick Target** (or focus it and
+press **Delete**) to clear it manually. For Poisoning, pick the food or
+infectious weapon to poison. Lockpicking and Remove Trap also accept a picked
+box. For Provocation, pick the first creature. The trainer selects a different
 nearby mobile as the second target.
 
 If you switch characters or shards, an active trainer stops at its next
@@ -119,8 +120,9 @@ For example, Bowcraft/Fletching switches from Bow to Crossbow at 70.0.
 | **Pick Output** | A container outside your backpack for finished items. **A trash barrel discards them.** |
 | **Use Bank** | Your open bank box, for either role. Open it again before starting a new session. |
 
-Container choices are shared across crafting skills and saved per character and
-shard in `.uuot_state.json`. If a choice is unavailable, open the container and
+Container choices are shared across crafting skills (**Pick Output** is also
+shared by Lumberjacking, Mining and Fishing) and saved per character and shard
+in `.uuot_state.json`. If a choice is unavailable, open the container and
 click **Start** again, pick a replacement, or right-click the picker to clear it.
 You can also focus the picker and press **Delete**.
 
@@ -285,7 +287,8 @@ If you use my work, please cite this repository.
 Run the same checks as CI from the repository root:
 
 ```bash
-ruff check --ignore E402 gui packages logger scripts/uuot.py tests
+ruff check
+python3 -m scripts.audit_training_plans
 python3 -m unittest discover -s tests -v
 ```
 
@@ -447,13 +450,13 @@ or `python3 -m unittest discover -s tests` for the full suite.
 
 The app loads `assets/metadata/servuo_trainer_catalog.json` at runtime for
 ServUO skill names and IDs, spell mana costs, and crafting recipes. It contains
-all 58 skill definitions, 37 selected spell definitions, nine crafting plans
-with 49 selected recipes, 1,052 trainer-referenced item types, and 2,451
+all 58 skill definitions, 36 selected spell definitions, nine crafting plans
+with 49 selected recipes, 1,067 trainer-referenced item types, and 2,464
 referenced Cliloc IDs. Cartography adds a separate treasure map decoding step.
 Craft plans take their skill ranges, gump buttons,
 output graphics, material graphics, and tool graphics from ServUO. The app
 keeps its spell training thresholds and targeting choices, which ServUO does
-not define. The **Brackets / Spells** panel displays the loaded trainer plan.
+not define. The **Training plan** panel displays the loaded trainer plan.
 
 Run `python3 -m scripts.audit_training_plans --all` to compare the active
 brackets with ServUO's skill gain ranges. The [training audit](docs/training-audit.md)
