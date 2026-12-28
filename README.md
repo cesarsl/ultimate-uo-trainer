@@ -44,7 +44,7 @@ its target or cap.
 
 Click **History** to see the gain, rate, duration and stop reason of your last 50 sessions.
 
-![Session History window listing recent Stealth, Hiding, Lumberjacking, Mining, Fishing and Tailoring sessions](assets/img/history.png)
+![Session History window with example Magery, Hiding, Mining, Tailoring and other sessions](assets/img/history.png)
 
 ### Targets
 
