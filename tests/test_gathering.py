@@ -929,14 +929,12 @@ class GatherCountTests(TrainerTestCase):
         trainer._container_position = (101, 200, 0)
         trainer._tool_id = 0
         self.pack = {1: (LOG, 10)}
-        with (
-            patch("packages.gathering.tools.equipped", return_value=0),
-            patch("packages.gathering.haul.IsContainer", return_value=True),
-            patch("packages.gathering.haul.movement.distance", return_value=1),
-            patch(
-                "packages.client.inventory.move_stack", MagicMock(return_value=True)
-            ) as move,
-        ):
+        with patch("packages.gathering.tools.equipped", return_value=0), \
+                patch("packages.gathering.haul.IsContainer", return_value=True), \
+                patch("packages.gathering.haul.movement.distance", return_value=1), \
+                patch(
+                    "packages.client.inventory.move_stack", MagicMock(return_value=True)
+                ) as move:
             trainer._on_skill_cap()
         self.assertFalse(trainer._stop_event.is_set())
         move.assert_called_once()
@@ -972,10 +970,8 @@ class GatherCountTests(TrainerTestCase):
                 trainer._last_report = -trainer._PROGRESS_SECONDS
                 trainer.perform_skill = trainer.terminate
                 trainer._finish_session = lambda: None
-                with (
-                    patch("packages.base.progress.log_event", record),
-                    patch("packages.base.trainer.log_event", record),
-                ):
+                with patch("packages.base.progress.log_event", record), \
+                        patch("packages.base.trainer.log_event", record):
                     trainer._update_stats()
                     self.assertEqual(records["session.progress"]["gather_attempts"], 1)
                     trainer.run()

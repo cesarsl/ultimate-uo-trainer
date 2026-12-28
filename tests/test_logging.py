@@ -145,10 +145,8 @@ class LoggingTests(TrainerTestCase):
             return False
 
         trainer._stop_event.wait = stop_after_click
-        with (
-            patch("packages.crafting.trainer.sleep"),
-            patch("packages.crafting.outputs.find_ids", side_effect=[[], [1]]),
-        ):
+        with patch("packages.crafting.trainer.sleep"), \
+                patch("packages.crafting.outputs.find_ids", side_effect=[[], [1]]):
             trainer.run()
         (row,) = self._records("session.end")
         self.assertEqual(row["stop_reason"], "manual")
@@ -167,10 +165,8 @@ class LoggingTests(TrainerTestCase):
         trainer = Tinkering(_make_mock_window()[0])
         trainer._submitted_at = 0
         trainer.terminate()
-        with (
-            patch.object(trainer, "_observe_final_craft") as observe,
-            patch("packages.client.character.identity", side_effect=["other", ""]),
-        ):
+        with patch.object(trainer, "_observe_final_craft") as observe, \
+                patch("packages.client.character.identity", side_effect=["other", ""]):
             trainer._finish_session()
             trainer._finish_session()
         observe.assert_not_called()
@@ -197,12 +193,10 @@ class LoggingTests(TrainerTestCase):
         client.GetGumpsCount.return_value = 1
         trainer = Tinkering(_make_mock_window()[0])
         trainer._stop_event.wait = MagicMock(return_value=False)
-        with (
-            patch("packages.client.character.skill_value", side_effect=[50, 100]),
-            patch.object(trainer._gump, "craft_gump_text", side_effect=[
-                "", "You failed to create the item, but no materials were lost."
-            ]),
-        ):
+        with patch("packages.client.character.skill_value", side_effect=[50, 100]), \
+                patch.object(trainer._gump, "craft_gump_text", side_effect=[
+                    "", "You failed to create the item, but no materials were lost."
+                ]):
             trainer.run()
         (row,) = self._records("session.end")
         self.assertEqual(row["stop_reason"], "skill_cap")

@@ -1,4 +1,5 @@
 [tool.ruff]
+target-version = "py38"
 extend-exclude = [
     "assets/metadata/cliloc.py",
 ]

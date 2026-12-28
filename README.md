@@ -135,20 +135,16 @@ python3 -m unittest discover -s tests -v
 
 ## Changelog
 
-### Unreleased
-
-- Train several skills in a row with the skill queue, and review past sessions in the history window.
-- Pass over targets that can never give gains.
-- Highlight the active spell or recipe in the compact training window.
-- Remember crafting containers by character and shard, and recheck them on start.
-- Verify inventory transfers and convert logs to boards for woodworking.
-- Proactively refill ingots, lower refill target weight to 60%, and deposit remaining crafted items at skill cap.
-
 ### 1.0.0
 
-- Add parchment `tkinter`/`ttk` GUI with skill flags, progress bar, and live `Gain / hr`
-- Add `BaseSkillTrainer`, `TargetedMobileTrainer`, `TargetedItemTrainer`, `SpellCasterTrainer`, `CombatTrainer`, `WalkingGatherer`, and `CraftingTrainer`
-- Support all 58 Ultima Online skills
+- Support all 58 Ultima Online skills, with training plans that follow your skill.
+- Train several skills in a row with the skill queue, and review past sessions in the history window.
+- Show session gain, estimated gain per hour and time to cap, and highlight the active spell or recipe.
+- Walk, work and unload while Lumberjacking, Mining and Fishing.
+- Refill crafting materials, convert logs to boards, verify inventory transfers and store finished items, including at skill cap.
+- Remember crafting containers by character and shard, and recheck them on start.
+- Set STR, DEX and INT limits, pass over targets that can never give gains, and stop on a disconnect or character switch.
+- License under GPL-2.0-or-later.
 
 ## License and credits
 

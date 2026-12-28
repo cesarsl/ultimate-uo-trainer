@@ -203,10 +203,8 @@ class CraftPacingTests(TrainerTestCase):
     def test_three_misses_keep_only_present_tool(self):
         """A lag burst must not permanently retire the sole tool in the pack."""
         self.opens = False
-        with (
-            patch.object(self.trainer, "_tool_is_present", return_value=True),
-            patch.object(self.trainer, "_find_tool", return_value=0),
-        ):
+        with patch.object(self.trainer, "_tool_is_present", return_value=True), \
+                patch.object(self.trainer, "_find_tool", return_value=0):
             for _ in range(3):
                 self._craft()
         self.assertEqual(self.trainer._tool_id, TOOL)

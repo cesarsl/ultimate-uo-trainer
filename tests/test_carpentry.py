@@ -478,12 +478,10 @@ class CarpentryTests(TrainerTestCase):
         recipe = trainer._select_recipe()
         self.assertEqual(recipe.name, "pentagram")
 
-        with (
-            patch.object(
-                trainer, "_source_quantities", return_value={0x1BD7: 1000}
-            ),
-            patch.object(trainer, "_count_units", return_value=0),
-        ):
+        with patch.object(
+                    trainer, "_source_quantities", return_value={0x1BD7: 1000}
+                ), \
+                patch.object(trainer, "_count_units", return_value=0):
             moved = trainer._refill_resources(
                 trainer._recipe_resource_types(recipe), recipe.resource_amounts
             )
@@ -519,15 +517,17 @@ class CarpentryTests(TrainerTestCase):
             moved_types.append((graphic, amount))
             return True
 
-        with (
-            patch("packages.crafting.resources.character.max_weight", return_value=0),
-            patch.object(
-                trainer, "_source_quantities", return_value={0x1BD7: 100, 0x1BF2: 40}
-            ),
-            patch.object(trainer, "_count_units", return_value=0),
-            patch.object(trainer, "_resource_stacks", side_effect=fake_stacks),
-            patch("packages.crafting.resources.move_stack", side_effect=fake_move),
-        ):
+        with patch(
+                    "packages.crafting.resources.character.max_weight", return_value=0
+                ), \
+                patch.object(
+                    trainer,
+                    "_source_quantities",
+                    return_value={0x1BD7: 100, 0x1BF2: 40},
+                ), \
+                patch.object(trainer, "_count_units", return_value=0), \
+                patch.object(trainer, "_resource_stacks", side_effect=fake_stacks), \
+                patch("packages.crafting.resources.move_stack", side_effect=fake_move):
             moved = trainer._refill_resources(
                 trainer._recipe_resource_types(recipe), recipe.resource_amounts
             )

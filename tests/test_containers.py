@@ -48,10 +48,8 @@ class ContainerRuleTests(TrainerTestCase):
 
         trainer = self._trainer(Inscription)
         move = self._moves()
-        with (
-            patch("packages.client.inventory.equipped", return_value=0),
-            patch("packages.client.inventory.find_first", side_effect=[0, 0, 0, 7]),
-        ):
+        with patch("packages.client.inventory.equipped", return_value=0), \
+                patch("packages.client.inventory.find_first", side_effect=[0, 0, 0, 7]):
             self.assertEqual(trainer._find_tool(), 7)
         self.stealth_mock.UseObject.assert_called_once_with(SOURCE)
         self.assertEqual(move.call_args.args, (7, 1, BACKPACK))
@@ -68,13 +66,13 @@ class ContainerRuleTests(TrainerTestCase):
             with self.subTest(count=count, weight=weight):
                 self.trainer._stop_event.clear()
                 move = self._moves()
-                with (
-                    patch.object(
-                        self.trainer, "_backpack_item_count", return_value=count
-                    ),
-                    patch("packages.client.character.weight", return_value=weight),
-                    patch("packages.client.character.max_weight", return_value=100),
-                ):
+                with patch.object(
+                            self.trainer, "_backpack_item_count", return_value=count
+                        ), \
+                        patch(
+                            "packages.client.character.weight", return_value=weight
+                        ), \
+                        patch("packages.client.character.max_weight", return_value=100):
                     self.assertEqual(
                         self.trainer._fetch_item(
                             lambda box: 7 if box == SOURCE else 0, "dagger"
@@ -88,14 +86,12 @@ class ContainerRuleTests(TrainerTestCase):
         """Deposit tracked products before giving up on a full backpack."""
         self.trainer._output_container_id = OUTPUT
         self.trainer._pending_outputs = {9: 1}
-        with (
-            patch.object(
-                self.trainer, "_backpack_item_count", side_effect=[100, 50]
-            ),
-            patch.object(
-                self.trainer, "_deposit_if_needed", return_value=True
-            ) as deposit,
-        ):
+        with patch.object(
+                    self.trainer, "_backpack_item_count", side_effect=[100, 50]
+                ), \
+                patch.object(
+                    self.trainer, "_deposit_if_needed", return_value=True
+                ) as deposit:
             self.assertTrue(self.trainer._has_fetch_room("dagger"))
         deposit.assert_called_once_with(force=True)
 
@@ -156,12 +152,10 @@ class ContainerRuleTests(TrainerTestCase):
         self.trainer._current_item = 7
         self.trainer._output_container_id = OUTPUT
         self.trainer._stop_event.set()
-        with (
-            patch.object(
-                self.trainer, "_calibrate_open_confirmation", return_value=False
-            ),
-            patch.object(self.trainer, "_confirmed_successes", return_value=20),
-        ):
+        with patch.object(
+                    self.trainer, "_calibrate_open_confirmation", return_value=False
+                ), \
+                patch.object(self.trainer, "_confirmed_successes", return_value=20):
             self.trainer.perform_skill()
         move.assert_not_called()
         self.assertEqual(self.trainer._current_item, 7)
@@ -216,13 +210,11 @@ class ContainerRuleTests(TrainerTestCase):
                 trainer._craft_stats.begin("Decode Treasure Map", {})
                 trainer._stop_event.set()
                 trainer._stop_reason = "manual"
-                with (
-                    patch("packages.crafting.trainer.sleep") as pause,
-                    patch(
-                        "packages.crafting.trainer.level_four_map_state",
-                        return_value=state,
-                    ),
-                ):
+                with patch("packages.crafting.trainer.sleep") as pause, \
+                        patch(
+                            "packages.crafting.trainer.level_four_map_state",
+                            return_value=state,
+                        ):
                     trainer._finish_session()
                 pause.assert_called_once_with(1.0)
                 self.assertEqual(move.called, state == "decoded")

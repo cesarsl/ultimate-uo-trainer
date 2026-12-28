@@ -132,12 +132,10 @@ class InscriptionTests(TrainerTestCase):
         client.GetFindedList.return_value = list(stock)
         client.GetType.side_effect = int
         client.GetQuantity.side_effect = stock.__getitem__
-        with (
-            patch("packages.client.inventory.count_units", return_value=0),
-            patch("packages.crafting.resources.count_units",
-                  side_effect=lambda bag, g: 10 if g == 0x0F7B else 0),
-            patch("packages.crafting.resources.move_stack") as move,
-        ):
+        with patch("packages.client.inventory.count_units", return_value=0), \
+                patch("packages.crafting.resources.count_units",
+                      side_effect=lambda bag, g: 10 if g == 0x0F7B else 0), \
+                patch("packages.crafting.resources.move_stack") as move:
             self.trainer.perform_skill()
         self.assertCountEqual(
             [c.args[:2] for c in move.call_args_list], [(0x0EF3, 8), (0x0F88, 8)]
@@ -146,12 +144,10 @@ class InscriptionTests(TrainerTestCase):
 
     def test_missing_ingredient_stops_before_transfer(self):
         """Avoid repeated withdrawals when the source lacks nightshade."""
-        with (
-            patch("packages.client.inventory.count_units", return_value=0),
-            patch("packages.crafting.resources.count_units", return_value=0),
-            patch.object(self.trainer, "_source_quantities",
-                         return_value={0x0EF3: 100, 0x0F7B: 100}),
-        ):
+        with patch("packages.client.inventory.count_units", return_value=0), \
+                patch("packages.crafting.resources.count_units", return_value=0), \
+                patch.object(self.trainer, "_source_quantities",
+                             return_value={0x0EF3: 100, 0x0F7B: 100}):
             self.trainer.perform_skill()
         self.assertTrue(self.trainer._stop_event.is_set())
         self.stealth_mock.MoveItem.assert_not_called()

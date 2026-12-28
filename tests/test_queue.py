@@ -154,10 +154,8 @@ class SkillQueueTests(TrainerTestCase):
             [QueueStep("Hiding", 30.0)],
             expected_character_id="TestShard:99999",
         )
-        with (
-            patch.dict("packages.queue.SKILL_TRAINERS", {"Hiding": _CappingHiding}),
-            patch.object(_CappingHiding, "_wait_cooldown", return_value=True),
-        ):
+        with patch.dict("packages.queue.SKILL_TRAINERS", {"Hiding": _CappingHiding}), \
+                patch.object(_CappingHiding, "_wait_cooldown", return_value=True):
             reason = queue.run()
         self.assertEqual(reason, "completed")
         self.assertEqual(calls, [False])
@@ -232,21 +230,19 @@ class SkillQueueTests(TrainerTestCase):
             resource_container_id=0x111,
             output_container_id=0x222,
         )
-        with (
-            patch.dict(
-                "packages.queue.SKILL_TRAINERS",
-                {"Carpentry": _FakeStep, "Lumberjacking": _FakeStep},
-            ),
-            patch(
-                "packages.queue.supports_containers",
-                side_effect=lambda s: s == "Carpentry",
-            ),
-            patch("packages.queue.supports_output_container", return_value=True),
-            patch(
-                "packages.queue.supports_walk_radius",
-                side_effect=lambda s: s == "Lumberjacking",
-            ),
-        ):
+        with patch.dict(
+                    "packages.queue.SKILL_TRAINERS",
+                    {"Carpentry": _FakeStep, "Lumberjacking": _FakeStep},
+                ), \
+                patch(
+                    "packages.queue.supports_containers",
+                    side_effect=lambda s: s == "Carpentry",
+                ), \
+                patch("packages.queue.supports_output_container", return_value=True), \
+                patch(
+                    "packages.queue.supports_walk_radius",
+                    side_effect=lambda s: s == "Lumberjacking",
+                ):
             self.assertEqual(queue.run(), "completed")
         self.assertEqual(seen, [(20, 0x111, 0x222, 0), (8, 0, 0x222, 0)])
 
@@ -274,10 +270,10 @@ class SkillQueueTests(TrainerTestCase):
             [QueueStep("Hiding", 30.0)],
             expected_character_id="TestShard:99999",
         )
-        with (
-            patch("packages.queue.character.skill_stats", side_effect=ConnectionError),
-            patch("packages.queue.log_event") as log,
-        ):
+        with patch(
+                    "packages.queue.character.skill_stats", side_effect=ConnectionError
+                ), \
+                patch("packages.queue.log_event") as log:
             reason = queue.run()
         self.assertEqual(reason, "disconnected")
         self.assertEqual(queue.stop_reason, "disconnected")
