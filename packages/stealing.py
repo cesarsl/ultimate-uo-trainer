@@ -21,6 +21,7 @@ class Stealing(TargetedMobileTrainer):
         (1005596, "You must be in the thieves guild to steal from other players."),
         (1005598, "You can't steal from shopkeepers."),
         (502709, "You can't steal from vendors."),
+        (1001018, "You cannot perform negative acts on your target."),
     )
     _RETRY_LATER = ((502703, "You must be standing next to an item to steal it."),)
     _REFUSALS = (

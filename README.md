@@ -259,15 +259,15 @@ It also waits, and says why, when an attempt would be wasted:
 
 ## Supported skills
 
-**Live-tested in-game (13/58):** Alchemy, Blacksmithy, Bowcraft/Fletching,
-Carpentry, Cartography, Cooking, Fishing, Imbuing, Inscription, Lumberjacking,
-Mining, Tailoring and Tinkering. The other 45 skills are implemented and awaiting live testing.
+**Live-tested in-game (57/58):** every skill except Throwing gained at least once in a
+live ServUO session. Throwing is implemented, but ServUO only lets Gargoyles gain
+it, so it still needs a test with a Gargoyle character.
 
-- **Magic & Mysticism:** Magery, Chivalry, Necromancy, Bushido, Ninjitsu, Spellweaving, Mysticism, Resisting Spells, Meditation, Evaluating Intelligence, Spirit Speak, Focus
-- **Combat & Healing:** Archery, Fencing, Mace Fighting, Parrying, Swordsmanship, Tactics, Throwing, Wrestling, Healing, Veterinary
-- **Rogue & Utility:** Hiding, Stealth, Detecting Hidden, Lockpicking, Remove Trap, Snooping, Stealing, Poisoning, Tracking, Camping, Herding, Begging
-- **Lore & Gathering:** Anatomy, Animal Lore, Animal Taming, Arms Lore, Forensic Evaluation, Item Identification, Taste Identification, **Fishing** (tested), **Lumberjacking** (tested), **Mining** (tested)
-- **Bard:** Musicianship, Peacemaking, Discordance, Provocation
+- **Magic & Mysticism:** **Magery** (tested), **Chivalry** (tested), **Necromancy** (tested), **Bushido** (tested), **Ninjitsu** (tested), **Spellweaving** (tested), **Mysticism** (tested), **Resisting Spells** (tested), **Meditation** (tested), **Evaluating Intelligence** (tested), **Spirit Speak** (tested), **Focus** (tested)
+- **Combat & Healing:** **Archery** (tested), **Fencing** (tested), **Mace Fighting** (tested), **Parrying** (tested), **Swordsmanship** (tested), **Tactics** (tested), Throwing, **Wrestling** (tested), **Healing** (tested), **Veterinary** (tested)
+- **Rogue & Utility:** **Hiding** (tested), **Stealth** (tested), **Detecting Hidden** (tested), **Lockpicking** (tested), **Remove Trap** (tested), **Snooping** (tested), **Stealing** (tested), **Poisoning** (tested), **Tracking** (tested), **Camping** (tested), **Herding** (tested), **Begging** (tested)
+- **Lore & Gathering:** **Anatomy** (tested), **Animal Lore** (tested), **Animal Taming** (tested), **Arms Lore** (tested), **Forensic Evaluation** (tested), **Item Identification** (tested), **Taste Identification** (tested), **Fishing** (tested), **Lumberjacking** (tested), **Mining** (tested)
+- **Bard:** **Musicianship** (tested), **Peacemaking** (tested), **Discordance** (tested), **Provocation** (tested)
 - **Crafting:** **Alchemy** (tested), **Blacksmithy** (tested), **Bowcraft/Fletching** (tested), **Carpentry** (tested), **Cartography** (tested), **Cooking** (tested), **Imbuing** (tested), **Inscription** (tested), **Tailoring** (tested), **Tinkering** (tested)
 
 ## Troubleshooting

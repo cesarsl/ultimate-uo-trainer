@@ -64,6 +64,16 @@ class SharedRefusalTests(RefusalCase):
 
         return Anatomy(self.window)
 
+    def test_unseen_target_is_passed_over_and_tried_again_later(self):
+        """A target behind a wall never reaches the skill check."""
+        trainer = self._anatomy()
+        self.act(trainer, "Target cannot be seen.")
+        self.assertEqual(self.targets(), [FIRST])
+        self.act(trainer)
+        self.assertEqual(self.targets(), [SECOND])
+        self.now += trainer._RETRY_SECONDS + 1
+        self.assertTrue(trainer._usable(FIRST))
+
     def test_refused_target_is_replaced_until_the_refusal_expires(self):
         """Move on after a refusal, wait when none is left, then try again."""
         trainer = self._anatomy()
@@ -144,6 +154,48 @@ class TrainerRefusalTests(RefusalCase):
         self.assertEqual(self.targets(), [SECOND, third])
         self.act(trainer)
         self.assert_skipped(trainer, "need 2 nearby mobiles")
+
+    def test_provocation_passes_over_a_second_creature_it_cannot_attack(self):
+        """Tame and invulnerable creatures are refused after the first cursor."""
+        from packages.provocation import Provocation
+
+        third = 0x34567
+        self.stealth_mock.GetFindedList.return_value = [FIRST, SECOND, third]
+        for refusal in (
+            "You cannot perform negative acts on your target.",
+            "Morgan the provisioner cannot be harmed.",
+        ):
+            with self.subTest(refusal=refusal):
+                trainer = Provocation(self.window)
+                trainer._custom_target_id = FIRST
+                self.act(trainer)
+                self.assertEqual(self.targets(), [FIRST, SECOND])
+                accepted = "You play your music and your target becomes angered."
+                with patch(
+                    "packages.base.trainer.journal.lines_since",
+                    return_value=(accepted, refusal),
+                ):
+                    self.act(trainer)
+                self.assertEqual(self.targets(), [FIRST, third])
+
+    def test_herding_passes_over_players_but_not_failed_checks(self):
+        """One reply covers both; only an accepted animal asks for a place."""
+        from packages.herding import Herding
+
+        failed = "You don't seem to be able to persuade that to move."
+        accepted = "Click where you wish the animal to go."
+        for lines, expected in (
+            ((failed,), SECOND),
+            ((accepted, failed), FIRST),
+        ):
+            with self.subTest(lines=lines):
+                trainer = Herding(self.window)
+                self.act(trainer)
+                with patch(
+                    "packages.base.trainer.journal.lines_since", return_value=lines
+                ):
+                    self.act(trainer)
+                self.assertEqual(self.targets()[0], expected)
 
     def test_bards_choose_an_instrument_once_until_it_is_lost(self):
         """Without one the first cursor would ask for an instrument."""
@@ -272,6 +324,22 @@ class TrainerRefusalTests(RefusalCase):
         self.act(trainer)
         self.assertFalse(trainer._usable(victim))
         self.assertTrue(trainer._usable(0x3))
+
+    def test_stealing_passes_over_a_victim_it_cannot_harm(self):
+        """The whole creature is off limits, not only the chosen item."""
+        from packages.stealing import Stealing
+
+        self.stealth_mock.ObjAtLayer.return_value = 0
+        self.stealth_mock.GetTooltipRec.side_effect = lambda _serial: [
+            {"Cliloc_ID": 1072789, "Params": ["5"]}
+        ]
+        trainer = Stealing(self.window)
+        self.act(trainer, "You cannot perform negative acts on your target.")
+        victim = trainer._target_id
+        self.assertEqual(len(self.targets()), 1)
+        self.act(trainer)
+        self.assertFalse(trainer._usable(victim))
+        self.assertNotEqual(trainer._target_id, victim)
 
     def test_poisoning_uses_a_potion_that_can_gain(self):
         """Never waste a potion outside its skill range."""

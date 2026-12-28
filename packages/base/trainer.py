@@ -33,6 +33,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
     # skill check, so repeating the same target can never raise the skill.
     _REFUSALS = ()  # The target will not become usable.
     _RETRY_LATER = ()  # The target may work again after a while.
+    # Any target behind a wall or out of view, whatever the skill.
+    _UNSEEN = (500237, "Target cannot be seen.")
     _NOTICES = ()  # The problem is the character, not the target.
     _REFUSAL_SECONDS = 600.0
     _RETRY_SECONDS = 60.0
@@ -111,7 +113,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         if serials:
             for messages, seconds in (
                 (self._REFUSALS, self._REFUSAL_SECONDS),
-                (self._RETRY_LATER, self._RETRY_SECONDS),
+                ((*self._RETRY_LATER, self._UNSEEN), self._RETRY_SECONDS),
             ):
                 reply = journal.first_match(lines, messages)
                 if reply:
