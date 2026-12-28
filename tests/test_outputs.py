@@ -153,10 +153,12 @@ class OutputTests(TrainerTestCase):
         client = self.stealth_mock
         client.MaxWeight.return_value = 100
         client.Weight.return_value = 69
-        with (
-            patch.multiple(materials, WEIGHT_LIMIT_RATIO=0.70, BACKPACK_ITEM_LIMIT=3),
-            patch("packages.crafting.outputs.move_stack", return_value=True) as move,
-        ):
+        with patch.multiple(
+                    materials, WEIGHT_LIMIT_RATIO=0.70, BACKPACK_ITEM_LIMIT=3
+                ), \
+                patch(
+                    "packages.crafting.outputs.move_stack", return_value=True
+                ) as move:
             self.trainer._record_crafted_outputs((0x0F9F,))
             move.assert_not_called()
             client.Weight.side_effect = [70, 74]
@@ -400,15 +402,13 @@ class OutputTests(TrainerTestCase):
             self.items[10 + len(self.items)] = 0x14EC
             return not arrived
 
-        with (
-            patch.object(trainer, "_source_quantities", return_value={0x14EC: 60}),
-            patch.object(
-                trainer,
-                "_resource_stacks",
-                side_effect=lambda *_a: iter((Stack(9, 0x14EC, 20),)),
-            ),
-            patch("packages.crafting.resources.move_stack", side_effect=move),
-        ):
+        with patch.object(trainer, "_source_quantities", return_value={0x14EC: 60}), \
+                patch.object(
+                    trainer,
+                    "_resource_stacks",
+                    side_effect=lambda *_a: iter((Stack(9, 0x14EC, 20),)),
+                ), \
+                patch("packages.crafting.resources.move_stack", side_effect=move):
             self.assertEqual(
                 trainer._refill_resources((0x14EC,), ((0x14EC, 1),)), 20
             )
@@ -435,25 +435,23 @@ class OutputTests(TrainerTestCase):
             self.items[10] = 0x14EC
             return True
 
-        with (
-            patch.object(
-                trainer, "_source_quantities", return_value={0x14EC: 60}
-            ),
-            patch.object(
-                trainer,
-                "_resource_stacks",
-                side_effect=lambda *a: iter(
-                    (SimpleNamespace(serial=10, graphic=0x14EC, quantity=60),)
-                ),
-            ),
-            patch.object(
-                self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
-            ),
-            patch(
-                "packages.crafting.resources.move_stack",
-                side_effect=refill_move,
-            ),
-        ):
+        with patch.object(
+                    trainer, "_source_quantities", return_value={0x14EC: 60}
+                ), \
+                patch.object(
+                    trainer,
+                    "_resource_stacks",
+                    side_effect=lambda *a: iter(
+                        (SimpleNamespace(serial=10, graphic=0x14EC, quantity=60),)
+                    ),
+                ), \
+                patch.object(
+                    self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+                ), \
+                patch(
+                    "packages.crafting.resources.move_stack",
+                    side_effect=refill_move,
+                ):
             moved = trainer._refill_resources((0x14EC,), ((0x14EC, 1),))
         self.assertGreater(moved, 0)
         # Even with empty tooltips, refill re-baselining keeps blanks out of pending.
@@ -467,27 +465,25 @@ class OutputTests(TrainerTestCase):
         self.items[11] = 0x14EC
         quantities[11] = 1
         quantities[10] = 65
-        with (
-            patch.object(
-                self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
-            ),
-            patch(
-                "packages.crafting.outputs.GetTooltipRec",
-                side_effect=lambda serial: (
-                    [{"Cliloc_ID": 1025356}]
-                    if serial == 10
-                    else [{"Cliloc_ID": 1015230}]
-                ),
-            ),
-        ):
+        with patch.object(
+                    self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+                ), \
+                patch(
+                    "packages.crafting.outputs.GetTooltipRec",
+                    side_effect=lambda serial: (
+                        [{"Cliloc_ID": 1025356}]
+                        if serial == 10
+                        else [{"Cliloc_ID": 1015230}]
+                    ),
+                ):
             trainer._refresh_outputs((0x14EC,))
         self.assertEqual(trainer._pending_outputs, {11: 1})
-        with (
-            patch.object(
-                self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
-            ),
-            patch("packages.crafting.outputs.move_stack", return_value=True) as move,
-        ):
+        with patch.object(
+                    self.stealth_mock, "GetQuantity", side_effect=quantities.__getitem__
+                ), \
+                patch(
+                    "packages.crafting.outputs.move_stack", return_value=True
+                ) as move:
             self.assertTrue(trainer._deposit_pending_outputs())
         self.assertEqual(move.call_args.args[:2], (11, 1))
 

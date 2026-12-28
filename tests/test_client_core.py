@@ -167,10 +167,8 @@ class ClientCoreTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = _FlakyTrainer(window)
-        with (
-            patch.object(trainer, "_wait_cooldown", return_value=True),
-            patch("packages.base.trainer.logger.warning") as warn,
-        ):
+        with patch.object(trainer, "_wait_cooldown", return_value=True), \
+                patch("packages.base.trainer.logger.warning") as warn:
             trainer._run_session()
         missing = [c for c in warn.call_args_list if "missing supplies" in str(c)]
         self.assertEqual(len(missing), 2)
@@ -187,10 +185,8 @@ class ClientCoreTests(TrainerTestCase):
         def _hidden():
             return next(states, False)
 
-        with (
-            patch("packages.stealth_skill.Hidden", side_effect=_hidden),
-            patch("packages.base.trainer.logger.warning") as warn,
-        ):
+        with patch("packages.stealth_skill.Hidden", side_effect=_hidden), \
+                patch("packages.base.trainer.logger.warning") as warn:
             for _ in range(5):
                 trainer._hint = ""
                 trainer._skipped = False
@@ -207,10 +203,10 @@ class ClientCoreTests(TrainerTestCase):
 
         window, _ = _make_mock_window()
         trainer = BaseSkillTrainer(window, "Hiding")
-        with (
-            patch("packages.base.trainer.monotonic", side_effect=[100.0, 105.0, 111.0]),
-            patch("packages.base.trainer.WaitForTarget", return_value=True),
-        ):
+        with patch(
+                    "packages.base.trainer.monotonic", side_effect=[100.0, 105.0, 111.0]
+                ), \
+                patch("packages.base.trainer.WaitForTarget", return_value=True):
             trainer._try_auto_heal(40, 100)
             trainer._try_auto_heal(40, 100)
             trainer._try_auto_heal(40, 100)

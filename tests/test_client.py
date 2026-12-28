@@ -158,6 +158,23 @@ class ClientTests(TrainerTestCase):
         with patch("packages.client.gumps.GetGumpFullLines", side_effect=OSError):
             self.assertTrue(dialog.has_resource_shortage(dialog.craft_gump_text(0)))
 
+    def test_bundled_game_text_covers_the_listed_ids(self):
+        """Keep the trimmed Cliloc file in step with the IDs that read it."""
+        from assets.metadata import cliloc
+
+        listed = (
+            *cliloc.BOOLEANS,
+            *cliloc.HANDLING,
+            *cliloc.MATERIALS,
+            *cliloc.NAMES,
+            *cliloc.SKILLS_REQ,
+            *cliloc.SLAYERS,
+        )
+        self.assertEqual([i for i in listed if str(i) not in cliloc.CLILOC], [])
+        names = {entry["name"] for entry in cliloc.CLILOC.values()}
+        for name in ("physical resist", "fire damage", "luck", "durability"):
+            self.assertIn(name, names)
+
     def test_struct_records_work_like_dicts_for_tooltips_and_buffs(self):
         """Handle py_astealth ClilocRec and BuffBarInfo attribute objects."""
         from types import SimpleNamespace

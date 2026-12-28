@@ -207,5 +207,9 @@ python3 scripts/cliloc_extractor.py --cliloc-file /path/to/Cliloc.enu \
 ```
 
 Both paths write a separate JSON file and leave the bundled metadata untouched.
+`assets/metadata/cliloc.json` holds only the game text the project uses: the IDs
+and property names listed in `cliloc.py`, common item properties and the names of
+the trained recipes. `packages/items.py` skips tooltip lines that are not in it.
+After adding an ID or a recipe, add its text there too.
 The [pinned ServUO craft definitions](https://github.com/ServUO/ServUO/tree/d76bf4443cf76d081ddaf8f57c87ff33749256af/Scripts/Services/Craft)
 are a source reference; shards can change recipes and localization.

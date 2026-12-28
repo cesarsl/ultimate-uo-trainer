@@ -152,10 +152,8 @@ class ImbuingTests(TrainerTestCase):
             (one, {**full, 1060448: ("7",)}, False),
             (one, {**full, 1080418: ()}, False),
         ):
-            with (
-                self.subTest(tier=tier.item_name, lines=lines),
-                patch("packages.crafting.imbuing.tooltip", return_value=lines),
-            ):
+            with self.subTest(tier=tier.item_name, lines=lines), \
+                    patch("packages.crafting.imbuing.tooltip", return_value=lines):
                 self.assertEqual(is_fresh_tier_item(0xD2, tier), expected)
 
     def test_prefers_clean_daggers_for_hit_dispel(self):
@@ -306,12 +304,10 @@ class ImbuingTests(TrainerTestCase):
     def test_fetches_dagger_from_resource_container(self):
         """Take one dagger when the backpack holds no plain one."""
         self.trainer._resource_container_id = 0xCAFE
-        with (
-            patch.object(self.trainer, "_find_plain_dagger", side_effect=[0, 0xD2]),
-            patch(
-                "packages.crafting.imbuing.inventory.move_stack", return_value=True
-            ) as move,
-        ):
+        with patch.object(self.trainer, "_find_plain_dagger", side_effect=[0, 0xD2]), \
+                patch(
+                    "packages.crafting.imbuing.inventory.move_stack", return_value=True
+                ) as move:
             self.trainer.perform_skill()
         self.assertEqual(move.call_args.args, (0xD2, 1, 0xAAAA))
         self.assertEqual(self._targets(), [0xD2])
@@ -323,11 +319,10 @@ class ImbuingTests(TrainerTestCase):
         self.trainer._current_item = 0xD2
         self.trainer._craft_stats.attempts = 20
         self.trainer._craft_stats.successes = 20
-        with (
-            patch("packages.crafting.imbuing.inventory.move_stack", return_value=True)
-            as move,
-            patch.object(self.trainer, "_fetch_dagger", return_value=0xD3),
-        ):
+        with patch(
+                    "packages.crafting.imbuing.inventory.move_stack", return_value=True
+                ) as move, \
+                patch.object(self.trainer, "_fetch_dagger", return_value=0xD3):
             self.trainer.perform_skill()
         self.assertEqual(move.call_args.args[:3], (0xD2, 1, 0xCAFE))
         self.assertEqual(self._targets(), [0xD3])
@@ -342,12 +337,12 @@ class ImbuingTests(TrainerTestCase):
         self.trainer._item_started = True
         self.trainer._current_item = 0xD2
         self.trainer._item_baseline = -20
-        with (
-            patch("packages.crafting.imbuing.inventory.move_stack", return_value=True)
-            as move,
-            patch.object(self.trainer, "_configure_current_tier", return_value=True)
-            as configure,
-        ):
+        with patch(
+                    "packages.crafting.imbuing.inventory.move_stack", return_value=True
+                ) as move, \
+                patch.object(
+                    self.trainer, "_configure_current_tier", return_value=True
+                ) as configure:
             self.trainer.perform_skill()
         self.assertEqual(move.call_args.args[:3], (0xD2, 1, 0xCAFE))
         configure.assert_called_once_with(imbuing_tier(80.0))
@@ -693,14 +688,12 @@ class HitDispelTests(TrainerTestCase):
         """A plate that was not imbued must be used again after the refill."""
         self._stock_plates(0xE1, 0xE2, skill=90.0)
         self.results = iter(("not enough resources", SUCCESS))
-        with (
-            patch.object(
-                self.trainer._gump,
-                "has_resource_shortage",
-                side_effect=lambda text: "enough" in text,
-            ),
-            patch.object(self.trainer, "_refill_resources", return_value=25),
-        ):
+        with patch.object(
+                    self.trainer._gump,
+                    "has_resource_shortage",
+                    side_effect=lambda text: "enough" in text,
+                ), \
+                patch.object(self.trainer, "_refill_resources", return_value=25):
             self._run(2)
         self.assertEqual([s for s, _ in self.imbues], [0xE1, 0xE1])
 
@@ -731,12 +724,12 @@ class HitDispelTests(TrainerTestCase):
         shortage = "You do not have enough resources to imbue this item."
         self.results = iter((shortage, SUCCESS))
         gump = self.trainer._gump
-        with (
-            patch.object(
-                gump, "has_resource_shortage", side_effect=lambda t: "enough" in t
-            ),
-            patch.object(self.trainer, "_refill_resources", return_value=25) as refill,
-        ):
+        with patch.object(
+                    gump, "has_resource_shortage", side_effect=lambda t: "enough" in t
+                ), \
+                patch.object(
+                    self.trainer, "_refill_resources", return_value=25
+                ) as refill:
             self._run(2)
         self.assertEqual(self.imbues, [(0xD2, 50), (0xD2, 50)])
         refill.assert_called_once_with(

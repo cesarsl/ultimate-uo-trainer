@@ -31,10 +31,8 @@ class DashboardTests(TrainerTestCase):
         self.root.update_idletasks()
         size = self.root.winfo_reqwidth(), self.root.winfo_reqheight()
         button = view._details_toggle
-        with (
-            patch.object(button, "winfo_viewable", return_value=True),
-            patch.object(tk.Toplevel, "deiconify"),
-        ):
+        with patch.object(button, "winfo_viewable", return_value=True), \
+                patch.object(tk.Toplevel, "deiconify"):
             button.invoke()
             self.root.update_idletasks()
             self.assertIsInstance(view._details._popup, tk.Toplevel)

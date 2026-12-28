@@ -18,7 +18,7 @@ _LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
 class _JsonFormatter(logging.Formatter):
     def format(self, record):
         """Write one JSON object per line, including multiline exceptions."""
-        utc = timezone.utc  # noqa: UP017 - Stealth also runs Python 3.8-3.10.
+        utc = timezone.utc  # Stealth also runs Python 3.8-3.10.
         data = {
             "time": datetime.fromtimestamp(record.created, utc).isoformat(),
             "level": record.levelname,

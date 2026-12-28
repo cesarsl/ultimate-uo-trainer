@@ -50,15 +50,13 @@ class CartographyDecodingTests(TrainerTestCase):
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._can_act = MagicMock(return_value=True)
-        with (
-            patch.object(module.inventory, "find_ids", return_value=(123,)),
-            patch.object(
-                module,
-                "level_four_map_state",
-                side_effect=("fresh", "fresh", "fresh", "decoded"),
-            ),
-            patch.object(module.inventory, "move_stack", return_value=True) as move,
-        ):
+        with patch.object(module.inventory, "find_ids", return_value=(123,)), \
+                patch.object(
+                    module,
+                    "level_four_map_state",
+                    side_effect=("fresh", "fresh", "fresh", "decoded"),
+                ), \
+                patch.object(module.inventory, "move_stack", return_value=True) as move:
             trainer._decode_treasure_map()
         self.stealth_mock.UseObject.assert_called_with(123)
         self.assertEqual(trainer._craft_stats.successes, 1)
