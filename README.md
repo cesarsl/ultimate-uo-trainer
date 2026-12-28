@@ -149,3 +149,24 @@ python3 -m unittest discover -s tests -v
 - Add parchment `tkinter`/`ttk` GUI with skill flags, progress bar, and live `Gain / hr`
 - Add `BaseSkillTrainer`, `TargetedMobileTrainer`, `TargetedItemTrainer`, `SpellCasterTrainer`, `CombatTrainer`, `WalkingGatherer`, and `CraftingTrainer`
 - Support all 58 Ultima Online skills
+
+## License and credits
+
+Copyright (C) 2019-2026 César Souza Liedke
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 2 of the License, or (at your option) any later
+version. It comes with **no warranty**. See [LICENSE](LICENSE) for the full text.
+
+- **[ServUO](https://github.com/ServUO/ServUO)** (GPL v2): the crafting and
+  trainer catalogs in `assets/metadata/` are generated from its source. The line
+  of sight check in `packages/client/sight.py` and the tree and water tile lists
+  follow its code.
+- **Ultima Online** game text in `assets/metadata/cliloc.json` and game artwork
+  belong to Electronic Arts.
+- **UOGuide** is the source of the skill flag images.
+
+The game text, artwork and flag images belong to their respective owners and are
+not covered by this project's license. This project is not affiliated with or
+endorsed by Electronic Arts, ServUO, UOGuide or Stealth Client.
