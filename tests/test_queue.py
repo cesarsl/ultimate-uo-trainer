@@ -1,0 +1,320 @@
+"""Tests for sequential multi-skill training queues and _stop_at goals."""
+
+from unittest.mock import patch
+
+from tests.trainer_support import TrainerTestCase, _make_mock_window
+
+
+class SkillQueueTests(TrainerTestCase):
+    """Exercise queue parsing, skipping, advancing and early stops."""
+
+    def test_parse_queue_spec_valid_and_invalid(self):
+        """Accept case-insensitive skills with optional targets; reject bad input."""
+        from packages.queue import QueueStep, parse_queue_spec
+
+        self.assertEqual(
+            parse_queue_spec("hiding:30, Stealth: 100, magery"),
+            [
+                QueueStep("Hiding", 30.0),
+                QueueStep("Stealth", 100.0),
+                QueueStep("Magery", None),
+            ],
+        )
+        for bad in ("", " , ", "NotASkill", "Hiding:abc", "Hiding:0", "Hiding:121"):
+            with self.subTest(spec=bad), self.assertRaises(ValueError):
+                parse_queue_spec(bad)
+
+    def test_queue_skips_met_steps_and_advances_on_target(self):
+        """Skip satisfied steps and proceed after reaching a step target."""
+        from packages.queue import QueueStep, SkillQueue
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.GetSkillValue.side_effect = lambda name: (
+            35.0 if name == "Hiding" else 20.0
+        )
+        self.addCleanup(
+            setattr, self.stealth_mock.GetSkillValue, "side_effect", None
+        )
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+
+        ran = []
+
+        class _FakeTrainer:
+            """Finish immediately with skill_target."""
+
+            def __init__(self, _window):
+                self.character_id = "TestShard:99999"
+                self._stop_at = None
+                self._reset_controls = True
+                self._stop_reason = None
+                self.limits = None
+
+            def set_stat_limits(self, limits):
+                """Record configured stat limits."""
+                self.limits = limits
+
+            def run(self):
+                """Record the step and complete at its target."""
+                ran.append((self._stop_at, self.limits))
+                self._stop_reason = "skill_target"
+
+        queue = SkillQueue(
+            window,
+            [QueueStep("Hiding", 30.0), QueueStep("Stealth", 80.0)],
+            stat_limits={"int": 100},
+        )
+        with patch.dict(
+            "packages.queue.SKILL_TRAINERS", {"Stealth": _FakeTrainer}
+        ):
+            reason = queue.run()
+        self.assertEqual(reason, "completed")
+        self.assertEqual(len(queue.completed), 2)
+        self.assertEqual(ran, [(80.0, {"int": 100})])
+
+    def test_queue_stops_on_non_cap_failure(self):
+        """Abort remaining steps when a trainer stops early (e.g. low HP)."""
+        from packages.queue import QueueStep, SkillQueue
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.GetSkillValue.return_value = 10.0
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+        ran = []
+
+        class _FailingTrainer:
+            """Stop with low_hp."""
+
+            def __init__(self, _window):
+                self.character_id = "TestShard:99999"
+                self._stop_at = None
+                self._stop_reason = None
+
+            def run(self):
+                """Stop due to low HP."""
+                ran.append("ran")
+                self._stop_reason = "low_hp"
+
+        queue = SkillQueue(
+            window,
+            [QueueStep("Magery", 50.0), QueueStep("Meditation", 50.0)],
+        )
+        with patch.dict(
+            "packages.queue.SKILL_TRAINERS",
+            {"Magery": _FailingTrainer, "Meditation": _FailingTrainer},
+        ):
+            reason = queue.run()
+        self.assertEqual(reason, "low_hp")
+        self.assertEqual(ran, ["ran"])
+        self.assertEqual(queue.completed, [])
+
+    def test_base_trainer_stops_at_custom_goal_before_cap(self):
+        """_can_continue stops with skill_target when _stop_at is reached."""
+        from packages.hiding import Hiding
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.GetSkillValue.return_value = 30.0
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+        trainer = Hiding(window)
+        trainer._stop_at = 30.0
+        self.assertFalse(trainer._can_continue())
+        self.assertEqual(trainer._stop_reason, "skill_target")
+
+    def test_parse_target_text_for_queue_dialog(self):
+        """Blank means cap; valid numbers parse; out-of-range raises."""
+        from gui.queue_dialog import parse_target_text
+
+        self.assertIsNone(parse_target_text(""))
+        self.assertIsNone(parse_target_text("   "))
+        self.assertEqual(parse_target_text("30"), 30.0)
+        self.assertEqual(parse_target_text(" 100.5 "), 100.5)
+        for bad in ("abc", "0", "-5", "121"):
+            with self.subTest(value=bad), self.assertRaises(ValueError):
+                parse_target_text(bad)
+
+    def test_queued_base_trainer_skips_control_reset(self):
+        """Queued trainers leave control unlocking to the queue owner."""
+        from packages.hiding import Hiding
+        from packages.queue import QueueStep, SkillQueue
+
+        window, elements = _make_mock_window()
+        self.stealth_mock.GetSkillValue.return_value = 20.0
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+        calls = []
+
+        class _CappingHiding(Hiding):
+            """Hit target on the first perform_skill call."""
+
+            def perform_skill(self):
+                """Advance mocked skill to target."""
+                self.test_mock.return_value = 30.0
+                calls.append(self._reset_controls)
+
+        _CappingHiding.test_mock = self.stealth_mock.GetSkillValue
+        queue = SkillQueue(
+            window,
+            [QueueStep("Hiding", 30.0)],
+            expected_character_id="TestShard:99999",
+        )
+        with (
+            patch.dict("packages.queue.SKILL_TRAINERS", {"Hiding": _CappingHiding}),
+            patch.object(_CappingHiding, "_wait_cooldown", return_value=True),
+        ):
+            reason = queue.run()
+        self.assertEqual(reason, "completed")
+        self.assertEqual(calls, [False])
+        for call in elements["toggle"].Update.call_args_list:
+            self.assertNotEqual(call.kwargs.get("running"), False)
+
+    def test_queue_stops_on_disconnect_zero_cap_and_character_change(self):
+        """Never mark unavailable or switched-character steps as completed."""
+        from packages.queue import QueueStep, SkillQueue
+
+        window, _ = _make_mock_window()
+        steps = [QueueStep("Hiding", 30.0), QueueStep("Stealth", 50.0)]
+
+        # Disconnect -> stops disconnected, 0 completed
+        self.stealth_mock.Connected.return_value = False
+        q1 = SkillQueue(window, steps, expected_character_id="TestShard:99999")
+        self.assertEqual(q1.run(), "disconnected")
+        self.assertEqual(q1.completed, [])
+
+        # Zero cap while connected -> stops skill_unavailable, 0 completed
+        self.stealth_mock.Connected.return_value = True
+        self.stealth_mock.GetSkillValue.return_value = 0.0
+        self.stealth_mock.GetSkillCap.return_value = 0.0
+        q2 = SkillQueue(window, steps, expected_character_id="TestShard:99999")
+        self.assertEqual(q2.run(), "skill_unavailable")
+        self.assertEqual(q2.completed, [])
+
+        # Wrong character -> stops character_changed, 0 completed
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+        q3 = SkillQueue(window, steps, expected_character_id="OtherShard:1")
+        self.assertEqual(q3.run(), "character_changed")
+        self.assertEqual(q3.completed, [])
+
+    def test_queue_propagates_containers_and_walk_radius_only(self):
+        """Apply containers and radius to matching skills, never custom target."""
+        from packages.queue import QueueStep, SkillQueue
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.GetSkillValue.return_value = 10.0
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+        seen = []
+
+        class _FakeStep:
+            """Capture applied queue options."""
+
+            def __init__(self, _window):
+                self.character_id = "TestShard:99999"
+                self._stop_at = None
+                self._reset_controls = True
+                self._walk_radius = 20
+                self._resource_container_id = 0
+                self._output_container_id = 0
+                self._custom_target_id = 0
+                self._stop_reason = None
+                self._stop_detail = ""
+
+            def run(self):
+                """Record options and complete at cap."""
+                seen.append((
+                    self._walk_radius,
+                    self._resource_container_id,
+                    self._output_container_id,
+                    self._custom_target_id,
+                ))
+                self._stop_reason = "skill_cap"
+
+        queue = SkillQueue(
+            window,
+            [QueueStep("Carpentry", 50.0), QueueStep("Lumberjacking", 50.0)],
+            expected_character_id="TestShard:99999",
+            walk_radius=8,
+            resource_container_id=0x111,
+            output_container_id=0x222,
+        )
+        with (
+            patch.dict(
+                "packages.queue.SKILL_TRAINERS",
+                {"Carpentry": _FakeStep, "Lumberjacking": _FakeStep},
+            ),
+            patch(
+                "packages.queue.supports_containers",
+                side_effect=lambda s: s == "Carpentry",
+            ),
+            patch("packages.queue.supports_output_container", return_value=True),
+            patch(
+                "packages.queue.supports_walk_radius",
+                side_effect=lambda s: s == "Lumberjacking",
+            ),
+        ):
+            self.assertEqual(queue.run(), "completed")
+        self.assertEqual(seen, [(20, 0x111, 0x222, 0), (8, 0, 0x222, 0)])
+
+    def test_minutes_to_cap_uses_stop_at_goal(self):
+        """ETA targets _stop_at when queued below the character cap."""
+        from packages.hiding import Hiding
+
+        window, _ = _make_mock_window()
+        trainer = Hiding(window)
+        trainer._current = 20.0
+        trainer._cap = 100.0
+        trainer._stop_at = 30.0
+        trainer._rate_time = trainer._last_gain = trainer._time_start + 120
+        trainer._weighted_rate = 60.0 * (1 - 2 ** (-120 / trainer._RATE_HALF_LIFE))
+        # 10 points remaining at 60/hr -> 10 minutes, not 80.
+        self.assertEqual(trainer._minutes_to_cap(), 10)
+
+    def test_queue_emits_end_event_on_connection_error(self):
+        """ConnectionError in skill_stats stops cleanly and logs queue.end."""
+        from packages.queue import QueueStep, SkillQueue
+
+        window, _ = _make_mock_window()
+        queue = SkillQueue(
+            window,
+            [QueueStep("Hiding", 30.0)],
+            expected_character_id="TestShard:99999",
+        )
+        with (
+            patch("packages.queue.character.skill_stats", side_effect=ConnectionError),
+            patch("packages.queue.log_event") as log,
+        ):
+            reason = queue.run()
+        self.assertEqual(reason, "disconnected")
+        self.assertEqual(queue.stop_reason, "disconnected")
+        self.assertTrue(any(c.args[0] == "queue.end" for c in log.call_args_list))
+
+    def test_controller_queue_start_failure_and_character_mismatch(self):
+        """Reset controls if thread.start fails and reject switched characters."""
+        from gui.controller import UltimateUOTrainer
+        from gui.settings import Settings
+        from packages.queue import QueueStep
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Hiding"
+        window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
+        window.get_walk_radius.return_value = "20"
+        window.prompt_queue_steps.return_value = [QueueStep("Hiding", 30.0)]
+        settings = Settings.__new__(Settings)
+        settings.last_skill = lambda: "Hiding"
+        settings.stat_limits = lambda _cid: {}
+        settings.walk_radius = lambda _cid: 20
+        settings.containers = lambda _cid: {}
+        settings.save_stat_limits = lambda *_a: True
+        settings.save_walk_radius = lambda *_a: True
+
+        app = UltimateUOTrainer(window=window, settings=settings)
+        # Character changes while dialog is open -> queue never starts.
+        with patch("gui.controller.character.identity", return_value="Other:1"):
+            app._on_queue()
+        self.assertIsNone(app._queue)
+        self.assertIn(
+            "Character changed", elements["status_bar"].Update.call_args[0][0]
+        )
+
+        # thread.start raises -> _queue/_thread cleared and controls unlocked.
+        app.selection.character_id = "TestShard:99999"
+        with patch("gui.controller.threading.Thread.start", side_effect=RuntimeError):
+            app._on_queue()
+        self.assertIsNone(app._queue)
+        self.assertIsNone(app._thread)
+        elements["toggle"].Update.assert_called_with(running=False)

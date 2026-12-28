@@ -36,7 +36,7 @@ class MiningTests(TrainerTestCase):
                 lambda _serial, axis=axis: self.position[axis],
             )
         self.stealth_mock.GetLandTilesArray.return_value = [ROCK]
-        self._patch("packages.gathering.localized_text", lambda _cliloc: "")
+        self._patch("packages.gathering.walker.localized_text", lambda _cliloc: "")
         self._patch("packages.client.character.weight", lambda: self.weight)
         self._patch("packages.client.character.max_weight", lambda: 400)
         self._patch("packages.client.character.effective_skill", lambda _n: self.skill)
@@ -51,7 +51,7 @@ class MiningTests(TrainerTestCase):
                 ]
             ),
         )
-        self._patch("packages.gathering.GetColor", lambda s: self.pack[s][2])
+        self._patch("packages.gathering.haul.GetColor", lambda s: self.pack[s][2])
 
     def _stopped(self):
         return self.trainer._stop_event.is_set()
@@ -66,7 +66,7 @@ class MiningTests(TrainerTestCase):
         return self.elements["status_bar"].Update.call_args.args[0]
 
     def _dig_with(self, *lines):
-        journal = "packages.gathering.journal"
+        journal = "packages.gathering.walker.journal"
         self._patch(f"{journal}.high_index", lambda: 1)
         self._patch(f"{journal}.lines_since", lambda _index: lines)
         self.trainer.perform_skill()
@@ -136,14 +136,14 @@ class MiningTests(TrainerTestCase):
     def test_depleted_area_returns_after_twenty_minutes(self):
         """A dry area covers its whole 8x8 bank."""
         clock = [1000.0]
-        self._patch("packages.gathering.monotonic", lambda: clock[0])
+        self._patch("packages.gathering.walker.monotonic", lambda: clock[0])
         self._dig_with("There is no metal here to mine.")
         self.assertEqual(self.trainer._depleted, {(0, 12, 25): 2200.0})
 
     def _timed_digs(self, *digs):
         """Dig at each ``(time, line, ...)`` and return the area's rest."""
         clock = [0.0]
-        self._patch("packages.gathering.monotonic", lambda: clock[0])
+        self._patch("packages.gathering.walker.monotonic", lambda: clock[0])
         for clock[0], *lines in digs:
             self.trainer._tool_id = 0x88888
             self.trainer._depleted.clear()

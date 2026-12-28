@@ -18,6 +18,7 @@ class Veterinary(TargetedMobileTrainer):
     _REFUSALS = (
         (500970, "Bandages cannot be used on that."),
         (500951, "You cannot heal that."),
+        (1001017, "You cannot perform beneficial acts on your target."),
     )
     _RETRY_LATER = (
         (500955, "That being is not damaged!"),

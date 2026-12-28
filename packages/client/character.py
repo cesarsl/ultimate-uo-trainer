@@ -186,10 +186,15 @@ def health() -> tuple:
     return int(HP()), int(MaxHP())
 
 
+def _record_field(record, name: str):
+    return record.get(name) if isinstance(record, dict) else getattr(record, name, None)
+
+
 def meditating() -> bool:
     """Check ServUO's ActiveMeditation buff without relying on translated text."""
     return any(
-        buff.get("Attribute_ID") == 0x3F5 or buff.get("ClilocID1") == 1075657
+        _record_field(buff, "Attribute_ID") == 0x3F5
+        or _record_field(buff, "ClilocID1") == 1075657
         for buff in GetBuffBarInfo() or ()
     )
 
@@ -201,7 +206,14 @@ def poisoned() -> bool:
 
 def stamina_full() -> bool:
     """Report whether stamina regeneration has stopped."""
-    return int(Stam()) >= int(MaxStam())
+    maximum = int(MaxStam())
+    return 0 < maximum <= int(Stam())
+
+
+def mana_full() -> bool:
+    """Report whether mana regeneration has stopped."""
+    maximum = int(MaxMana())
+    return 0 < maximum <= int(Mana())
 
 
 def mana() -> int:

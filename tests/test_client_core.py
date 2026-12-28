@@ -142,7 +142,8 @@ class ClientCoreTests(TrainerTestCase):
         trainer = _NoTargetRefusal(window, "Hiding")
         trainer._begin_attempt()
         with patch(
-            "packages.base.journal.lines_since", return_value=("cannot do that",)
+            "packages.base.trainer.journal.lines_since",
+            return_value=("cannot do that",),
         ):
             lines = trainer._review_attempt()
         self.assertEqual(lines, ("cannot do that",))
@@ -168,7 +169,7 @@ class ClientCoreTests(TrainerTestCase):
         trainer = _FlakyTrainer(window)
         with (
             patch.object(trainer, "_wait_cooldown", return_value=True),
-            patch("packages.base.logger.warning") as warn,
+            patch("packages.base.trainer.logger.warning") as warn,
         ):
             trainer._run_session()
         missing = [c for c in warn.call_args_list if "missing supplies" in str(c)]
@@ -188,7 +189,7 @@ class ClientCoreTests(TrainerTestCase):
 
         with (
             patch("packages.stealth_skill.Hidden", side_effect=_hidden),
-            patch("packages.base.logger.warning") as warn,
+            patch("packages.base.trainer.logger.warning") as warn,
         ):
             for _ in range(5):
                 trainer._hint = ""
@@ -207,8 +208,8 @@ class ClientCoreTests(TrainerTestCase):
         window, _ = _make_mock_window()
         trainer = BaseSkillTrainer(window, "Hiding")
         with (
-            patch("packages.base.monotonic", side_effect=[100.0, 105.0, 111.0]),
-            patch("packages.base.WaitForTarget", return_value=True),
+            patch("packages.base.trainer.monotonic", side_effect=[100.0, 105.0, 111.0]),
+            patch("packages.base.trainer.WaitForTarget", return_value=True),
         ):
             trainer._try_auto_heal(40, 100)
             trainer._try_auto_heal(40, 100)

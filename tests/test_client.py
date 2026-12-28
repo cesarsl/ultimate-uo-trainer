@@ -103,14 +103,19 @@ class ClientTests(TrainerTestCase):
         """Handle a lost connection both during polling and during an action."""
         from packages.anatomy import Anatomy
 
-        for method in ("packages.client.character.Connected", "packages.base.UseSkill"):
+        for method in (
+            "packages.client.character.Connected",
+            "packages.base.targeted.UseSkill",
+        ):
             with self.subTest(method=method):
                 window, elements = _make_mock_window()
                 trainer = Anatomy(window)
                 trainer._custom_target_id = 0xCAFE
                 with patch(
                     method, side_effect=ConnectionError("Client not connected")
-                ) as failed, patch("packages.base.logger.exception") as unexpected:
+                ) as failed, patch(
+                    "packages.base.trainer.logger.exception"
+                ) as unexpected:
                     trainer.run()
                     failed.assert_called_once()
                     unexpected.assert_not_called()
@@ -152,3 +157,24 @@ class ClientTests(TrainerTestCase):
         dialog = CraftGump()
         with patch("packages.client.gumps.GetGumpFullLines", side_effect=OSError):
             self.assertTrue(dialog.has_resource_shortage(dialog.craft_gump_text(0)))
+
+    def test_struct_records_work_like_dicts_for_tooltips_and_buffs(self):
+        """Handle py_astealth ClilocRec and BuffBarInfo attribute objects."""
+        from types import SimpleNamespace
+
+        from packages.client import character, inventory
+        from packages.items import Item
+
+        self.stealth_mock.GetType.return_value = 0x0F43
+        self.stealth_mock.GetTooltipRec.return_value = [
+            SimpleNamespace(Cliloc_ID=1072789, Params=["4"]),
+            SimpleNamespace(Cliloc_ID=1061172, Params=[]),
+        ]
+        self.assertEqual(inventory.tooltip_ids(0x1), frozenset({1072789, 1061172}))
+        self.assertEqual(inventory.weight(0x1), 4.0)
+        self.assertEqual(Item(0x1).weight, 4)
+
+        self.stealth_mock.GetBuffBarInfo.return_value = [
+            SimpleNamespace(Attribute_ID=0x3F5, ClilocID1=1075657)
+        ]
+        self.assertTrue(character.meditating())

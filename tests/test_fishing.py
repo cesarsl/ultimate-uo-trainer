@@ -42,7 +42,7 @@ class FishingTests(TrainerTestCase):
             lambda _x, _y, _z, x, y, _w: ((x, y) not in self.solid, 0),
         )
         self._water([DEEP], [SHALLOW])
-        self._patch("packages.gathering.localized_text", lambda _cliloc: "")
+        self._patch("packages.gathering.walker.localized_text", lambda _cliloc: "")
         self._patch("packages.client.character.weight", lambda: 0)
         self._patch("packages.client.character.max_weight", lambda: 400)
         self._patch("packages.client.character.effective_skill", lambda _n: self.skill)
@@ -77,7 +77,7 @@ class FishingTests(TrainerTestCase):
         return self.elements["status_bar"].Update.call_args.args[0]
 
     def _cast_with(self, *lines):
-        journal = "packages.gathering.journal"
+        journal = "packages.gathering.walker.journal"
         self._patch(f"{journal}.high_index", lambda: 1)
         self._patch(f"{journal}.lines_since", lambda _index: lines)
         self.trainer.perform_skill()
@@ -127,7 +127,7 @@ class FishingTests(TrainerTestCase):
 
     def test_other_maps_have_no_deep_water(self):
         """Malas water counts as shallow at any distance from the shore."""
-        self._patch("packages.gathering.WorldNum", lambda: 3)
+        self._patch("packages.gathering.walker.WorldNum", lambda: 3)
         self._water([DEEP], [])
         self.trainer.perform_skill()
         self.stealth_mock.TargetToXYZ.assert_called_once_with(*DEEP[1:])
@@ -264,7 +264,7 @@ class FishingTests(TrainerTestCase):
     def test_empty_water_rests_from_the_first_catch(self):
         """ServUO's respawn starts at the first catch, not when the area is dry."""
         clock = [1000.0]
-        for module in ("gathering", "fishing"):
+        for module in ("gathering.walker", "fishing"):
             self._patch(f"packages.{module}.monotonic", lambda: clock[0])
         bank = (0, 12, 25)
         for clock[0] in (1000.0, 1200.0):
@@ -308,7 +308,7 @@ class FishingTests(TrainerTestCase):
                 ]
             ),
         )
-        self._patch("packages.gathering.GetColor", lambda s: self.pack[s][2])
+        self._patch("packages.gathering.haul.GetColor", lambda s: self.pack[s][2])
         self._patch("packages.client.inventory.equipped", lambda *a, **k: 0)
         self._patch(
             "packages.client.inventory.find_ids",

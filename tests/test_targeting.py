@@ -52,7 +52,7 @@ class TargetingTests(TrainerTestCase):
 
         self.stealth_mock.GetType.return_value = 0x0F52  # Dagger
         trainer = Poisoning(_make_mock_window()[0])
-        with patch("packages.base.WaitForTarget", return_value=False) as wait:
+        with patch("packages.base.trainer.WaitForTarget", return_value=False) as wait:
             trainer.perform_skill()
             wait.assert_called_once_with(2000)
         self.stealth_mock.TargetToObject.assert_not_called()
@@ -63,7 +63,9 @@ class TargetingTests(TrainerTestCase):
 
         trainer = Provocation(_make_mock_window()[0])
         trainer._custom_target_id = 0xCAFE
-        with patch("packages.base.WaitForTarget", return_value=True) as wait, patch(
+        with patch(
+            "packages.base.trainer.WaitForTarget", return_value=True
+        ) as wait, patch(
             "packages.client.character.ShardName",
             side_effect=lambda: "Other" if wait.call_count == 2 else "TestShard",
         ):
@@ -85,7 +87,7 @@ class TargetingTests(TrainerTestCase):
             with self.subTest(skill=cls.__name__):
                 trainer = cls(_make_mock_window()[0])
 
-                with patch("packages.gathering.equipped", return_value=0x88888):
+                with patch("packages.gathering.tools.equipped", return_value=0x88888):
                     self._stop_at_cursor(trainer, trainer.perform_skill)
                 client.TargetToObject.assert_not_called()
                 client.TargetToXYZ.assert_not_called()
@@ -107,7 +109,7 @@ class TargetingTests(TrainerTestCase):
             trainer.terminate()
             return True
 
-        with patch("packages.base.WaitForTarget", side_effect=stop) as wait:
+        with patch("packages.base.trainer.WaitForTarget", side_effect=stop) as wait:
             result = action()
             wait.assert_called_once()
         return result

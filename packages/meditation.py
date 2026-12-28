@@ -17,7 +17,7 @@ class Meditation(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
-        if character.mana() >= character.max_mana():
+        if character.mana_full():
             self._skip("spend mana; no gains while it is full")
             return
         self._begin_attempt()

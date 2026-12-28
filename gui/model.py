@@ -170,6 +170,20 @@ class TrainerWindow:
         """Bind a callback for the Start/Stop toggle button."""
         self._view.widgets["toggle"].configure(command=callback)
 
+    def bind_queue(self, callback: Callable[[], None]) -> None:
+        """Bind a callback for the multi-skill Queue button."""
+        self._view.widgets["queue"].configure(command=callback)
+
+    def bind_history(self, callback: Callable[[], None]) -> None:
+        """Bind a callback for the session History button."""
+        self._view.widgets["history"].configure(command=callback)
+
+    def prompt_queue_steps(self, skill_names: list[str], initial_steps=None):
+        """Open the modal skill-queue builder dialog."""
+        from gui.queue_dialog import prompt_queue_steps
+
+        return prompt_queue_steps(self.root, skill_names, initial_steps)
+
     def bind_pick_target(self, callback: Callable[[], None]) -> None:
         """Bind a callback for the Pick Target button."""
         self._view.widgets["pick_target"].configure(command=callback)

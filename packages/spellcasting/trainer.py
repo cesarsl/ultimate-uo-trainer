@@ -15,7 +15,7 @@ from stealth import (
 )
 
 from packages.base import BaseSkillTrainer
-from packages.client import character, journal
+from packages.client import character, inventory, journal
 from packages.servuo_data import SpellBracket, servuo_spell_plan
 
 from .requirements import blocked_reason, needs_weapon, rejection_since
@@ -53,7 +53,8 @@ class SpellCasterTrainer(BaseSkillTrainer):
         name = spell.name
         now = monotonic()
         if name == "Gift of Renewal" and any(
-            buff.get("ClilocID1") == 1031602 for buff in GetBuffBarInfo() or ()
+            inventory.record_field(buff, "ClilocID1") == 1031602
+            for buff in GetBuffBarInfo() or ()
         ):
             # ServUO starts a further 60-second lockout when the buff ends.
             self._ready_at[name] = now + 60 + self._wait_time

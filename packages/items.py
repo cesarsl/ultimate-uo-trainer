@@ -12,6 +12,7 @@ from assets.metadata.cliloc import (
     SKILLS_REQ,
     SLAYERS,
 )
+from packages.client.inventory import record_field
 
 _TAG_RE = re.compile(r"<.*?>")
 
@@ -26,12 +27,12 @@ class Item:
         self.properties = {}
 
         for tip in self._tooltips:
-            cliloc_id = str(tip.get("Cliloc_ID"))
+            cliloc_id = str(record_field(tip, "Cliloc_ID"))
             cliloc_entry = CLILOC.get(cliloc_id)
             if not cliloc_entry:
                 continue
             cliloc_name = cliloc_entry.get("name", "")
-            cliloc_params = tip.get("Params") or []
+            cliloc_params = record_field(tip, "Params") or []
             prop_key = _TAG_RE.sub("", cliloc_name.replace(" ", "_").casefold())
             prop_params = [self._param_parser(param) for param in cliloc_params]
 

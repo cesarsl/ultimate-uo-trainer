@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import threading
+
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
 from gui.controls import lock_state_name, set_training, stat_rows
+from gui.history import show_history_window
 from gui.model import TrainerWindow
 from gui.selection import ClientSelection
 from gui.settings import MAX_WALK_RADIUS, MIN_WALK_RADIUS, Settings
 from logger import logger
 from packages.client import character
 from packages.crafting import materials
+from packages.queue import SkillQueue
 from packages.registry import (
     SKILL_TRAINERS,
     load_skill_info,
@@ -33,6 +37,8 @@ class UltimateUOTrainer:
         self._window.Element("skill_combo").Update(values=choices)
         self._window.Element("status_bar").Update("Ready")
         self._thread = None
+        self._queue = None
+        self._last_queue_steps = []
         self.selection = ClientSelection(
             self._window, self._is_running, self._settings, self._update_character
         )
@@ -41,6 +47,8 @@ class UltimateUOTrainer:
         self._window.bind_stat_limits_changed(self._save_stat_limits)
         self._window.bind_walk_radius_changed(self._save_walk_radius)
         self._window.bind_toggle(self._on_toggle)
+        self._window.bind_queue(self._on_queue)
+        self._window.bind_history(self._on_history)
         self._window.bind_close(self._on_close)
 
         last_skill = self._settings.last_skill()
@@ -195,7 +203,8 @@ class UltimateUOTrainer:
         self._window.Element("toggle").Update(disabled=choice not in SKILL_TRAINERS)
 
     def _is_running(self) -> bool:
-        return self._thread is not None and self._thread.is_alive()
+        thread = self._thread
+        return thread is not None and thread.is_alive()
 
     def _on_toggle(self) -> None:
         if self._is_running():
@@ -258,6 +267,7 @@ class UltimateUOTrainer:
                     )
             set_training(self._window, True)
             self.selection.apply_to(trainer)
+            self._queue = None
             self._thread = trainer
             trainer.start()
         except Exception as exc:  # noqa: BLE001
@@ -269,13 +279,120 @@ class UltimateUOTrainer:
             set_training(self._window, False)
 
     def _on_stop(self) -> None:
-        if self._thread is not None:
-            self._thread.terminate()
+        queue = self._queue
+        thread = self._thread
+        if queue is not None:
+            queue.terminate()
+        elif thread is not None:
+            thread.terminate()
+
+    def _on_history(self) -> None:
+        show_history_window(self._window.root)
+
+    def _on_queue(self) -> None:
+        if self._is_running():
+            self._window.Element("status_bar").Update(
+                "A trainer is already running or stopping."
+            )
+            return
+        if self.selection.pending:
+            self._window.Element("status_bar").Update(
+                "Finish target selection before starting a queue."
+            )
+            return
+        choice = self._window.get_skill_choice()
+        if not self.selection.character_id:
+            self.selection.sync_character(choice)
+        if not self.selection.character_id:
+            self._window.Element("status_bar").Update(
+                "Connect to a character before starting a queue."
+            )
+            return
+        expected_char = self.selection.character_id
+        steps = self._window.prompt_queue_steps(
+            sorted(SKILL_TRAINERS), self._last_queue_steps
+        )
+        if not steps:
+            return
+        current_char = character.identity()
+        if not current_char or current_char != expected_char:
+            self.selection.sync_character(choice, current=current_char)
+            self._window.Element("status_bar").Update(
+                "Character changed. Start the queue again."
+            )
+            return
+        self._last_queue_steps = list(steps)
+        stat_limits = self._read_stat_limits()
+        if stat_limits is None:
+            return
+        walk_radius = None
+        if any(supports_walk_radius(step.skill) for step in steps):
+            walk_radius = self._read_walk_radius()
+            if walk_radius is None:
+                return
+        if not self._settings.save_stat_limits(expected_char, stat_limits):
+            logger.warning("Could not save stat limits for %s", expected_char)
+        if walk_radius is not None and not self._settings.save_walk_radius(
+            expected_char, walk_radius
+        ):
+            logger.warning("Could not save walk radius for %s", expected_char)
+
+        queue = SkillQueue(
+            self._window,
+            steps,
+            expected_character_id=expected_char,
+            stat_limits=stat_limits,
+            walk_radius=walk_radius,
+            resource_container_id=self.selection.resources.serial,
+            output_container_id=self.selection.output.serial,
+        )
+        self._queue = queue
+        set_training(self._window, True)
+        self._window.Element("status_bar").Update(
+            f"Queue started ({len(steps)} step(s))"
+        )
+
+        def _run_queue() -> None:
+            try:
+                reason = queue.run()
+                summary = (
+                    f"Queue finished ({reason}): "
+                    f"{len(queue.completed)}/{len(steps)} completed"
+                )
+                if reason != "completed" and queue.stop_detail:
+                    summary += f" — {queue.stop_detail}"
+                self._window.Element("status_bar").Update(summary)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("Skill queue failed.")
+                self._window.Element("status_bar").Update(
+                    f"Queue failed ({type(exc).__name__})."
+                )
+            finally:
+                # Post control unlock before this thread counts as finished.
+                set_training(self._window, False)
+
+        thread = threading.Thread(target=_run_queue, daemon=True)
+        self._thread = thread
+        try:
+            thread.start()
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Could not start skill queue.")
+            self._queue = None
+            self._thread = None
+            self._window.Element("status_bar").Update(
+                f"Could not start queue ({type(exc).__name__})."
+            )
+            set_training(self._window, False)
 
     def _on_close(self) -> None:
         self.selection.close()
-        if self._is_running():
-            self._thread.terminate("window_closed")
+        queue = self._queue
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            if queue is not None:
+                queue.terminate("window_closed")
+            elif hasattr(thread, "terminate"):
+                thread.terminate("window_closed")
 
     def _update_requirements(self, skill: str, value: float) -> None:
         rows = training_plan(skill)

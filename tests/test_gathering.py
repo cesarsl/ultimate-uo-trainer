@@ -34,12 +34,14 @@ class LumberjackingTests(TrainerTestCase):
             )
         self._patch("packages.client.movement.GetDirection", lambda _serial: 2)
         client.GetStaticTilesArray.return_value = [TREE]
-        self._patch("packages.gathering.localized_text", lambda _cliloc: "")
+        self._patch("packages.gathering.walker.localized_text", lambda _cliloc: "")
         self._patch("packages.client.character.weight", lambda: 0)
         self._patch("packages.client.character.max_weight", lambda: 400)
         self._patch("packages.client.inventory.find_ids", lambda *a, **k: [])
         # The axe in use is already in hand unless a test says otherwise.
-        self._patch("packages.gathering.equipped", lambda _t: self.trainer._tool_id)
+        self._patch(
+            "packages.gathering.tools.equipped", lambda _t: self.trainer._tool_id
+        )
         self._backpack({})
 
     def _patch(self, target, new):
@@ -68,11 +70,16 @@ class LumberjackingTests(TrainerTestCase):
             )
 
         self._patch("packages.client.inventory.stacks", list_stacks)
-        self._patch("packages.gathering.GetColor", lambda s: hues.get(s, 0))
-        self._patch("packages.gathering.GetType", lambda s: stacks[s][0])
+        self._patch("packages.gathering.haul.GetColor", lambda s: hues.get(s, 0))
+        self._patch(
+            "packages.gathering.lumberjacking.GetColor", lambda s: hues.get(s, 0)
+        )
+        self._patch(
+            "packages.gathering.lumberjacking.GetType", lambda s: stacks[s][0]
+        )
 
     def _chop_with(self, *lines):
-        journal = "packages.gathering.journal"
+        journal = "packages.gathering.walker.journal"
         self._patch(f"{journal}.high_index", lambda: 1)
         self._patch(f"{journal}.lines_since", lambda _index: lines)
         self.trainer.perform_skill()
@@ -80,7 +87,7 @@ class LumberjackingTests(TrainerTestCase):
     def test_bank_key_and_expiry(self):
         """A depleted bank covers its whole cell and returns after 30 minutes."""
         clock = [1000.0]
-        self._patch("packages.gathering.monotonic", lambda: clock[0])
+        self._patch("packages.gathering.walker.monotonic", lambda: clock[0])
         self.stealth_mock.GetStaticTilesArray.return_value = [
             TREE,
             (0x0CCD, 102, 199, 0),
@@ -98,7 +105,7 @@ class LumberjackingTests(TrainerTestCase):
     def _timed_chops(self, *chops):
         """Chop at each ``(time, line, ...)`` and return the bank's rest."""
         clock = [0.0]
-        self._patch("packages.gathering.monotonic", lambda: clock[0])
+        self._patch("packages.gathering.walker.monotonic", lambda: clock[0])
         for clock[0], *lines in chops:
             self.trainer._tool_id = 0x88888
             self.trainer._pack_full = False  # Chop again instead of unloading.
@@ -155,7 +162,7 @@ class LumberjackingTests(TrainerTestCase):
 
     def test_tree_changes_and_depletion_are_logged(self):
         """The log shows each new tree once and its yield when it runs out."""
-        log = self._patch("packages.gathering.log_event", MagicMock())
+        log = self._patch("packages.gathering.walker.log_event", MagicMock())
         for _ in range(2):
             self._chop_with("You put some logs into your backpack.")
         self._chop_with("There's not enough wood here to harvest.")
@@ -207,8 +214,8 @@ class LumberjackingTests(TrainerTestCase):
     def test_missing_tool_is_replaced(self):
         """A remembered tool that is gone is looked up again."""
         del self.trainer._ensure_tool
-        self._patch("packages.gathering.equipped", lambda _types: 0)
-        self._patch("packages.gathering.find_first", lambda _types: 0x222)
+        self._patch("packages.gathering.tools.equipped", lambda _types: 0)
+        self._patch("packages.gathering.tools.find_first", lambda _types: 0x222)
         self._patch("packages.client.inventory.find_ids", lambda *a, **k: [])
         self.trainer._tool_id = 0x111
         self.assertEqual(self.trainer._ensure_tool(), 0x222)
@@ -223,10 +230,10 @@ class LumberjackingTests(TrainerTestCase):
         self.spares, held, moves = list(spares), [], []
         hand = []
         self._patch(
-            "packages.gathering.equipped",
+            "packages.gathering.tools.equipped",
             lambda _types: hand[0] if hand and hand[0] in held else 0,
         )
-        self._patch("packages.gathering.ObjAtLayer", lambda _layer: 0)
+        self._patch("packages.gathering.tools.ObjAtLayer", lambda _layer: 0)
         self.stealth_mock.Equip.side_effect = lambda _layer, serial: (
             hand.clear() or hand.append(serial) or True
         )
@@ -244,7 +251,7 @@ class LumberjackingTests(TrainerTestCase):
                 held.append(serial)
             return arrives
 
-        self._patch("packages.gathering.find_first", find)
+        self._patch("packages.gathering.tools.find_first", find)
         self._patch(
             "packages.client.inventory.find_ids", lambda *a, **k: list(held)
         )
@@ -261,7 +268,7 @@ class LumberjackingTests(TrainerTestCase):
     def test_spare_tool_is_taken_and_harvesting_resumes(self):
         """A broken tool is replaced from the output container, which is opened."""
         _, moves = self._without_tool((0x222, 0x333))
-        log = self._patch("packages.gathering.log_event", MagicMock())
+        log = self._patch("packages.gathering.tools.log_event", MagicMock())
         self.trainer.perform_skill()
         self.assertEqual(moves, [(0x222, 0xAAAA)])
         self.assertEqual(self._used(), [0x500])
@@ -295,7 +302,7 @@ class LumberjackingTests(TrainerTestCase):
                 _, moves = self._without_tool()
                 self.trainer._container_position = position
                 for name in ("GetX", "GetY"):
-                    self._patch(f"packages.gathering.{name}", lambda _serial: 0)
+                    self._patch(f"packages.gathering.haul.{name}", lambda _serial: 0)
                 self.stealth_mock.GetPathArray3D.reset_mock()
                 self._ticks()
                 self.assertEqual(
@@ -361,9 +368,11 @@ class LumberjackingTests(TrainerTestCase):
         self.trainer._stop_event.wait = lambda _s: False
         hands = dict(zip((1, 2), items))
         order, parents = [], {}
-        self._patch("packages.gathering.ObjAtLayer", lambda layer: hands.get(layer, 0))
         self._patch(
-            "packages.gathering.equipped",
+            "packages.gathering.tools.ObjAtLayer", lambda layer: hands.get(layer, 0)
+        )
+        self._patch(
+            "packages.gathering.tools.equipped",
             lambda _types: next((s for s in hands.values() if s == 0x88888), 0),
         )
         self._patch("packages.client.inventory.GetParent", lambda s: parents.get(s, 0))
@@ -393,7 +402,7 @@ class LumberjackingTests(TrainerTestCase):
     def test_backpack_axe_is_equipped_before_chopping(self):
         """The axe goes into the hand, and the event says so."""
         _, order = self._hands()
-        log = self._patch("packages.gathering.log_event", MagicMock())
+        log = self._patch("packages.gathering.tools.log_event", MagicMock())
         self.trainer.perform_skill()
         self.assertEqual(order, [("equip", 0x88888), ("use", 0x88888)])
         self.assertEqual(log.call_args_list[0].args[0], "gather.tool_equipped")
@@ -424,7 +433,7 @@ class LumberjackingTests(TrainerTestCase):
     def test_failed_equip_waits_warns_once_and_recovers(self):
         """No chop or repeated request until a retry is due or the axe is held."""
         clock = [1000.0]
-        self._patch("packages.gathering.monotonic", lambda: clock[0])
+        self._patch("packages.gathering.tools.monotonic", lambda: clock[0])
         hands, order = self._hands(equips=False)
         with self.assertLogs("stealth_scripts.uuot", "WARNING") as logs:
             self._ticks()
@@ -440,7 +449,7 @@ class LumberjackingTests(TrainerTestCase):
 
     def test_held_axe_is_preferred(self):
         """An axe the player holds replaces the remembered backpack one."""
-        self._patch("packages.gathering.equipped", lambda _types: 0x999)
+        self._patch("packages.gathering.tools.equipped", lambda _types: 0x999)
         self.trainer.perform_skill()
         self.assertEqual(self._used(), [0x999])
         self.stealth_mock.Equip.assert_not_called()
@@ -585,7 +594,7 @@ class LumberjackingTests(TrainerTestCase):
 
     def _prepare_unload(self, stacks, hues=None, skill=50.0):
         self._backpack(stacks, hues)
-        self._patch("packages.client.character.skill_value", lambda _name: skill)
+        self._patch("packages.client.character.effective_skill", lambda _name: skill)
         self.trainer._record_start()
         self.trainer._pack_full = True
         self.trainer._output_container_id = 0x500
@@ -635,7 +644,8 @@ class LumberjackingTests(TrainerTestCase):
     def test_starting_boards_removed_mid_session_free_later_boards(self):
         """Boards gathered after the starting ones were taken out are surplus."""
         self._patch(
-            "packages.gathering.monotonic", MagicMock(side_effect=itertools.count(1e3))
+            "packages.gathering.haul.monotonic",
+            MagicMock(side_effect=itertools.count(1e3)),
         )
         self._backpack({1: (BOARD, 170)})
         self.trainer.perform_skill()
@@ -715,9 +725,12 @@ class GatherCountTests(TrainerTestCase):
         super().setUp()
         self.pack = {}  # serial: (graphic, quantity)
         self.lines = []
-        clock = patch("packages.gathering.monotonic", return_value=1000.0)
+        clock = patch("packages.gathering.walker.monotonic", return_value=1000.0)
         self.clock = clock.start()
         self.addCleanup(clock.stop)
+        haul_clock = patch("packages.gathering.haul.monotonic", new=self.clock)
+        haul_clock.start()
+        self.addCleanup(haul_clock.stop)
 
     def _trainer(self, name):
         from packages.client.inventory import Stack
@@ -733,12 +746,12 @@ class GatherCountTests(TrainerTestCase):
         trainer._home = (100, 200, 0)
         trainer._stand = (100, 200, 0)
         for target, new in (
-            ("packages.gathering.localized_text", lambda _cliloc: ""),
-            ("packages.gathering.journal.high_index", lambda: 1),
-            ("packages.gathering.journal.lines_since", lambda _i: self.lines),
+            ("packages.gathering.walker.localized_text", lambda _cliloc: ""),
+            ("packages.gathering.walker.journal.high_index", lambda: 1),
+            ("packages.gathering.walker.journal.lines_since", lambda _i: self.lines),
             ("packages.client.movement.distance", lambda *_a: 1),
             ("packages.client.movement.position", lambda: (100, 200, 0)),
-            ("packages.gathering.GetColor", lambda _serial: 0),
+            ("packages.gathering.haul.GetColor", lambda _serial: 0),
             (
                 "packages.client.inventory.stacks",
                 lambda _container, graphics: [
@@ -917,9 +930,9 @@ class GatherCountTests(TrainerTestCase):
         trainer._tool_id = 0
         self.pack = {1: (LOG, 10)}
         with (
-            patch("packages.gathering.equipped", return_value=0),
-            patch("packages.gathering.IsContainer", return_value=True),
-            patch("packages.gathering.movement.distance", return_value=1),
+            patch("packages.gathering.tools.equipped", return_value=0),
+            patch("packages.gathering.haul.IsContainer", return_value=True),
+            patch("packages.gathering.haul.movement.distance", return_value=1),
             patch(
                 "packages.client.inventory.move_stack", MagicMock(return_value=True)
             ) as move,
@@ -959,7 +972,10 @@ class GatherCountTests(TrainerTestCase):
                 trainer._last_report = -trainer._PROGRESS_SECONDS
                 trainer.perform_skill = trainer.terminate
                 trainer._finish_session = lambda: None
-                with patch("packages.base.log_event", record):
+                with (
+                    patch("packages.base.progress.log_event", record),
+                    patch("packages.base.trainer.log_event", record),
+                ):
                     trainer._update_stats()
                     self.assertEqual(records["session.progress"]["gather_attempts"], 1)
                     trainer.run()

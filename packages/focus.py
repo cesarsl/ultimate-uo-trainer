@@ -12,5 +12,5 @@ class Focus(BaseSkillTrainer):
 
     def perform_skill(self) -> None:
         """Report when Focus, which gains only while regenerating, is idle."""
-        if character.stamina_full() and character.mana() >= character.max_mana():
+        if character.stamina_full() and character.mana_full():
             self._skip("spend stamina or mana; no gains while both are full")
