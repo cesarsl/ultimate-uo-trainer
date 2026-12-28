@@ -123,7 +123,7 @@ least 120.
 
 ## Repeating the audit
 
-After changing plans, [regenerate the catalogs](../README.md#servuo-trainer-data-and-cliloc-extraction)
+After changing plans, [regenerate the catalogs](development.md#servuo-trainer-data-and-cliloc-extraction)
 from the pinned checkout. Then run either command from the repository root.
 
 ```bash
