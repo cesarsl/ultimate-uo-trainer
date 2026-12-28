@@ -12,6 +12,7 @@ your progress live.
 - **Shows your pace:** see session gain, estimated gain per hour and time to cap.
 - **Handles supplies:** crafting skills refill materials and store finished items.
 - **Gathers by itself:** Lumberjacking, Mining and Fishing walk, work and unload.
+- **Sells what you make:** pick plain items and sell them to a nearby vendor.
 - **Runs unattended:** queue several skills and set limits for STR, DEX and INT.
 
 ## Quick start
@@ -45,6 +46,23 @@ its target or cap.
 Click **History** to see the gain, rate, duration and stop reason of your last 50 sessions.
 
 ![Session History window with example Magery, Hiding, Mining, Tailoring and other sessions](assets/img/history.png)
+
+### Selling items
+
+Stand within 8 tiles of a vendor, stop training and click **Sell**. The window
+lists your backpack and your **Pick Output** container, grouped by item and hue.
+Tick the rows to sell, choose the vendor and click **Sell**. **Stop** ends the
+sale before the next step and returns unsold items to the container.
+
+![Sell Items window with daggers and leather gloves ticked, and rows kept for blessed, magic and in-use items](assets/img/sell.png)
+
+- **A ticked row sells in full**, including items inside bags in your backpack.
+- **Only plain items can be ticked.** If any item in a row is blessed, insured,
+  magic, renamed or a tool in use, the whole row is kept.
+- **Stealth's own sell rules also run.** The trainer can't see AutoSell rules
+  you set elsewhere, so clear them first. Selling an item here also removes your
+  rule for that item and hue.
+- **Gold has weight.** If your backpack gets too heavy, bank the gold and sell the rest.
 
 ### Targets
 
@@ -134,6 +152,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 ## Changelog
+
+### Unreleased
+
+- Sell plain items from your backpack and output container to a nearby vendor.
 
 ### 1.0.0
 

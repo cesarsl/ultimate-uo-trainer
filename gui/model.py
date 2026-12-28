@@ -178,6 +178,16 @@ class TrainerWindow:
         """Bind a callback for the session History button."""
         self._view.widgets["history"].configure(command=callback)
 
+    def bind_sell(self, callback: Callable[[], None]) -> None:
+        """Bind a callback for the Sell button."""
+        self._view.widgets["sell"].configure(command=callback)
+
+    def open_sell_window(self, character_id: str, container: int):
+        """Open the modal selling window and return it."""
+        from gui.sell import SellWindow
+
+        return SellWindow(self.root, character_id, container)
+
     def prompt_queue_steps(self, skill_names: list[str], initial_steps=None):
         """Open the modal skill-queue builder dialog."""
         from gui.queue_dialog import prompt_queue_steps

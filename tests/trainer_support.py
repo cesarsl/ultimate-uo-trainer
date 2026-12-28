@@ -119,6 +119,12 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.ClientTargetResponse = MagicMock(return_value={"ID": 0xCAFE})
     stealth_mock.HighJournal = MagicMock(return_value=0)
     stealth_mock.Journal = MagicMock(return_value="")
+    stealth_mock.AutoSell = MagicMock()
+    stealth_mock.ClearContextMenu = MagicMock()
+    stealth_mock.GetContextMenuRec = MagicMock(return_value=None)
+    stealth_mock.GetTooltip = MagicMock(return_value="")
+    stealth_mock.RequestContextMenu = MagicMock()
+    stealth_mock.SetContextMenuHook = MagicMock()
     sys.modules["stealth"] = stealth_mock
     return stealth_mock
 
@@ -147,6 +153,7 @@ def _make_mock_window():
             "toggle",
             "queue",
             "history",
+            "sell",
             "pick_target",
             "resource_container",
             "bank_resources",

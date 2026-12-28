@@ -38,6 +38,7 @@ class UltimateUOTrainer:
         self._window.Element("status_bar").Update("Ready")
         self._thread = None
         self._queue = None
+        self._sell_window = None
         self._last_queue_steps = []
         self.selection = ClientSelection(
             self._window, self._is_running, self._settings, self._update_character
@@ -49,6 +50,7 @@ class UltimateUOTrainer:
         self._window.bind_toggle(self._on_toggle)
         self._window.bind_queue(self._on_queue)
         self._window.bind_history(self._on_history)
+        self._window.bind_sell(self._on_sell)
         self._window.bind_close(self._on_close)
 
         last_skill = self._settings.last_skill()
@@ -176,6 +178,10 @@ class UltimateUOTrainer:
         # Give the daemon worker time to write session.end after Tk closes.
         if self._is_running():
             self._thread.join(timeout=2.0)
+        selling = self._sell_window.worker if self._sell_window is not None else None
+        if selling is not None:
+            # The worker must remove its sell rule from Stealth.
+            selling.join(timeout=3.0)
 
     def _on_skill_selected(self, choice: str) -> None:
         self._settings.save_last_skill(choice)
@@ -289,6 +295,24 @@ class UltimateUOTrainer:
     def _on_history(self) -> None:
         show_history_window(self._window.root)
 
+    def _on_sell(self) -> None:
+        if self._is_running() or self.selection.pending:
+            self._window.Element("status_bar").Update(
+                "Stop the trainer and finish any selection before selling."
+            )
+            return
+        self.selection.sync_character(self._window.get_skill_choice())
+        if not self.selection.character_id:
+            self._window.Element("status_bar").Update(
+                "Connect to a character before selling."
+            )
+            return
+        output = self.selection.output
+        output.resolve()
+        self._sell_window = self._window.open_sell_window(
+            self.selection.character_id, output.serial
+        )
+
     def _on_queue(self) -> None:
         if self._is_running():
             self._window.Element("status_bar").Update(
@@ -386,6 +410,8 @@ class UltimateUOTrainer:
 
     def _on_close(self) -> None:
         self.selection.close()
+        if self._sell_window is not None:
+            self._sell_window.abandon()
         queue = self._queue
         thread = self._thread
         if thread is not None and thread.is_alive():
