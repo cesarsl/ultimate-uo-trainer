@@ -21,6 +21,9 @@ class Provocation(InstrumentMixin, TargetedMobileTrainer):
     _REFUSALS = (
         (501589, "You can't incite that!"),
         (501590, "They are too loyal to their master to be provoked."),
+        # The only replies when the second creature cannot be attacked.
+        (1001018, "You cannot perform negative acts on your target."),
+        (0, "cannot be harmed."),
     )
     # ServUO does not say which creature of the pair caused these.
     _RETRY_LATER = (

@@ -3,7 +3,7 @@
 from stealth import CancelTarget, Self, UseObject
 
 from packages.base import TargetedMobileTrainer
-from packages.client import inventory
+from packages.client import inventory, journal
 
 
 class Herding(TargetedMobileTrainer):
@@ -16,6 +16,11 @@ class Herding(TargetedMobileTrainer):
         (502468, "That is not a herdable animal."),
         (502471, "That wasn't even challenging."),
     )
+    _ACCEPTED = ((502475, "Click where you wish the animal to go."),)
+    # Also sent when an accepted animal fails the skill check.
+    _NOT_PERSUADED = (
+        (502472, "You don't seem to be able to persuade that to move."),
+    )
 
     def __init__(self, window) -> None:
         super().__init__(window, skill_name="Herding", wait_time=1.5)
@@ -23,6 +28,16 @@ class Herding(TargetedMobileTrainer):
     def _find_crook(self) -> int:
         crook = (self._CROOK_TYPE,)
         return inventory.equipped(crook) or inventory.find_type(self._CROOK_TYPE)
+
+    def _review_attempt(self) -> tuple:
+        """Pass over players, which are refused before any skill check."""
+        attempt = self._attempt
+        lines = super()._review_attempt()
+        if attempt and not journal.first_match(lines, self._ACCEPTED):
+            reply = journal.first_match(lines, self._NOT_PERSUADED)
+            if reply:
+                self._pass_over(attempt[0][0], reply, self._REFUSAL_SECONDS)
+        return lines
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
