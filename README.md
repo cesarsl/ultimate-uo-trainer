@@ -153,9 +153,12 @@ python3 -m unittest discover -s tests -v
 
 ## Changelog
 
-### Unreleased
+### 1.1.0
 
-- Sell plain items from your backpack and output container to a nearby vendor.
+- Sell plain items from your backpack and output container to a nearby vendor, keeping blessed, insured, magic, renamed and in-use items safe.
+- Resolve saved containers and refresh the active skill panel during multi-skill queues, and record completed steps if a final deposit fails.
+- Re-check Imbuing unravel bags right before confirming, and continue Lumberjacking without an output container when cutting logs frees backpack space.
+- Harden Parrying shield detection, spell fizzle cooldowns, session history loading, crafting recovery and Fishing water scans.
 
 ### 1.0.0
 

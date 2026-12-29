@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-TITLE: str = "Ultimate UO Trainer v1.0"
+TITLE: str = "Ultimate UO Trainer v1.1"
 CHOOSE_SKILL = "Choose a skill..."
 SIZE: tuple[int, int] = (960, 600)
 MIN_SIZE: tuple[int, int] = (840, 600)
