@@ -113,6 +113,15 @@ class TrainerWidgets:
         queue.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
         self.widgets["queue"] = queue
         Tooltip(queue, "Run several skills in sequence (e.g. Hiding:30, Stealth:100).")
+        sell = ttk.Button(
+            selector_frame,
+            text="Sell",
+            width=-1,
+            style="Secondary.TButton",
+        )
+        sell.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
+        self.widgets["sell"] = sell
+        Tooltip(sell, "Choose crafted items to sell to a nearby vendor.")
 
     def _build_instructions(self, middle) -> None:
         req_frame = ttk.LabelFrame(middle, text="Setup", padding=12)

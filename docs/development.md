@@ -18,6 +18,13 @@ and `gui/training_plan.py` for bracket display. Trainer threads use
 only the Tk event loop updates widgets. Run `python3 -m unittest tests.test_gui`
 to check these interactions without opening a window.
 
+`gui/sell.py` is the Sell window and `packages/selling.py` does the work on its
+own thread. Stealth's `AutoSell` matches type and hue, never a serial, so one
+item worth keeping blocks its whole group. Each batch stays under 100 stacks
+because ServUO silently drops larger sales. `ClearShopList()` does not remove
+sell rules; only a zero quantity does, so every batch ends with one. A sale
+counts only when the items leave the backpack and gold arrives.
+
 ## Client operations and diagnostics
 
 `packages/client/inventory.py` handles item searches, equipped tools, stack
