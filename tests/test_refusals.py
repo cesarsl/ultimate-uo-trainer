@@ -457,7 +457,8 @@ class TrainerRefusalTests(RefusalCase):
         """Attack only when the held items can raise the trained skill."""
         from packages import combat
 
-        sword, bow, best, shield = (1061172,), (1061175,), (1061172, 1060400), (1,)
+        sword, bow, best = (1061172,), (1061175,), (1061172, 1060400)
+        shield, torch = (1060448,), (1042886,)
         for cls, tooltips, attacks in (
             (combat.Swordsmanship, [sword], True),
             (combat.Swordsmanship, [bow], False),
@@ -469,6 +470,7 @@ class TrainerRefusalTests(RefusalCase):
             (combat.Wrestling, [shield], True),
             (combat.Wrestling, [sword], False),
             (combat.Parrying, [sword, shield], True),
+            (combat.Parrying, [sword, torch], False),
             (combat.Parrying, [], False),
             (combat.Tactics, [], True),
         ):

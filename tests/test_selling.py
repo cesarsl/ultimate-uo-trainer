@@ -487,3 +487,52 @@ class SellButtonTests(TrainerTestCase):
         self.assertEqual(
             sale_summary(sale), "Sold 1 item for 10 gold. Ended early: stopped."
         )
+
+    def test_disconnect_during_sell_group_records_group_reason(self):
+        """A disconnect mid-group records a reason on that group's result."""
+        from packages.selling import ItemGroup, Sale, Vendor
+
+        group = ItemGroup(DAGGER, 0, "Dagger", 2, 0)
+        sale = Sale(
+            [group],
+            Vendor(VENDOR, "Lars", 2),
+            0,
+            character_id="TestShard:99999",
+        )
+        with patch.object(
+            sale, "_load", side_effect=ConnectionError("dropped")
+        ), patch("packages.selling.reveal_backpack"):
+            sale.run()
+        self.assertEqual(sale.reason, "Stealth disconnected")
+        self.assertEqual(len(sale.results), 1)
+        self.assertEqual(sale.results[0].reason, "Stealth disconnected")
+
+    def test_sell_window_refresh_clears_notes_and_preserves_kept_reason(self):
+        """Manual Refresh clears old notes, and Kept reasons are never masked."""
+        from gui.sell import SellWindow
+        from packages.selling import ItemGroup
+
+        win = SellWindow.__new__(SellWindow)
+        win.worker = None
+        win._notes = {f"{DAGGER}:0": "Not sold: refused by the vendor"}
+        win._status = MagicMock()
+        win._start = MagicMock()
+        win._scan = MagicMock()
+        win._refresh()
+        self.assertEqual(win._notes, {})
+
+        # Even if a note exists during auto-refresh, Kept: <problem> wins.
+        win._notes = {f"{DAGGER}:0": "Not sold: refused by the vendor"}
+        win._vendors = []
+        win._groups = {}
+        win._ticked = set()
+        win._summary = ""
+        win._vendor = MagicMock()
+        win._vendor.current.return_value = -1
+        win._tree = MagicMock()
+        win._tree.get_children.return_value = ()
+        win._sync = MagicMock()
+        kept = ItemGroup(DAGGER, 0, "Dagger", 1, 0, "blessed")
+        win._show_scan([kept], [], "")
+        inserted = win._tree.insert.call_args.kwargs["values"]
+        self.assertEqual(inserted[-1], "Kept: blessed")

@@ -34,21 +34,37 @@ _FAILURES = {
     1062944: "You must have a weapon or a shield equipped",
 }
 
+_FIZZLES = {
+    502632: "The spell fizzles.",
+    500641: "Your concentration is disturbed, thus ruining thy spell.",
+    502644: "You have not yet recovered from casting a spell.",
+    1063168: "You fail to use the ability.",
+}
+
 _ARMED_SPELLS = {"Curse Weapon", "Counter Attack", "Evasion", "Focus Attack"}
 
 
-def rejection_since(index: int | None) -> str:
-    """Detect permanent spell rejections without treating a fizzle as a stop."""
+def _match_messages(index: int | None, messages: dict[int, str]) -> str:
     lines = journal.lines_since(index)
     if lines:
         text = " ".join(lines).casefold()
-        for code, fallback in _FAILURES.items():
+        for code, fallback in messages.items():
             localized = gumps.localized_text(code)
             if fallback.casefold() in text or (
                 localized and localized.casefold() in text
             ):
                 return fallback
     return ""
+
+
+def rejection_since(index: int | None) -> str:
+    """Detect permanent spell rejections without treating a fizzle as a stop."""
+    return _match_messages(index, _FAILURES)
+
+
+def fizzled_since(index: int | None) -> bool:
+    """Report whether the last cast fizzled or failed before taking effect."""
+    return bool(_match_messages(index, _FIZZLES))
 
 
 def needs_weapon(spell: SpellBracket) -> bool:

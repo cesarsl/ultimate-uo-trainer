@@ -16,6 +16,7 @@ BAG_TYPE = 0x0E76
 UNRAVEL_BATCH = 20
 UNRAVEL_MIN_BATCH = 5
 UNRAVEL_MISS_LIMIT = 8
+UNRAVEL_EMPTY_LIMIT = 20
 # ServUO checks low-weight items from 0 to 45, so they cannot raise skill above.
 UNRAVEL_GAIN_LIMIT = 45.0
 BAG_RETRY_SECONDS = 60
@@ -111,6 +112,7 @@ class BulkUnravel:
         super().__init__(window)
         self._unravel_bag = 0
         self._unravel_misses = 0
+        self._unravel_empty = 0
         self._bag_hint_shown = False
         self._next_bag_check = 0.0
         self._leftovers_checked = False
@@ -118,8 +120,12 @@ class BulkUnravel:
         self._used_items = set()
 
     def _bag_is_safe(self, bag: int) -> bool:
-        """Unravel destroys contents, so every item must be a known supply."""
+        """Unravel destroys contents, so every item must be visible and plain."""
         contents = inventory.find_ids(bag)
+        lines = tooltip(bag)
+        counts = [lines[code] for code in _CONTENTS if lines.get(code)]
+        if not counts or str(counts[0][0]).strip() != str(len(contents)):
+            return False
         return all(
             inventory.matches(item, DAGGER_TYPES) and is_unravel_supply(item)
             for item in contents
@@ -140,11 +146,6 @@ class BulkUnravel:
             UseObject(bag)
             if self._stop_event.wait(0.5) or not self._can_act():
                 return 0
-            lines = tooltip(bag)
-            counts = [lines[code] for code in _CONTENTS if lines.get(code)]
-            visible = len(inventory.find_ids(bag))
-            if not counts or str(counts[0][0]).strip() != str(visible):
-                continue
             if self._bag_is_safe(bag):
                 self._unravel_bag = bag
                 return bag
@@ -187,6 +188,7 @@ class BulkUnravel:
         if (
             self._effective >= UNRAVEL_GAIN_LIMIT
             or self._unravel_misses >= UNRAVEL_MISS_LIMIT
+            or self._unravel_empty >= UNRAVEL_EMPTY_LIMIT
             or monotonic() < self._next_bag_check
         ):
             return False
@@ -234,6 +236,7 @@ class BulkUnravel:
             removed = before - len(inventory.find_ids(bag))
             # Every check can fail in an accepted pass, so that is not a miss.
             self._unravel_misses = 0
+            self._unravel_empty = 0 if removed else self._unravel_empty + 1
             log_event(
                 "imbuing.unravel",
                 "%s: unraveled %d of %d daggers",
@@ -243,6 +246,14 @@ class BulkUnravel:
                 removed=removed,
                 checked=before,
             )
+            if self._unravel_empty >= UNRAVEL_EMPTY_LIMIT:
+                log_event(
+                    "imbuing.unravel_disabled",
+                    "%s: Unravel removed no daggers in %d passes; continuing",
+                    self._skill,
+                    self._unravel_empty,
+                    level=logging.WARNING,
+                )
         if self._unravel_misses >= UNRAVEL_MISS_LIMIT:
             log_event(
                 "imbuing.unravel_disabled",
@@ -278,6 +289,10 @@ class BulkUnravel:
             ):
                 break
         else:
+            return False
+        # Re-check right before confirming: ServUO copied the bag on target.
+        if not self._bag_is_safe(bag):
+            gumps.click(index, 0, self._stop_event)
             return False
         if not gumps.click(index, 1, self._stop_event):
             return False

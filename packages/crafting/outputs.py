@@ -274,6 +274,7 @@ class OutputTracking:
         ):
             return False
 
+        had_pending = bool(self._pending_outputs)
         if self._output_container_id or self._skill == "Tailoring":
             self._refresh_outputs(self._last_output_types)
             if self._lower_output_scans:
@@ -296,6 +297,11 @@ class OutputTracking:
             )
             return False
         if not self._pending_outputs:
+            overweight = weight_limit > 0 and character.weight() >= weight_limit
+            if had_pending and not overweight and (
+                self._backpack_item_count() < item_limit
+            ):
+                return True
             logger.warning(
                 "%s: output scan diagnostic: %s",
                 self._skill,

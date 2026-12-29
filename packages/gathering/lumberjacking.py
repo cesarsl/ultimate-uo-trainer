@@ -90,11 +90,9 @@ class Lumberjacking(WalkingGatherer):
         )
 
     def _process(self) -> bool:
-        if self._tool_id:
-            self._cut_logs()
-        return False
+        return bool(self._tool_id and self._cut_logs())
 
-    def _cut_logs(self) -> None:
+    def _cut_logs(self) -> bool:
         """Cut stacks holding gathered logs that the character is able to cut."""
         skill = max(
             character.effective_skill("Carpentry"),
@@ -102,6 +100,7 @@ class Lumberjacking(WalkingGatherer):
         )
         totals = self._gathered_quantities()
         hues = {}
+        cut = False
 
         def wanted(serial):
             """Accept only cuttable hues with more logs than at the start."""
@@ -115,6 +114,8 @@ class Lumberjacking(WalkingGatherer):
 
         def converted(serial, graphic, amount):
             """Keep starting logs in the backpack once they become boards."""
+            nonlocal cut
+            cut = True
             key = graphic, hues[serial]
             kept = min(amount, self._baseline.get(key, 0))
             if kept:
@@ -136,6 +137,7 @@ class Lumberjacking(WalkingGatherer):
             on_converted=converted,
             event="gather.logs_converted",
         )
+        return cut
 
     def _count_wood(self, graphics) -> int:
         return sum(stack.quantity for stack in inventory.stacks(Backpack(), graphics))

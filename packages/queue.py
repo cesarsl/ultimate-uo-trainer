@@ -67,6 +67,7 @@ class SkillQueue:
         walk_radius: int | None = None,
         resource_container_id: int = 0,
         output_container_id: int = 0,
+        on_step=None,
     ) -> None:
         if not steps:
             raise ValueError("At least one queue step is required.")
@@ -82,6 +83,7 @@ class SkillQueue:
         self._walk_radius = walk_radius
         self._resource_container_id = resource_container_id
         self._output_container_id = output_container_id
+        self._on_step = on_step
         self._stop_event = threading.Event()
         self._active = None
         self._lock = threading.Lock()
@@ -186,6 +188,8 @@ class SkillQueue:
                     index=index,
                     total=len(self._steps),
                 )
+                if self._on_step is not None:
+                    self._on_step(step.skill, stats.current)
                 try:
                     trainer.run()
                 finally:
@@ -195,6 +199,8 @@ class SkillQueue:
                 if step_reason in _COMPLETED_REASONS:
                     self.completed.append(step)
                     continue
+                if getattr(trainer, "_goal_reached", False):
+                    self.completed.append(step)
                 final_reason = step_reason
                 detail = getattr(trainer, "_stop_detail", "") or step.skill
                 break

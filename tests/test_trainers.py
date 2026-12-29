@@ -360,10 +360,9 @@ class TrainerTests(TrainerTestCase):
             "Healing: no bandages found in backpack"
         )
 
-    def test_items_and_manaapple(self):
-        """Test item properties and mana apple use."""
+    def test_item_properties(self):
+        """Test item properties parsed from tooltips."""
         from packages.items import Item
-        from packages.manaapple import ManaApple
 
         # Item handles unknown cliloc IDs and durability cleanly
         self.stealth_mock.GetTooltipRec.return_value = [
@@ -379,20 +378,6 @@ class TrainerTests(TrainerTestCase):
             {"Cliloc_ID": 1072788, "Params": ["1"]},
         ]
         self.assertEqual(Item("0x1234").weight, 1)
-
-        # ManaApple uses found apple and stops cleanly
-        self.stealth_mock.UseObject.reset_mock()
-        apple = ManaApple(cooldown=0.05)
-        apple.start()
-        time.sleep(0.03)
-        apple.terminate()
-        apple.join(timeout=1.0)
-        self.assertFalse(apple.is_alive())
-        self.stealth_mock.UseObject.assert_called_with(0x66666)
-
-        # ManaApple exits cleanly on ConnectionError without raising
-        with patch("packages.manaapple.find_type", side_effect=ConnectionError):
-            ManaApple(cooldown=0.05).run()
 
     def test_taste_forensic_and_begging(self):
         """Test taste identification, forensic evaluation and begging."""

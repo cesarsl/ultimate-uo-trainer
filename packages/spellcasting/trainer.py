@@ -18,7 +18,7 @@ from packages.base import BaseSkillTrainer
 from packages.client import character, inventory, journal
 from packages.servuo_data import SpellBracket, servuo_spell_plan
 
-from .requirements import blocked_reason, needs_weapon, rejection_since
+from .requirements import blocked_reason, fizzled_since, needs_weapon, rejection_since
 
 # ServUO calls this spell Air Elemental. Stealth's Spell enum uses SummonAirElemental.
 _CAST_NAMES = {"Air Elemental": "Summon Air Elemental"}
@@ -82,6 +82,9 @@ class SpellCasterTrainer(BaseSkillTrainer):
             if rejection:
                 self._stop_spell(f"{previous} — {rejection}")
                 return
+            if fizzled_since(index):
+                self._ready_at.pop(previous, None)
+                self._summon_until.pop(previous, None)
         spell = self._select_spell()
         if spell is None:
             self._stop_spell(

@@ -360,6 +360,14 @@ class UltimateUOTrainer:
             expected_char, walk_radius
         ):
             logger.warning("Could not save walk radius for %s", expected_char)
+        if not self.selection.resolve_for_queue(steps):
+            return
+
+        active_skill = [choice]
+
+        def _on_step(skill: str, current: float) -> None:
+            active_skill[0] = skill
+            self._show_queued_skill(skill, current)
 
         queue = SkillQueue(
             self._window,
@@ -369,6 +377,7 @@ class UltimateUOTrainer:
             walk_radius=walk_radius,
             resource_container_id=self.selection.resources.serial,
             output_container_id=self.selection.output.serial,
+            on_step=_on_step,
         )
         self._queue = queue
         set_training(self._window, True)
@@ -393,7 +402,11 @@ class UltimateUOTrainer:
                 )
             finally:
                 # Post control unlock before this thread counts as finished.
-                set_training(self._window, False)
+                set_training(
+                    self._window,
+                    False,
+                    can_start=active_skill[0] in SKILL_TRAINERS,
+                )
 
         thread = threading.Thread(target=_run_queue, daemon=True)
         self._thread = thread
@@ -406,7 +419,16 @@ class UltimateUOTrainer:
             self._window.Element("status_bar").Update(
                 f"Could not start queue ({type(exc).__name__})."
             )
-            set_training(self._window, False)
+            set_training(self._window, False, can_start=choice in SKILL_TRAINERS)
+
+    def _show_queued_skill(self, skill: str, current: float) -> None:
+        """Display the active queued skill without unlocking controls."""
+        self._reset_session_display()
+        self._window.Element("skill_combo").Update(skill)
+        self._update_requirements(skill, current)
+        self._window.Element("skill_flag").Update(
+            filename=self._skills_info[skill.casefold()].get("flag")
+        )
 
     def _on_close(self) -> None:
         self.selection.close()

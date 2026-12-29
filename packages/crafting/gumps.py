@@ -154,15 +154,20 @@ class CraftGump:
     def _matches(self, text, entries):
         if not text:
             return False
-        if entries not in self._messages:
+        messages = self._messages.get(entries)
+        if messages is None:
             messages = set()
+            complete = True
             for cliloc_id, fallback in entries:
                 messages.add(self._normalize_message(fallback))
                 localized = gumps.localized_text(cliloc_id)
                 if localized:
                     messages.add(self._normalize_message(localized))
-            self._messages[entries] = messages
-        return any(message and message in text for message in self._messages[entries])
+                else:
+                    complete = False
+            if complete:
+                self._messages[entries] = messages
+        return any(message and message in text for message in messages)
 
     def has_resource_shortage(self, gump_text: str) -> bool:
         """Check normalized gump text for a missing-resource notice."""

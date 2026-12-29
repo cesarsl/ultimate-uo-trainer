@@ -954,3 +954,38 @@ class UnravelTests(TrainerTestCase):
         self.assertTrue(self.trainer._stop_event.is_set())
         self.assertEqual(self._buttons(), [])
         self.assertIn("120.0", self.trainer._stop_detail)
+
+    def test_cancels_unravel_if_unsafe_item_added_before_confirm(self):
+        """Cancel the confirm gump if an unrelated item enters the bag mid-flow."""
+
+        def _press(_index, button):
+            if button == 10011:
+                self.menu = "Unravel Magic Item Confirmation"
+                self.parents[99] = self.bag
+                self.graphics[99] = 0x13B9
+                self.tooltips[99] = PLAIN
+            elif button == 0:
+                self.menu = ""
+            return True
+
+        self.stealth_mock.NumGumpButton.side_effect = _press
+        self.trainer.perform_skill()
+        self.assertEqual(self._buttons(), [10011, 0])
+        self.assertIn(99, self.parents)
+        self.assertIn(1, self.parents)
+
+    def test_disables_unravel_after_repeated_zero_removal_passes(self):
+        """Repeated accepted passes that remove nothing eventually fall back."""
+        from packages.crafting.unravel import UNRAVEL_EMPTY_LIMIT
+
+        def _press(_index, button):
+            if button == 10011:
+                self.menu = "Unravel Magic Item Confirmation"
+            elif button == 1:
+                self.menu = ""
+            return True
+
+        self.stealth_mock.NumGumpButton.side_effect = _press
+        for _ in range(UNRAVEL_EMPTY_LIMIT):
+            self.assertTrue(self.trainer._try_unravel(0, 1))
+        self.assertFalse(self.trainer._try_unravel(0, 1))

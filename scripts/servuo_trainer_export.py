@@ -7,13 +7,22 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from servuo_crafting_export import (
-    _class_item_ids,
-    _iter_calls,
-    _literal,
-    _mask_comments,
-    _matching,
-)
+try:
+    from scripts.servuo_crafting_export import (
+        _class_item_ids,
+        _iter_calls,
+        _literal,
+        _mask_comments,
+        _matching,
+    )
+except ImportError:
+    from servuo_crafting_export import (
+        _class_item_ids,
+        _iter_calls,
+        _literal,
+        _mask_comments,
+        _matching,
+    )
 
 _CLASS_PATTERN = re.compile(
     r"\bclass\s+(\w+)\s*(?:<[^>]+>)?\s*(?::\s*([^\{\n]+))?\s*\{"
@@ -555,10 +564,9 @@ def export_trainer_catalog(source_root, project_root, crafting_path):
         matches = definitions_by_name.get(key, [])
         if not matches:
             unmatched_spells.append({"skill": config["skill"], "name": config["name"]})
-            source_record = None
-        else:
-            source_record = matches[0]
-        required_mana = (source_record or {}).get("required_mana")
+            continue
+        source_record = matches[0]
+        required_mana = source_record.get("required_mana")
         if isinstance(required_mana, bool) or not isinstance(required_mana, int):
             unmatched_spells.append({"skill": config["skill"], "name": config["name"]})
             continue

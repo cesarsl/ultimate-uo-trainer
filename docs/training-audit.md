@@ -143,7 +143,7 @@ The trainers without a bracket sequence were compared with the same ServUO
 revision by reading the source. No live client was used. The fixes cover actions
 that ran but never reached a gain roll:
 
-- **Refused targets:** `packages/base.py` reads the reply to each attempt and
+- **Refused targets:** `packages/base/` reads the reply to each attempt and
   skips that target for 10 minutes, or 1 minute if the player can fix it.
   Picked targets are reported but never replaced.
 - **Range and timing:** search distances and waits now match each skill's limits,
