@@ -131,9 +131,9 @@ def _is_fixed_name(lines: dict) -> bool:
     return True
 
 
-def sale_problem(serial: int) -> str:
+def sale_problem(serial: int, lines: dict | None = None) -> str:
     """Explain why an item must be kept; empty when it is plain."""
-    lines = tooltip(serial)
+    lines = tooltip(serial) if lines is None else lines
     if not lines:
         return "unreadable"
     for cliloc, problem in (
@@ -208,9 +208,10 @@ def scan(container: int, stop_event) -> list[ItemGroup]:
                 quantity = max(1, int(GetQuantity(serial)))
                 if key[0] in (0, GOLD_TYPE):
                     continue
-                problem = sale_problem(serial)
+                lines = tooltip(serial)
+                problem = sale_problem(serial, lines)
                 name = _item_name(serial)
-                if _EXCEPTIONAL in inventory.tooltip_ids(serial):
+                if _EXCEPTIONAL in lines:
                     name += " (exceptional)"
             except ConnectionError:
                 raise

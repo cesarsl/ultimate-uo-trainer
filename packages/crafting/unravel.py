@@ -16,6 +16,7 @@ BAG_TYPE = 0x0E76
 UNRAVEL_BATCH = 20
 UNRAVEL_MIN_BATCH = 5
 UNRAVEL_MISS_LIMIT = 8
+UNRAVEL_EMPTY_LIMIT = 20
 # ServUO checks low-weight items from 0 to 45, so they cannot raise skill above.
 UNRAVEL_GAIN_LIMIT = 45.0
 BAG_RETRY_SECONDS = 60
@@ -111,6 +112,7 @@ class BulkUnravel:
         super().__init__(window)
         self._unravel_bag = 0
         self._unravel_misses = 0
+        self._unravel_empty = 0
         self._bag_hint_shown = False
         self._next_bag_check = 0.0
         self._leftovers_checked = False
@@ -186,6 +188,7 @@ class BulkUnravel:
         if (
             self._effective >= UNRAVEL_GAIN_LIMIT
             or self._unravel_misses >= UNRAVEL_MISS_LIMIT
+            or self._unravel_empty >= UNRAVEL_EMPTY_LIMIT
             or monotonic() < self._next_bag_check
         ):
             return False
@@ -233,6 +236,7 @@ class BulkUnravel:
             removed = before - len(inventory.find_ids(bag))
             # Every check can fail in an accepted pass, so that is not a miss.
             self._unravel_misses = 0
+            self._unravel_empty = 0 if removed else self._unravel_empty + 1
             log_event(
                 "imbuing.unravel",
                 "%s: unraveled %d of %d daggers",
@@ -242,6 +246,14 @@ class BulkUnravel:
                 removed=removed,
                 checked=before,
             )
+            if self._unravel_empty >= UNRAVEL_EMPTY_LIMIT:
+                log_event(
+                    "imbuing.unravel_disabled",
+                    "%s: Unravel removed no daggers in %d passes; continuing",
+                    self._skill,
+                    self._unravel_empty,
+                    level=logging.WARNING,
+                )
         if self._unravel_misses >= UNRAVEL_MISS_LIMIT:
             log_event(
                 "imbuing.unravel_disabled",

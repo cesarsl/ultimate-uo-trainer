@@ -39,7 +39,7 @@ class SpellcastingTests(TrainerTestCase):
 
     def test_magery_meditates_until_cast_is_affordable(self):
         """Low mana leaves targeting untouched; exact mana allows a cast."""
-        from packages.magery import Magery
+        from packages.spellcasting import Magery
 
         window, elements = _make_mock_window()
         trainer = Magery(window)
@@ -218,6 +218,21 @@ class SpellcastingTests(TrainerTestCase):
         trainer._effective = 70
         trainer.perform_skill()
         self.stealth_mock.Cast.assert_called_with("Counter Attack")
+
+    @patch("packages.spellcasting.trainer.monotonic")
+    def test_fizzle_clears_spell_cooldown_and_summon_wait(self, clock):
+        """A fizzled cast clears Evasion's cooldown instead of waiting 22s."""
+        from packages.spellcasting import Bushido
+
+        trainer = Bushido(_make_mock_window()[0])
+        trainer._effective = 80
+        clock.return_value = 0
+        trainer.perform_skill()
+        self.stealth_mock.HighJournal.return_value = 1
+        self.stealth_mock.Journal.return_value = "The spell fizzles."
+        clock.return_value = 4
+        trainer.perform_skill()
+        self.assertEqual(self.stealth_mock.Cast.call_count, 2)
 
     @patch("packages.spellcasting.trainer.monotonic")
     def test_renewal_waits_after_buff(self, clock):

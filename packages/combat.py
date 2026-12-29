@@ -15,6 +15,15 @@ _WEAPON_SKILLS = {
 }
 _BEST_SKILL = 1060400  # use best weapon skill
 _TWO_HANDED = 1061171
+# Armor/shield tooltip lines (BaseShield -> BaseArmor). Excludes torches/books.
+_SHIELD_CLILOCS = frozenset({
+    1060445,  # cold resist
+    1060446,  # energy resist
+    1060447,  # fire resist
+    1060448,  # physical resist
+    1060449,  # poison resist
+    1060639,  # durability
+})
 
 
 def _equipment_problem(skill: str) -> str:
@@ -28,8 +37,12 @@ def _equipment_problem(skill: str) -> str:
         return "unequip your weapon" if weapon else ""
     if skill == "Parrying":
         shield = ObjAtLayer(LhandLayer())
-        if shield and not inventory.tooltip_ids(shield) & required:
-            return ""
+        if shield:
+            shield_ids = inventory.tooltip_ids(shield)
+            if not shield_ids or (
+                not shield_ids & required and shield_ids & _SHIELD_CLILOCS
+            ):
+                return ""
         # Without a shield, ServUO checks the skill only when Bushido's parry
         # chance is the higher one, and never for ranged weapons.
         bushido = 51.42 if _TWO_HANDED in weapon else 60.0

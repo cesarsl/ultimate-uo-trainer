@@ -199,6 +199,8 @@ class SkillQueue:
                 if step_reason in _COMPLETED_REASONS:
                     self.completed.append(step)
                     continue
+                if getattr(trainer, "_goal_reached", False):
+                    self.completed.append(step)
                 final_reason = step_reason
                 detail = getattr(trainer, "_stop_detail", "") or step.skill
                 break

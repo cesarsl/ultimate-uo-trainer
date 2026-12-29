@@ -973,3 +973,19 @@ class UnravelTests(TrainerTestCase):
         self.assertEqual(self._buttons(), [10011, 0])
         self.assertIn(99, self.parents)
         self.assertIn(1, self.parents)
+
+    def test_disables_unravel_after_repeated_zero_removal_passes(self):
+        """Repeated accepted passes that remove nothing eventually fall back."""
+        from packages.crafting.unravel import UNRAVEL_EMPTY_LIMIT
+
+        def _press(_index, button):
+            if button == 10011:
+                self.menu = "Unravel Magic Item Confirmation"
+            elif button == 1:
+                self.menu = ""
+            return True
+
+        self.stealth_mock.NumGumpButton.side_effect = _press
+        for _ in range(UNRAVEL_EMPTY_LIMIT):
+            self.assertTrue(self.trainer._try_unravel(0, 1))
+        self.assertFalse(self.trainer._try_unravel(0, 1))

@@ -708,6 +708,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         )
         if feedback_text is None:
             self._submitted_at = submitted_at
+            self._last_bracket = None
             self._craft_stats.record_result("unconfirmed", output_types)
             self._last_output_types = tuple(output_types)
             self._pending_feedback = (gump_idx, journal_index, output_types, before)
@@ -761,6 +762,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         result = self._gump.outcome(feedback_text)
         self._craft_stats.record_result(result, output_types)
         if result == "unconfirmed":
+            self._last_bracket = None
             self._pending_feedback = (gump_idx, journal_index, output_types, before)
         self._craft_stats.measure_consumption()
         if result in ("success", "failed"):

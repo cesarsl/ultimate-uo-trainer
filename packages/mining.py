@@ -44,6 +44,7 @@ _OUTCOMES = (
             (501862, "you can't mine there"),
             (501863, "you can't mine that"),
             (500237, "target can not be seen"),
+            (500237, "target cannot be seen"),
         ),
     ),
     (

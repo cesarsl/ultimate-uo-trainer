@@ -47,6 +47,7 @@ _OUTCOMES = (
             (500978, "you need water to fish in"),
             (500979, "you cannot see that location"),
             (500237, "target can not be seen"),
+            (500237, "target cannot be seen"),
         ),
     ),
     (
@@ -148,9 +149,14 @@ class Fishing(WalkingGatherer):
         self._water = {}
         for spot in (*self._deep, *self._shallow):
             self._water.setdefault(spot[1:3], []).append(spot)
+        next_poll = monotonic() + self._poll_interval
         for _, place in self._places(self._home):
             if self._stop_event.is_set():
                 return
+            if monotonic() >= next_poll:
+                if not self._poll_session():
+                    return
+                next_poll = monotonic() + self._poll_interval
             self._water_in_view(place)
         in_view = set().union(*self._castable.values())
         log_event(

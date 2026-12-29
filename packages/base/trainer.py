@@ -34,7 +34,10 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
     _REFUSALS = ()  # The target will not become usable.
     _RETRY_LATER = ()  # The target may work again after a while.
     # Any target behind a wall or out of view, whatever the skill.
-    _UNSEEN = (500237, "Target cannot be seen.")
+    _UNSEEN = (
+        (500237, "Target cannot be seen."),
+        (500237, "Target can not be seen."),
+    )
     _NOTICES = ()  # The problem is the character, not the target.
     _REFUSAL_SECONDS = 600.0
     _RETRY_SECONDS = 60.0
@@ -67,6 +70,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         self._stop_event = threading.Event()
         self._stop_reason = None
         self._stop_detail = None
+        self._goal_reached = False
         self._reset_clock()
         self._initial_stats = character.attributes()
         self._last_heal_time = None
@@ -113,7 +117,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         if serials:
             for messages, seconds in (
                 (self._REFUSALS, self._REFUSAL_SECONDS),
-                ((*self._RETRY_LATER, self._UNSEEN), self._RETRY_SECONDS),
+                ((*self._RETRY_LATER, *self._UNSEEN), self._RETRY_SECONDS),
             ):
                 reply = journal.first_match(lines, messages)
                 if reply:
@@ -255,6 +259,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         if goal > 0 and self._current >= goal:
             reason = "skill_target" if goal < self._cap else "skill_cap"
             label = "target" if reason == "skill_target" else "cap"
+            self._goal_reached = True
             log_event(
                 f"session.{label}",
                 "%s reached %s (%.1f).",

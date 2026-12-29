@@ -366,3 +366,29 @@ class SkillQueueTests(TrainerTestCase):
         trainer._cap = 0.0
         self.assertTrue(trainer._can_continue())
         self.assertIsNone(trainer._stop_reason)
+
+    def test_queue_records_completed_step_when_final_deposit_fails(self):
+        """A deposit failure at cap still marks the skill done and halts the queue."""
+        from packages.hiding import Hiding
+        from packages.queue import QueueStep, SkillQueue
+
+        class _FailDepositAtCap(Hiding):
+            """Fail during _on_skill_cap after reaching the goal."""
+
+            def _on_skill_cap(self):
+                self._stop_with_status("unload", "deposit failed")
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.GetSkillCap.return_value = 100.0
+        self.stealth_mock.GetSkillValue.side_effect = [29.0, 29.0, 30.0]
+        queue = SkillQueue(
+            window,
+            [QueueStep("Hiding", 30.0), QueueStep("Stealth", 50.0)],
+            expected_character_id="TestShard:99999",
+        )
+        with patch.dict(
+            "packages.queue.SKILL_TRAINERS", {"Hiding": _FailDepositAtCap}
+        ):
+            reason = queue.run()
+        self.assertEqual(reason, "unload")
+        self.assertEqual(queue.completed, [QueueStep("Hiding", 30.0)])

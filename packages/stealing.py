@@ -30,6 +30,7 @@ class Stealing(TargetedMobileTrainer):
         (1060025, "You're not skilled enough to attempt the theft of this item."),
         (0, "That is too heavy to steal."),
         (500237, "Target cannot be seen."),
+        (500237, "Target can not be seen."),
     )
     _NOTICES = (
         (1005584, "Both hands must be free to steal."),
