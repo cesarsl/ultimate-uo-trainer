@@ -64,13 +64,19 @@ def load_session_history(
             fields = record.get("fields")
             if not isinstance(fields, dict):
                 fields = {}
+            try:
+                gain = float(fields.get("gain", 0.0))
+                rate = float(fields.get("gain_per_hour", 0.0))
+                elapsed_seconds = int(fields.get("elapsed_seconds", 0))
+            except (TypeError, ValueError):
+                continue
             rows.append(
                 HistoryRow(
                     time=str(record.get("time") or "")[:19].replace("T", " "),
                     skill=name,
-                    gain=float(fields.get("gain", 0.0)),
-                    rate=float(fields.get("gain_per_hour", 0.0)),
-                    elapsed_seconds=int(fields.get("elapsed_seconds", 0)),
+                    gain=gain,
+                    rate=rate,
+                    elapsed_seconds=elapsed_seconds,
                     stop_reason=str(fields.get("stop_reason") or "unknown"),
                 )
             )
@@ -98,9 +104,22 @@ def show_history_window(parent, directory: Path = _LOG_DIR) -> None:
     import tkinter as tk
     from tkinter import ttk
 
+    existing = getattr(parent, "_uuot_history_window", None)
+    if existing is not None:
+        try:
+            if existing.winfo_exists():
+                existing.lift()
+                existing.focus_set()
+                return
+        except tk.TclError:
+            pass
+
     window = tk.Toplevel(parent)
+    parent._uuot_history_window = window
     window.title("Session History")
     window.geometry("700x360")
+    window.transient(parent)
+    window.bind("<Escape>", lambda _event: window.destroy())
     columns = ("time", "skill", "gain", "rate", "duration", "reason")
     headings = ("Time (UTC)", "Skill", "Gain", "Rate", "Duration", "Stop reason")
     widths = (150, 150, 65, 75, 85, 130)

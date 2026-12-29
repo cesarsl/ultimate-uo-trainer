@@ -314,3 +314,55 @@ class SkillQueueTests(TrainerTestCase):
         self.assertIsNone(app._queue)
         self.assertIsNone(app._thread)
         elements["toggle"].Update.assert_called_with(running=False)
+
+    def test_controller_queue_resolves_containers_and_keeps_start_disabled(self):
+        """Resolve saved containers from any skill and keep Start disabled."""
+        from gui.config.window import CHOOSE_SKILL
+        from gui.controller import UltimateUOTrainer
+        from gui.settings import Settings
+        from packages.queue import QueueStep
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = CHOOSE_SKILL
+        window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
+        window.get_walk_radius.return_value = "20"
+        window.prompt_queue_steps.return_value = [QueueStep("Carpentry", 50.0)]
+        settings = Settings.__new__(Settings)
+        settings.last_skill = lambda: ""
+        settings.stat_limits = lambda _cid: {}
+        settings.walk_radius = lambda _cid: 20
+        settings.containers = lambda _cid: {
+            "resource_container": 0x1111,
+            "output_container": 0x2222,
+        }
+        settings.save_stat_limits = lambda *_a: True
+        settings.save_walk_radius = lambda *_a: True
+
+        app = UltimateUOTrainer(window=window, settings=settings)
+        self.assertEqual(app.selection.resources.serial, 0)
+        self.assertEqual(app.selection.output.serial, 0)
+
+        # Unavailable saved container blocks queue start.
+        self.stealth_mock.IsContainer.return_value = False
+        app._on_queue()
+        self.assertIsNone(app._queue)
+        self.assertIn("unavailable", elements["status_bar"].Update.call_args[0][0])
+
+        # Valid saved containers are resolved and passed to SkillQueue.
+        self.stealth_mock.IsContainer.return_value = True
+        with patch("gui.controller.threading.Thread.start", side_effect=RuntimeError):
+            app._on_queue()
+        self.assertEqual(app.selection.resources.serial, 0x1111)
+        self.assertEqual(app.selection.output.serial, 0x2222)
+        elements["toggle"].Update.assert_called_with(disabled=True)
+
+    def test_zero_cap_is_not_treated_as_cap_reached(self):
+        """A zero skill cap from an unloaded client does not end training as cap."""
+        from packages.hiding import Hiding
+
+        window, _ = _make_mock_window()
+        trainer = Hiding(window)
+        trainer._current = 50.0
+        trainer._cap = 0.0
+        self.assertTrue(trainer._can_continue())
+        self.assertIsNone(trainer._stop_reason)

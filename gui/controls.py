@@ -37,7 +37,9 @@ def lock_skill_controls(window, locked: bool) -> None:
         window.Element(key).Update(disabled=locked)
 
 
-def set_training(window, running: bool) -> None:
+def set_training(window, running: bool, *, can_start: bool = True) -> None:
     """Update the training toggle and selection controls together."""
     lock_skill_controls(window, running)
     window.Element("toggle").Update(running=running)
+    if not running and not can_start:
+        window.Element("toggle").Update(disabled=True)

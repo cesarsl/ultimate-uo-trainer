@@ -954,3 +954,22 @@ class UnravelTests(TrainerTestCase):
         self.assertTrue(self.trainer._stop_event.is_set())
         self.assertEqual(self._buttons(), [])
         self.assertIn("120.0", self.trainer._stop_detail)
+
+    def test_cancels_unravel_if_unsafe_item_added_before_confirm(self):
+        """Cancel the confirm gump if an unrelated item enters the bag mid-flow."""
+
+        def _press(_index, button):
+            if button == 10011:
+                self.menu = "Unravel Magic Item Confirmation"
+                self.parents[99] = self.bag
+                self.graphics[99] = 0x13B9
+                self.tooltips[99] = PLAIN
+            elif button == 0:
+                self.menu = ""
+            return True
+
+        self.stealth_mock.NumGumpButton.side_effect = _press
+        self.trainer.perform_skill()
+        self.assertEqual(self._buttons(), [10011, 0])
+        self.assertIn(99, self.parents)
+        self.assertIn(1, self.parents)

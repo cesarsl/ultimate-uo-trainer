@@ -252,7 +252,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
             if self._stop_event.is_set():
                 return False
         goal = self._cap if self._stop_at is None else min(self._cap, self._stop_at)
-        if self._current >= goal:
+        if goal > 0 and self._current >= goal:
             reason = "skill_target" if goal < self._cap else "skill_cap"
             label = "target" if reason == "skill_target" else "cap"
             log_event(

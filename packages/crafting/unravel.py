@@ -118,8 +118,12 @@ class BulkUnravel:
         self._used_items = set()
 
     def _bag_is_safe(self, bag: int) -> bool:
-        """Unravel destroys contents, so every item must be a known supply."""
+        """Unravel destroys contents, so every item must be visible and plain."""
         contents = inventory.find_ids(bag)
+        lines = tooltip(bag)
+        counts = [lines[code] for code in _CONTENTS if lines.get(code)]
+        if not counts or str(counts[0][0]).strip() != str(len(contents)):
+            return False
         return all(
             inventory.matches(item, DAGGER_TYPES) and is_unravel_supply(item)
             for item in contents
@@ -140,11 +144,6 @@ class BulkUnravel:
             UseObject(bag)
             if self._stop_event.wait(0.5) or not self._can_act():
                 return 0
-            lines = tooltip(bag)
-            counts = [lines[code] for code in _CONTENTS if lines.get(code)]
-            visible = len(inventory.find_ids(bag))
-            if not counts or str(counts[0][0]).strip() != str(visible):
-                continue
             if self._bag_is_safe(bag):
                 self._unravel_bag = bag
                 return bag
@@ -278,6 +277,10 @@ class BulkUnravel:
             ):
                 break
         else:
+            return False
+        # Re-check right before confirming: ServUO copied the bag on target.
+        if not self._bag_is_safe(bag):
+            gumps.click(index, 0, self._stop_event)
             return False
         if not gumps.click(index, 1, self._stop_event):
             return False

@@ -699,6 +699,31 @@ class LumberjackingTests(TrainerTestCase):
         self.assertIn("select an output container", self._status())
         self.stealth_mock.UseObject.assert_not_called()
 
+    def test_cutting_logs_continues_without_output_container(self):
+        """Cutting gathered logs that frees backpack weight keeps training."""
+        stacks = {1: (LOG, 20)}
+        self._backpack(stacks, {1: 0})
+        self.trainer._baseline = {}
+        self.trainer._pack_full = True
+        self.stealth_mock.Weight.return_value = 320
+        self.stealth_mock.MaxWeight.return_value = 400
+        self._patch(
+            "packages.client.inventory.find_ids",
+            lambda *a, **k: [1] if LOG in (a[1] if len(a) > 1 else (LOG,)) else [],
+        )
+        self._patch("packages.client.wood.GetType", lambda s: stacks[s][0])
+        self._patch("packages.client.wood.GetQuantity", lambda s: stacks[s][1])
+
+        def cut(serial):
+            """Turn the targeted log stack into light boards."""
+            stacks[serial] = (BOARD, stacks[serial][1])
+            self.stealth_mock.Weight.return_value = 16
+
+        self._patch("packages.client.wood.TargetToObject", cut)
+        self.trainer._unload()
+        self.assertFalse(self.trainer._stop_event.is_set())
+        self.assertFalse(self.trainer._pack_full)
+
     def test_manual_stop_deposits_only_within_reach(self):
         """A manual Stop never walks to the container."""
         stacks = {}

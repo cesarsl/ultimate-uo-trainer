@@ -365,6 +365,12 @@ class Sale:
         except SaleStopped as exc:
             reason = str(exc)
             raise
+        except ConnectionError:
+            reason = "Stealth disconnected"
+            raise
+        except Exception as exc:
+            reason = f"unexpected error ({type(exc).__name__})"
+            raise
         finally:
             left = self._return_leftovers(group, original)
             if left:

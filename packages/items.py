@@ -1,4 +1,4 @@
-"""Items skill trainer module."""
+"""Parse Ultima Online item tooltips into structured properties."""
 
 import re
 
@@ -15,6 +15,8 @@ from assets.metadata.cliloc import (
 from packages.client.inventory import record_field
 
 _TAG_RE = re.compile(r"<.*?>")
+_DURATION_RE = re.compile(r"^[0-9]+(?:[.,][0-9]+)?s$")
+_RESERVED_ATTRS = frozenset({"obj_id", "type_id", "properties", "all_props"})
 
 
 class Item:
@@ -51,15 +53,18 @@ class Item:
             elif cliloc_id == "1062613" and prop_params:
                 self.engraving = prop_params[0]
             elif cliloc_id == "1061168" and len(prop_params) >= 2:
-                setattr(self, prop_key, {"min": prop_params[0], "max": prop_params[1]})
+                self._set_prop(
+                    prop_key, {"min": prop_params[0], "max": prop_params[1]}
+                )
             elif int(cliloc_id) in BOOLEANS:
-                setattr(self, prop_key, True)
+                self._set_prop(prop_key, True)
             elif int(cliloc_id) in NAMES:
                 self.name = prop_key.replace("_", " ").title()
             elif int(cliloc_id) in SLAYERS:
                 self.slayer = prop_key.split("_")[0]
             elif int(cliloc_id) in SKILLS_REQ:
-                self.skill_required = cliloc_name.split(": ")[1]
+                _, _, required = cliloc_name.partition(": ")
+                self.skill_required = required or cliloc_name
             elif int(cliloc_id) in HANDLING:
                 self.handling = cliloc_name.replace("_", " ")
             elif cliloc_id == "1060639" and len(prop_params) >= 2:
@@ -68,9 +73,17 @@ class Item:
                     "total": prop_params[1],
                 }
             elif prop_key != "" and len(prop_params) == 1:
-                setattr(self, prop_key, prop_params[0])
+                self._set_prop(prop_key, prop_params[0])
 
         self._collect_props()
+
+    def _set_prop(self, key: str, value) -> None:
+        if (
+            key.isidentifier()
+            and not key.startswith("_")
+            and key not in _RESERVED_ATTRS
+        ):
+            setattr(self, key, value)
 
     def _param_parser(self, param):
         if isinstance(param, str) and param.startswith("#"):
@@ -78,8 +91,8 @@ class Item:
             return entry.get("name", param) if entry else param
         if isinstance(param, str) and param.isdigit():
             return int(param)
-        if isinstance(param, str) and re.match(r"[0-9]+[\.\,]?[0-9]+s|[0-9]+s", param):
-            return float(param.replace("s", "").replace(",", "."))
+        if isinstance(param, str) and _DURATION_RE.match(param):
+            return float(param[:-1].replace(",", "."))
         return str(param)
 
     def _collect_props(self):

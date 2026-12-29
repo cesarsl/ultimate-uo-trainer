@@ -83,3 +83,30 @@ class SessionHistoryTests(unittest.TestCase):
             )
             filtered = load_session_history(directory, skill="magery", limit=1)
             self.assertEqual([row.skill for row in filtered], ["Magery"])
+
+    def test_skips_malformed_numeric_fields(self):
+        """Skip session.end records with null or non-numeric numeric fields."""
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            bad = {
+                "time": "2026-12-25T12:00:00+00:00",
+                "event": "session.end",
+                "skill": "Magery",
+                "fields": {"gain": None, "gain_per_hour": "bad", "elapsed_seconds": 5},
+            }
+            good = {
+                "time": "2026-12-25T12:30:00+00:00",
+                "event": "session.end",
+                "skill": "Hiding",
+                "fields": {
+                    "gain": 1.0,
+                    "gain_per_hour": 6.0,
+                    "elapsed_seconds": 600,
+                    "stop_reason": "manual",
+                },
+            }
+            (directory / "trainer.jsonl").write_text(
+                json.dumps(bad) + "\n" + json.dumps(good) + "\n", encoding="utf-8"
+            )
+            rows = load_session_history(directory)
+            self.assertEqual([row.skill for row in rows], ["Hiding"])

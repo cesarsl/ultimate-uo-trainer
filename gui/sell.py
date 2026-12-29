@@ -150,9 +150,11 @@ class SellWindow:
         self._sync()
         self.worker.start()
 
-    def _refresh(self) -> None:
+    def _refresh(self, *, keep_notes: bool = False) -> None:
         if self.busy:
             return
+        if not keep_notes:
+            self._notes = {}
         self._status.set("Reading your items…")
         self._start(self._scan)
 
@@ -217,7 +219,7 @@ class SellWindow:
                 for result in value.results
             }
             self._summary = sale_summary(value)
-            self._refresh()
+            self._refresh(keep_notes=True)
 
     @staticmethod
     def _key(group) -> str:
@@ -232,7 +234,7 @@ class SellWindow:
         self._tree.delete(*self._tree.get_children())
         for key, group in self._groups.items():
             values = group_row(group)
-            if key in self._notes:
+            if not group.problem and key in self._notes:
                 values = (*values[:-1], self._notes[key])
             tags = ("kept",) if group.problem else ()
             self._tree.insert("", "end", iid=key, values=values, tags=tags)

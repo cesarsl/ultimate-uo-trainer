@@ -147,6 +147,23 @@ class ClientSelection:
             self._refresh_containers(skill)
         return True
 
+    def resolve_for_queue(self, steps) -> bool:
+        """Resolve saved containers needed by any queued step before starting."""
+        used = []
+        if any(supports_containers(step.skill) for step in steps):
+            used = list(self._containers)
+        elif any(supports_output_container(step.skill) for step in steps):
+            used = [self.output]
+        for choice in used:
+            choice.resolve()
+            if choice.reference and not choice.serial:
+                self._status(
+                    f"{choice.label} unavailable. Open it, pick again or right-click "
+                    "to clear."
+                )
+                return False
+        return True
+
     def validate_start(self, skill: str) -> bool:
         """Require a fresh Start after switching profiles."""
         changed = self.sync_character(skill)

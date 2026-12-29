@@ -195,3 +195,19 @@ class ClientTests(TrainerTestCase):
             SimpleNamespace(Attribute_ID=0x3F5, ClilocID1=1075657)
         ]
         self.assertTrue(character.meditating())
+
+    def test_item_param_parser_anchors_durations_and_protects_reserved_attrs(self):
+        """Strings like '10strength' stay strings and internal attrs stay intact."""
+        from packages.items import Item
+
+        self.stealth_mock.GetType.return_value = 0x0F52
+        self.stealth_mock.GetTooltipRec.return_value = [
+            {"Cliloc_ID": 1061167, "Params": ["1.5s"]},
+            {"Cliloc_ID": 1062613, "Params": ["10strength"]},
+        ]
+        item = Item(0x42)
+        self.assertEqual(item.weapon_speed, 1.5)
+        self.assertEqual(item.engraving, "10strength")
+        self.assertEqual(item.obj_id, 0x42)
+        item._set_prop("obj_id", 0)
+        self.assertEqual(item.obj_id, 0x42)
