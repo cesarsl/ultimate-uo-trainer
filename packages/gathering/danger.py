@@ -4,6 +4,7 @@ from time import monotonic
 
 from stealth import (
     CancelTarget,
+    GetType,
     GetX,
     GetY,
     GetZ,
@@ -25,6 +26,8 @@ class DangerMixin:
     """
 
     _HOSTILE_NOTORIETIES = (3, 4, 5, 6)  # Attackable, criminal, enemy, murderer.
+    _ATTACKABLE = 3  # Also how ServUO shows its staff.
+    _PEOPLE = frozenset((0x190, 0x191, 0x25D, 0x25E, 0x29A, 0x29B))
     _THREAT_RANGE = 18
     _SAFE_DISTANCE = 14  # Beyond the reach of ServUO spells and most monsters.
     _RUN_DISTANCES = (18, 9)
@@ -106,14 +109,25 @@ class DangerMixin:
         return "moved away"
 
     def _attackers(self) -> list:
-        """List the positions of hostile mobiles, preferring those in combat."""
+        """List the positions of hostile mobiles, preferring those in combat.
+
+        A merely attackable person who is not fighting is a bystander. Creatures
+        still count, since a serpent surfaces before it enters combat.
+        """
         SetFindDistance(self._THREAT_RANGE)
         me = Self()
         hostile = [
             serial
             for notoriety in self._HOSTILE_NOTORIETIES
             for serial in mobile_ids(notoriety)
-            if serial and serial != me and not MobileCanBeRenamed(serial)
+            if serial
+            and serial != me
+            and not MobileCanBeRenamed(serial)
+            and (
+                notoriety != self._ATTACKABLE
+                or IsWarMode(serial)
+                or GetType(serial) not in self._PEOPLE
+            )
         ]
         fighting = [serial for serial in hostile if IsWarMode(serial)]
         return [
