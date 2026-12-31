@@ -158,6 +158,15 @@ def configure_styles(root: tk.Tk) -> None:
             ],
             foreground=[("disabled", PALETTE["disabled_fg"])],
         )
+    # The base theme turns disabled and hovered checkboxes grey.
+    style.map(
+        "TCheckbutton",
+        background=[
+            ("disabled", PALETTE["bg"]),
+            ("active", PALETTE["bg"]),
+        ],
+        foreground=[("disabled", PALETTE["disabled_fg"])],
+    )
     style.configure(
         "Details.TButton",
         background=PALETTE["bg"],
