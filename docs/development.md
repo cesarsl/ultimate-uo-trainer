@@ -80,7 +80,11 @@ Crafting stops before the next attempt if any of these conditions apply.
   since the last success or skill gain.
 
 Check the status bar or the `craft.stopped` log entry before restarting.
-A lost connection records `session.disconnected` and ends training.
+A lost connection records `session.disconnected` and ends that session. With
+**Resume after a disconnect** on, `packages/resume.py` then waits for the same
+character, checks what the skill needs and starts a fresh trainer. It records
+`resume.ready` or `resume.refused` with the reason. Any item move without a
+confirmed result in the dropped session prevents resuming.
 Each `session.end` includes a `stop_reason` such as `manual`, `window_closed`,
 `skill_cap`, `character_changed`, `disconnected` or `crafting`. Read
 `stop_detail` for the specific status message.

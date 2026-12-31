@@ -384,6 +384,16 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         outcome = "finished" if reached else "stopped"
         self._window.Element("alert").Update(f"{self._skill} {outcome}")
 
+    def resume_from(self, previous) -> None:
+        """Take over the options of a session that ended with a disconnect."""
+        self._stop_at = previous._stop_at
+        self._reset_controls = previous._reset_controls
+        self._custom_target_id = previous._custom_target_id
+        self.set_stat_limits(previous._stat_limits)
+        for option in ("_resource_container_id", "_output_container_id"):
+            if hasattr(previous, option):
+                setattr(self, option, getattr(previous, option))
+
     def _finish_session(self) -> None:
         """Finalize skill-specific counters before writing the session summary."""
 

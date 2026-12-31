@@ -146,6 +146,18 @@ class TrainerWindow:
         for event in ("<FocusOut>", "<Return>"):
             widget.bind(event, _on_commit, add="+")
 
+    def get_resume(self) -> bool:
+        """Return whether to resume training after a disconnect."""
+        return bool(self._view.variables["resume"].get())
+
+    def set_resume(self, enabled: bool) -> None:
+        """Show a character's saved choice to resume after a disconnect."""
+        self.Element("resume").Update(enabled)
+
+    def bind_resume_changed(self, callback: Callable[[], None]) -> None:
+        """Save the choice when the user ticks or clears the checkbox."""
+        self._view.widgets["resume"].configure(command=callback)
+
     def bind_stat_limits_changed(self, callback: Callable[[], None]) -> None:
         """Save limits when a user commits an edited spinbox."""
         for key in ("str", "dex", "int"):

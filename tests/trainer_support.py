@@ -25,6 +25,8 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.SetSkillLockState = MagicMock()
     stealth_mock.GetQuantity = MagicMock(return_value=1)
     stealth_mock.IsContainer = MagicMock(return_value=True)
+    stealth_mock.IsObjectExists = MagicMock(return_value=True)
+    stealth_mock.GetARStatus = MagicMock(return_value=True)
     stealth_mock.MaxWeight = MagicMock(return_value=100)
     stealth_mock.MoveItem = MagicMock(return_value=True)
     stealth_mock.Equip = MagicMock(return_value=True)
@@ -162,6 +164,7 @@ def _make_mock_window():
             "output_container",
             "bank_output",
             "walk_radius",
+            "resume",
             "char_stats",
             "stat_total",
             "stat_limit_str",

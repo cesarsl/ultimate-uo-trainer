@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from logger import log_event, logger
 from packages.base.trainer import USER_STOP_REASONS
-from packages.client import character
+from packages.client import character, inventory
 from packages.registry import (
     SKILL_TRAINERS,
     supports_containers,
@@ -105,6 +105,7 @@ class SkillQueue:
         output_container_id: int = 0,
         continue_on_failure: bool = False,
         on_step=None,
+        reconnector=None,
     ) -> None:
         if not steps:
             raise ValueError("At least one queue step is required.")
@@ -122,6 +123,7 @@ class SkillQueue:
         self._output_container_id = output_container_id
         self._continue_on_failure = continue_on_failure
         self._on_step = on_step
+        self._reconnector = reconnector
         self._stop_event = threading.Event()
         self._active = None
         self._lock = threading.Lock()
@@ -208,6 +210,112 @@ class SkillQueue:
             stop_detail=detail,
         )
 
+    def _attempt(self, index: int, step: QueueStep, previous) -> tuple:
+        """Train one step once; return its result and the last trainer used.
+
+        A result without a status ended before any training. ``previous`` is
+        the trainer that dropped when the step is being resumed.
+        """
+        reason, detail = self._check_character()
+        if reason:
+            return StepResult(step, "", reason, detail), previous
+        stats = character.skill_stats(step.skill)
+        if stats.cap <= 0:
+            detail = f"{step.skill} cap unavailable ({stats.cap:.1f})"
+            return StepResult(step, "failed", "skill_unavailable", detail), previous
+        goal = stats.cap if step.target is None else min(stats.cap, step.target)
+        if stats.real >= goal:
+            logger.info(
+                "Queue step %d/%d skipped: %s already at %.1f (goal %.1f)",
+                index,
+                len(self._steps),
+                step.skill,
+                stats.real,
+                goal,
+            )
+            return StepResult(step, "skipped"), previous
+        trainer = SKILL_TRAINERS[step.skill](self._window)
+        current = getattr(trainer, "character_id", "")
+        if not current:
+            result = StepResult(step, "", "disconnected", "client disconnected")
+            return result, previous
+        if self._expected_character_id and current != self._expected_character_id:
+            result = StepResult(step, "", "character_changed", "character changed")
+            return result, previous
+        self._apply_options(trainer, step)
+        if previous is not None:
+            trainer.resume_from(previous)
+        with self._lock:
+            if self._stop_event.is_set():
+                return StepResult(step, "", self.stop_reason or "manual"), previous
+            self._active = trainer
+        log_event(
+            "queue.step",
+            "Queue step %d/%d: %s -> %.1f",
+            index,
+            len(self._steps),
+            step.skill,
+            goal,
+            skill=step.skill,
+            target=goal,
+            index=index,
+            total=len(self._steps),
+            resumed=previous is not None,
+        )
+        if self._on_step is not None:
+            self._on_step(step.skill, stats.current, index, len(self.problems))
+        try:
+            inventory.forget_unconfirmed_moves()
+            trainer.run()
+        finally:
+            with self._lock:
+                self._active = None
+        reason = trainer._stop_reason or "interrupted"
+        if reason in _COMPLETED_REASONS:
+            return StepResult(step, "completed", reason), trainer
+        detail = getattr(trainer, "_stop_detail", "") or step.skill
+        if getattr(trainer, "_goal_reached", False):
+            status = "completed"
+        else:
+            status = "" if reason in USER_STOP_REASONS else "failed"
+        return StepResult(step, status, reason, detail), trainer
+
+    def _run_step(self, index: int, step: QueueStep) -> tuple[str, str]:
+        """Train one step, resuming after drops; return why the queue must end."""
+        previous = None
+        inventory.forget_unconfirmed_moves()
+        while True:
+            try:
+                result, previous = self._attempt(index, step, previous)
+            except ConnectionError:
+                result = StepResult(step, "", "disconnected", "client disconnected")
+            if result.reason != "disconnected" or self._reconnector is None:
+                break
+            reason, detail = self._reconnector.wait(
+                self._stop_event, step.skill, previous
+            )
+            if self._stop_event.is_set():
+                if result.status == "completed":
+                    self.results.append(result)
+                return self.stop_reason or "manual", detail
+            if reason:
+                result = result._replace(reason=reason, detail=detail)
+                break
+            if result.status == "completed":
+                self.results.append(result)
+                return "", ""
+        if result.status == "failed":
+            self._record_failure(step, result.reason, result.detail)
+        elif result.status:
+            self.results.append(result)
+        if (
+            not result.reason
+            or result.reason in _COMPLETED_REASONS
+            or self._may_continue(result.reason)
+        ):
+            return "", ""
+        return result.reason, result.detail
+
     def run(self) -> str:
         """Execute queued steps sequentially and return the final stop reason."""
         log_event(
@@ -226,81 +334,9 @@ class SkillQueue:
                 if self._stop_event.is_set():
                     final_reason = self.stop_reason or "manual"
                     break
-                reason, detail = self._check_character()
+                reason, detail = self._run_step(index, step)
                 if reason:
                     final_reason = reason
-                    break
-                stats = character.skill_stats(step.skill)
-                if stats.cap <= 0:
-                    final_reason = "skill_unavailable"
-                    detail = f"{step.skill} cap unavailable ({stats.cap:.1f})"
-                    self._record_failure(step, final_reason, detail)
-                    if self._may_continue(final_reason):
-                        continue
-                    break
-                goal = stats.cap if step.target is None else min(stats.cap, step.target)
-                if stats.real >= goal:
-                    logger.info(
-                        "Queue step %d/%d skipped: %s already at %.1f (goal %.1f)",
-                        index,
-                        len(self._steps),
-                        step.skill,
-                        stats.real,
-                        goal,
-                    )
-                    self.results.append(StepResult(step, "skipped"))
-                    continue
-                trainer = SKILL_TRAINERS[step.skill](self._window)
-                current = getattr(trainer, "character_id", "")
-                if not current:
-                    final_reason, detail = "disconnected", "client disconnected"
-                    break
-                if (
-                    self._expected_character_id
-                    and current != self._expected_character_id
-                ):
-                    final_reason, detail = "character_changed", "character changed"
-                    break
-                self._apply_options(trainer, step)
-                with self._lock:
-                    if self._stop_event.is_set():
-                        final_reason = self.stop_reason or "manual"
-                        break
-                    self._active = trainer
-                log_event(
-                    "queue.step",
-                    "Queue step %d/%d: %s -> %.1f",
-                    index,
-                    len(self._steps),
-                    step.skill,
-                    goal,
-                    skill=step.skill,
-                    target=goal,
-                    index=index,
-                    total=len(self._steps),
-                )
-                if self._on_step is not None:
-                    self._on_step(
-                        step.skill, stats.current, index, len(self.problems)
-                    )
-                try:
-                    trainer.run()
-                finally:
-                    with self._lock:
-                        self._active = None
-                step_reason = trainer._stop_reason or "interrupted"
-                if step_reason in _COMPLETED_REASONS:
-                    self.results.append(StepResult(step, "completed", step_reason))
-                    continue
-                final_reason = step_reason
-                detail = getattr(trainer, "_stop_detail", "") or step.skill
-                if getattr(trainer, "_goal_reached", False):
-                    self.results.append(
-                        StepResult(step, "completed", step_reason, detail)
-                    )
-                elif step_reason not in USER_STOP_REASONS:
-                    self._record_failure(step, step_reason, detail)
-                if not self._may_continue(step_reason):
                     break
             else:
                 if self.problems:
@@ -308,9 +344,6 @@ class SkillQueue:
                     detail = self.problems[-1].detail
                 else:
                     final_reason, detail = "completed", ""
-        except ConnectionError:
-            final_reason = "disconnected"
-            detail = "client disconnected"
         except Exception as exc:  # noqa: BLE001
             logger.exception("Skill queue failed.")
             final_reason = "error"

@@ -148,6 +148,32 @@ class Settings:
             profiles[character] = value
             return self._write(data)
 
+    def resume(self, character: str) -> bool:
+        """Return whether one character resumes training after a disconnect."""
+        profiles = self._read().get("resume")
+        return (
+            bool(character)
+            and isinstance(profiles, dict)
+            and profiles.get(character) is True
+        )
+
+    def save_resume(self, character: str, enabled: bool) -> bool:
+        """Remember one character's choice; off is the default."""
+        if not character:
+            return False
+        with self._lock:
+            data = self._read()
+            profiles = data.get("resume")
+            if not isinstance(profiles, dict):
+                profiles = data["resume"] = {}
+            if enabled:
+                profiles[character] = True
+            else:
+                profiles.pop(character, None)
+                if not profiles:
+                    data.pop("resume")
+            return self._write(data)
+
     def queue(self, character: str, skills) -> tuple:
         """Return one character's saved (skill, target) steps and skip option."""
         profiles = self._read().get("queues")

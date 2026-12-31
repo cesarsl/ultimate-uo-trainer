@@ -40,12 +40,30 @@ picked target. Your last queue is saved per character when you run it.
 
 By default, the queue ends if a skill stops before reaching its target or cap.
 Tick **Skip a failed skill and continue** to move on instead. It still ends if you
-click **Stop**, disconnect, switch characters, die or stop on low health.
+click **Stop**, disconnect without [resuming](#resume-after-a-disconnect),
+switch characters, die or stop on low health.
 
 The status bar shows the current step while the queue runs, then how many skills
 were completed, already at target, failed or not finished.
 
 ![Skill Queue window with Hiding to 80, Stealth to 100, Bowcraft/Fletching to 70 and Magery to cap, and the option to skip a failed skill](assets/img/queue.png)
+
+### Resume after a disconnect
+
+Tick **Resume after a disconnect** in the **Setup** panel to continue a skill or
+queue once Stealth is back online. The choice is off by default and saved per
+character. The trainer does not log in for you, so turn on auto-reconnect in Stealth.
+
+After a drop, the trainer waits up to 10 minutes, checks your character, containers
+and picked target, then starts the skill again. It stops instead if:
+
+- a different character logs in, or a container or picked target is missing;
+- your container is in the bank, because the bank must be opened again;
+- an item move was not confirmed, so that nothing is moved twice;
+- it has already resumed 10 times in this run.
+
+Items crafted before the drop but not yet stored stay in your backpack. Each
+restart appears as its own session in the history.
 
 ### Alerts
 
@@ -146,8 +164,9 @@ gain Throwing, and never lets them gain Archery.
 
 ## Troubleshooting
 
-- **Stealth disconnects:** the trainer ends the session. Reconnect, check your
-  character and containers, then click **Start** to begin a new session.
+- **Stealth disconnects:** the trainer ends the session unless you chose to
+  [resume](#resume-after-a-disconnect). Otherwise reconnect, check your character
+  and containers, then click **Start** to begin a new session.
 - **The trainer waits or skips a target:** read the status line. See
   [attempts that cannot gain](docs/skill-guides.md#attempts-that-cannot-gain).
 - **Training stopped after moving an item:** check `logs/trainer.jsonl` for the
@@ -173,6 +192,7 @@ python3 -m unittest discover -s tests -v
 
 - Keep every finished session in the history window permanently, including those still in your existing logs.
 - Filter the history by skill and character, see your total gain over time, and export it as CSV.
+- Optionally resume a skill or queue after a disconnect, once your character, containers and target check out.
 
 ### 1.2.0
 

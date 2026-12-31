@@ -73,6 +73,24 @@ class WalkingGatherer(ToolMixin, HaulMixin, BaseSkillTrainer):
         self._last_warning = ""
         self._reset_gather_counts()
 
+    def resume_from(self, previous) -> None:
+        """Keep the start, the haul still carried and the resting spots."""
+        super().resume_from(previous)
+        self._walk_radius = previous._walk_radius
+        if previous._home is None:
+            return
+        for name in (
+            "_home",
+            "_world",
+            "_container_position",
+            "_baseline",
+            "_depleted",
+            "_blacklist",
+            "_bank_successes",
+            "_first_harvest",
+        ):
+            setattr(self, name, getattr(previous, name))
+
     def _reset_clock(self) -> None:
         super()._reset_clock()
         self._reset_gather_counts()

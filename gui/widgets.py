@@ -200,6 +200,18 @@ class TrainerWidgets:
             button.grid_remove()
             self.widgets[key] = button
         self._build_walk_radius(req_frame)
+        resume_var = tk.BooleanVar(value=False)
+        resume = ttk.Checkbutton(
+            req_frame, text="Resume after a disconnect", variable=resume_var
+        )
+        resume.grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        Tooltip(
+            resume,
+            "Wait up to 10 minutes for Stealth to reconnect, check your "
+            "character and containers, then continue. Also applies to Queue.",
+        )
+        self.variables["resume"] = resume_var
+        self.widgets["resume"] = resume
 
     def _build_walk_radius(self, parent) -> None:
         row = ttk.Frame(parent)
