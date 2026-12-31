@@ -45,7 +45,7 @@ click **Stop**, disconnect, switch characters, die or stop on low health.
 The status bar shows the current step while the queue runs, then how many skills
 were completed, already at target, failed or not finished.
 
-![Skill Queue window with Hiding to 80, Stealth to 100, Bowcraft/Fletching to 70 and Magery to cap](assets/img/queue.png)
+![Skill Queue window with Hiding to 80, Stealth to 100, Bowcraft/Fletching to 70 and Magery to cap, and the option to skip a failed skill](assets/img/queue.png)
 
 ### Alerts
 
@@ -166,7 +166,7 @@ python3 -m unittest discover -s tests -v
 
 ## Changelog
 
-### Unreleased
+### 1.2.0
 
 - Save the skill queue per character, optionally skip failed skills, and show queue progress with a final summary.
 - Play a sound and mark the window when a session or queue ends on its own, or when a skill stops gaining.
