@@ -36,8 +36,14 @@ if you set `LastScriptFullPath` under your profile in `Profiles.ini`.
 Click **Queue** to train several skills in a row. Give each one a target, or leave
 it blank to train to the skill cap. Skills already at their target are skipped.
 The queue uses your saved containers, stat limits and walk radius, but not a
-picked target. It ends early if a skill stops for any reason other than reaching
-its target or cap.
+picked target. Your last queue is saved per character when you run it.
+
+By default, the queue ends if a skill stops before reaching its target or cap.
+Tick **Skip a failed skill and continue** to move on instead. It still ends if you
+click **Stop**, disconnect, switch characters, die or stop on low health.
+
+The status bar shows the current step while the queue runs, then how many skills
+were completed, already at target, failed or not finished.
 
 ![Skill Queue window with Hiding to 80, Stealth to 100, Bowcraft/Fletching to 70 and Magery to cap](assets/img/queue.png)
 
@@ -152,6 +158,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 ## Changelog
+
+### Unreleased
+
+- Save the skill queue per character, optionally skip failed skills, and show queue progress with a final summary.
 
 ### 1.1.0
 

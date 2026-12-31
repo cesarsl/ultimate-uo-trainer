@@ -188,11 +188,11 @@ class TrainerWindow:
 
         return SellWindow(self.root, character_id, container)
 
-    def prompt_queue_steps(self, skill_names: list[str], initial_steps=None):
+    def prompt_queue_steps(self, skill_names: list[str], initial=None):
         """Open the modal skill-queue builder dialog."""
         from gui.queue_dialog import prompt_queue_steps
 
-        return prompt_queue_steps(self.root, skill_names, initial_steps)
+        return prompt_queue_steps(self.root, skill_names, initial)
 
     def bind_pick_target(self, callback: Callable[[], None]) -> None:
         """Bind a callback for the Pick Target button."""

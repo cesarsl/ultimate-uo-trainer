@@ -1,5 +1,8 @@
 """Tests for sequential multi-skill training queues and _stop_at goals."""
 
+import json
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from tests.trainer_support import TrainerTestCase, _make_mock_window
@@ -283,13 +286,15 @@ class SkillQueueTests(TrainerTestCase):
         """Reset controls if thread.start fails and reject switched characters."""
         from gui.controller import UltimateUOTrainer
         from gui.settings import Settings
-        from packages.queue import QueueStep
+        from packages.queue import QueuePlan, QueueStep
 
         window, elements = _make_mock_window()
         window.get_skill_choice.return_value = "Hiding"
         window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
         window.get_walk_radius.return_value = "20"
-        window.prompt_queue_steps.return_value = [QueueStep("Hiding", 30.0)]
+        window.prompt_queue_steps.return_value = QueuePlan(
+            [QueueStep("Hiding", 30.0)]
+        )
         settings = Settings.__new__(Settings)
         settings.last_skill = lambda: "Hiding"
         settings.stat_limits = lambda _cid: {}
@@ -297,6 +302,8 @@ class SkillQueueTests(TrainerTestCase):
         settings.containers = lambda _cid: {}
         settings.save_stat_limits = lambda *_a: True
         settings.save_walk_radius = lambda *_a: True
+        settings.queue = lambda *_a: ([], False)
+        settings.save_queue = lambda *_a: True
 
         app = UltimateUOTrainer(window=window, settings=settings)
         # Character changes while dialog is open -> queue never starts.
@@ -320,13 +327,15 @@ class SkillQueueTests(TrainerTestCase):
         from gui.config.window import CHOOSE_SKILL
         from gui.controller import UltimateUOTrainer
         from gui.settings import Settings
-        from packages.queue import QueueStep
+        from packages.queue import QueuePlan, QueueStep
 
         window, elements = _make_mock_window()
         window.get_skill_choice.return_value = CHOOSE_SKILL
         window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
         window.get_walk_radius.return_value = "20"
-        window.prompt_queue_steps.return_value = [QueueStep("Carpentry", 50.0)]
+        window.prompt_queue_steps.return_value = QueuePlan(
+            [QueueStep("Carpentry", 50.0)]
+        )
         settings = Settings.__new__(Settings)
         settings.last_skill = lambda: ""
         settings.stat_limits = lambda _cid: {}
@@ -337,6 +346,8 @@ class SkillQueueTests(TrainerTestCase):
         }
         settings.save_stat_limits = lambda *_a: True
         settings.save_walk_radius = lambda *_a: True
+        settings.queue = lambda *_a: ([], False)
+        settings.save_queue = lambda *_a: True
 
         app = UltimateUOTrainer(window=window, settings=settings)
         self.assertEqual(app.selection.resources.serial, 0)
@@ -392,3 +403,135 @@ class SkillQueueTests(TrainerTestCase):
             reason = queue.run()
         self.assertEqual(reason, "unload")
         self.assertEqual(queue.completed, [QueueStep("Hiding", 30.0)])
+
+    def _run_outcomes(self, reasons, **options):
+        """Run one fake step per (reason, goal reached) pair."""
+        from packages.queue import QueueStep, SkillQueue
+
+        window, _ = _make_mock_window()
+        self.stealth_mock.GetSkillValue.return_value = 10.0
+        pending = list(reasons)
+        ran = []
+
+        class _Scripted:
+            """Stop with the next scripted reason."""
+
+            def __init__(self, _window):
+                self.character_id = "TestShard:99999"
+
+            def run(self):
+                """Record the attempt and stop."""
+                self._stop_reason, self._goal_reached = pending.pop(0)
+                self._stop_detail = f"{self._stop_reason} detail"
+                ran.append(self._stop_reason)
+
+        skills = ["Hiding", "Stealth", "Magery"][: len(reasons)]
+        steps = [QueueStep(name, 50.0) for name in skills]
+        queue = SkillQueue(window, steps, **options)
+        with patch.dict(
+            "packages.queue.SKILL_TRAINERS", dict.fromkeys(skills, _Scripted)
+        ):
+            reason = queue.run()
+        return queue, reason, ran
+
+    def test_queue_continues_past_failure_when_enabled(self):
+        """Skip a failed step, report it and pass progress to the callback."""
+        progress = []
+        queue, reason, ran = self._run_outcomes(
+            [("skill_target", True), ("spell", False), ("skill_target", True)],
+            continue_on_failure=True,
+            on_step=lambda *args: progress.append(args[2:]),
+        )
+        self.assertEqual(reason, "completed_with_problems")
+        self.assertEqual(ran, ["skill_target", "spell", "skill_target"])
+        self.assertEqual([step.skill for step in queue.completed], ["Hiding", "Magery"])
+        self.assertEqual(progress, [(1, 0), (2, 0), (3, 1)])
+        self.assertIn("2 completed, 1 failed", queue.summary())
+        self.assertIn("Stealth (spell)", queue.summary())
+
+    def test_queue_always_ends_on_final_reasons(self):
+        """Never continue after a user stop, lost character or danger."""
+        for reason in (
+            "manual", "window_closed", "disconnected", "character_changed",
+            "dead", "low_hp",
+        ):
+            with self.subTest(reason=reason):
+                queue, final, ran = self._run_outcomes(
+                    [(reason, False), ("skill_target", True)],
+                    continue_on_failure=True,
+                )
+                self.assertEqual((final, ran), (reason, [reason]))
+                self.assertEqual(queue.completed, [])
+
+    def test_queue_continues_after_failed_deposit_and_reports_it(self):
+        """A skill at its goal is completed, but its failed deposit is shown."""
+        queue, reason, ran = self._run_outcomes(
+            [("unload", True), ("skill_target", True)], continue_on_failure=True
+        )
+        self.assertEqual(reason, "completed_with_problems")
+        self.assertEqual(len(ran), 2)
+        self.assertIn("2 completed", queue.summary())
+        self.assertIn("Hiding (unload)", queue.summary())
+
+    def test_queue_summary_counts_unfinished_steps(self):
+        """Steps after an ending failure are listed as not finished."""
+        queue, _, _ = self._run_outcomes([("spell", False), ("skill_cap", True)])
+        self.assertEqual(
+            queue.summary(),
+            "Queue finished (spell): 0 completed, 1 failed, 1 not finished "
+            "— spell detail",
+        )
+
+    def test_settings_round_trip_and_ignore_bad_queue_data(self):
+        """Keep queues per character and drop unusable saved steps."""
+        from gui.settings import Settings
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            settings = Settings(path)
+            steps = [("Hiding", 30.0), ("Magery", None)]
+            skills = {"Hiding", "Magery"}
+            self.assertFalse(settings.save_queue("", steps, True))
+            self.assertTrue(settings.save_queue("a", steps, True))
+            self.assertEqual(Settings(path).queue("a", skills), (steps, True))
+            self.assertEqual(settings.queue("b", skills), ([], False))
+
+            bad = [
+                7, {}, {"skill": "Nope"}, {"skill": ["Hiding"]},
+                {"skill": "Hiding", "target": 121}, {"skill": "Hiding", "target": True},
+                {"skill": "Hiding", "target": "30"}, {"skill": "Hiding", "target": 40},
+            ]
+            path.write_text(json.dumps(
+                {"queues": {"a": {"steps": bad, "continue_on_failure": 1}, "b": 3}}
+            ))
+            self.assertEqual(settings.queue("a", skills), ([("Hiding", 40.0)], False))
+            self.assertEqual(settings.queue("b", skills), ([], False))
+
+    def test_controller_restores_and_saves_queue(self):
+        """Offer the saved queue after a restart, then save the new choice."""
+        from gui.controller import UltimateUOTrainer
+        from gui.settings import Settings
+        from packages.queue import QueuePlan, QueueStep
+
+        with tempfile.TemporaryDirectory() as folder:
+            settings = Settings(Path(folder) / "state.json")
+            settings.save_queue("TestShard:99999", [("Hiding", 30.0)], True)
+            window, _ = _make_mock_window()
+            window.get_skill_choice.return_value = "Hiding"
+            window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
+            window.prompt_queue_steps.return_value = QueuePlan(
+                [QueueStep("Stealth", None)], False
+            )
+            app = UltimateUOTrainer(window=window, settings=settings)
+            with patch(
+                "gui.controller.threading.Thread.start", side_effect=RuntimeError
+            ):
+                app._on_queue()
+            self.assertEqual(
+                window.prompt_queue_steps.call_args[0][1],
+                QueuePlan([QueueStep("Hiding", 30.0)], True),
+            )
+            self.assertEqual(
+                settings.queue("TestShard:99999", {"Stealth"}),
+                ([("Stealth", None)], False),
+            )
