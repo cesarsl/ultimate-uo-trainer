@@ -1,11 +1,20 @@
 """Tests for saving, importing and formatting trainer session history."""
 
+import csv
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from gui.history import format_history_rows, load_session_history
+from gui.history import (
+    HistoryRow,
+    character_labels,
+    export_csv,
+    format_history_rows,
+    load_session_history,
+)
 from logger.sessions import import_sessions, save_session, sessions_dir
 
 
@@ -76,6 +85,7 @@ class SessionHistoryTests(unittest.TestCase):
                 formatted[0],
                 (
                     "2026-12-25 12:30:00",
+                    "—",
                     "Hiding",
                     "+10.0",
                     "30.0/h",
@@ -158,3 +168,112 @@ class SessionHistoryTests(unittest.TestCase):
             for name, content in (("a", b"\xff"), ("b", b"{"), ("c", b"[]")):
                 (sessions_dir(directory) / f"{name}.json").write_bytes(content)
             self.assertEqual(load_session_history(directory), [])
+
+
+def _row(time, skill="Hiding", gain=1.0, character="", name="", elapsed=600):
+    return HistoryRow(time, skill, gain, 6.0, elapsed, "manual", character, name)
+
+
+class HistoryViewTests(unittest.TestCase):
+    """Check character labels, CSV output and the chart's numbers."""
+
+    def test_character_labels_are_distinct(self):
+        """Use the latest name and tell apart characters who share one."""
+        rows = [
+            _row("2026-12-01 10:00:00", character="A:1", name="Old"),
+            _row("2026-12-02 10:00:00", character="A:1", name="Ann"),
+            _row("2026-12-02 11:00:00", character="A:2", name="Bob"),
+            _row("2026-12-02 12:00:00", character="B:3", name="Bob"),
+            _row("2026-12-02 13:00:00"),
+        ]
+        self.assertEqual(
+            character_labels(rows),
+            {
+                "A:1": "Ann",
+                "A:2": "Bob (A:2)",
+                "B:3": "Bob (B:3)",
+                "": "Not recorded",
+            },
+        )
+
+    def test_export_csv(self):
+        """Preserve accents and leave unrecorded values blank."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "history.csv"
+            export_csv([_row("2026-12-01 10:00:00", character="A:1", name="Zoé")], path)
+            with path.open(encoding="utf-8-sig", newline="") as stream:
+                (row,) = csv.DictReader(stream)
+            self.assertTrue(path.read_bytes().endswith(b"manual\r\n"))
+        self.assertEqual(row["Character"], "Zoé")
+        self.assertEqual((row["Start"], row["Gain"]), ("", "1.0"))
+
+    def test_chart_totals_and_ticks(self):
+        """Rise only while training, even when saved sessions overlap."""
+        from gui.history_chart import axis_ticks, gain_points
+
+        points = gain_points([
+            _row("2026-12-01 10:05:00", gain=2.0),
+            _row("2026-12-01 10:00:00", gain=1.5),
+        ])
+        self.assertEqual([total for _time, total, _row in points], [0, 1.5, 1.5, 3.5])
+        times = [time for time, _total, _row in points]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual(axis_ticks(0, 97), [0, 50, 100])
+        self.assertEqual(axis_ticks(0, 0)[0], 0)
+        self.assertLessEqual(axis_ticks(-0.3, 2)[0], -0.3)
+
+
+@unittest.skipUnless(os.environ.get("UUOT_TEST_TK"), "requires a Tk display")
+class HistoryWindowTests(unittest.TestCase):
+    """Drive the real history window with saved example sessions."""
+
+    def test_filters_chart_export_and_reopening(self):
+        """Filter table and export together, and reuse the open window."""
+        import tkinter as tk
+
+        from gui.history_window import show_history_window
+        from gui.styles import configure_styles
+
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+
+            def add(minute, skill, name):
+                """Save one example session."""
+                save_session(directory, json.dumps({
+                    "time": f"2026-12-25T12:{minute:02d}:00+00:00",
+                    "event": "session.end",
+                    "skill": skill,
+                    "fields": {"gain": 1.0, "character_id": name,
+                               "character_name": name},
+                }))
+
+            add(1, "Hiding", "Ann")
+            add(2, "Magery", "Bob")
+            root = tk.Tk()
+            self.addCleanup(root.destroy)
+            configure_styles(root)
+            show_history_window(root, directory)
+            view = root._uuot_history_window
+            root.update()
+            self.assertEqual(len(view.tree.get_children()), 2)
+            view.skill.set("Magery")
+            view.apply_filters()
+            self.assertEqual(len(view.tree.get_children()), 1)
+            self.assertTrue(view.status.get().startswith("1 session, +1.0"))
+            view.chart._hover(100)
+            self.assertTrue(view.chart.find_withtag("hover"))
+            target = directory / "out.csv"
+            with patch("gui.history_window.filedialog.asksaveasfilename",
+                       return_value=str(target)):
+                view.export_button.invoke()
+            self.assertEqual(len(target.read_text("utf-8-sig").splitlines()), 2)
+
+            add(3, "Magery", "Ann")
+            show_history_window(root, directory)
+            self.assertIs(root._uuot_history_window, view)
+            self.assertEqual(view.skill.get(), "Magery")
+            self.assertEqual(len(view.tree.get_children()), 2)
+            view.character.set("Bob")
+            view.skill.set("Hiding")
+            view.apply_filters()
+            self.assertTrue(view.export_button.instate(["disabled"]))

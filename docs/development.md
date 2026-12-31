@@ -40,6 +40,8 @@ If the log directory isn't writable, the trainer uses the console alone.
 Each `session.end` record is also saved to its own file in `logs/sessions`,
 whatever the log level, and the history window reads only those files. Every
 launch imports sessions that are in the logs but not in that folder.
+The record includes the character's name and its ID, which is the shard name and
+serial. The history window filters by ID, so renaming a character keeps its history.
 Set `UUOT_LOG_LEVEL` in Stealth's environment before launch: `INFO` (default),
 `DEBUG` (includes stack scans), `WARNING`, `ERROR` or `CRITICAL`.
 
