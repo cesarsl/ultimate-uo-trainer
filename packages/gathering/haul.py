@@ -250,6 +250,7 @@ class HaulMixin:
         position = self._container_position
         if (
             self._stop_reason != "manual"
+            or self._in_danger()
             or position is None
             or not self._can_finalize()
             or movement.distance(*position[:2]) > self._REACH

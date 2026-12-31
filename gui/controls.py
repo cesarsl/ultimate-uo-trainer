@@ -33,7 +33,8 @@ def lock_skill_controls(window, locked: bool) -> None:
     """Prevent changing skills, targets or containers during an operation."""
     stat_limits = tuple(f"stat_limit_{key}" for key in ("str", "dex", "int"))
     buttons = ("queue", "sell", *SELECTION_KEYS)
-    for key in ("skill_combo", "walk_radius", "resume", *buttons, *stat_limits):
+    options = ("walk_radius", "health_limit", "resume")
+    for key in ("skill_combo", *options, *buttons, *stat_limits):
         window.Element(key).Update(disabled=locked)
 
 

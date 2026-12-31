@@ -1024,11 +1024,18 @@ class LumberjackingGuiTests(TrainerTestCase):
         selection.show_for("Lumberjacking")
         shown = {
             key: elements[key].Update.call_args_list[-1].kwargs.get("visible")
-            for key in ("output_container", "walk_radius", "bank_output")
+            for key in (
+                "output_container", "walk_radius", "health_limit", "bank_output"
+            )
         }
         self.assertEqual(
             shown,
-            {"output_container": True, "walk_radius": True, "bank_output": False},
+            {
+                "output_container": True,
+                "walk_radius": True,
+                "health_limit": True,
+                "bank_output": False,
+            },
         )
         self.assertFalse(
             any(

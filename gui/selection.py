@@ -225,9 +225,8 @@ class ClientSelection:
         )
         self._refresh_containers(skill)
         radius = supports_walk_radius(skill)
-        self._window.Element("walk_radius").Update(
-            visible=radius, disabled=not radius
-        )
+        for key in ("walk_radius", "health_limit"):
+            self._window.Element(key).Update(visible=radius, disabled=not radius)
         for key in ("bank_resources", "bank_output"):
             self._window.Element(key).Update(visible=crafting, disabled=not crafting)
 

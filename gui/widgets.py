@@ -220,9 +220,24 @@ class TrainerWidgets:
         control = ttk.Spinbox(row, from_=2, to=50, width=4, textvariable=var)
         control.pack(side=tk.LEFT)
         Tooltip(control, "How far from where training starts to look for spots.")
+        ttk.Label(row, text="Stop below health (%)").pack(
+            side=tk.LEFT, padx=(16, 6)
+        )
+        limit_var = tk.StringVar(value="50")
+        limit = ttk.Spinbox(
+            row, from_=0, to=95, increment=5, width=4, textvariable=limit_var
+        )
+        limit.pack(side=tk.LEFT)
+        Tooltip(
+            limit,
+            "Stop, alert you and try to run away when health drops below this, "
+            "or when a sea serpent surfaces. 0 turns this off.",
+        )
         row.grid(row=1, column=0, columnspan=2, sticky="w", pady=(5, 0))
         row.grid_remove()
         self._radius_row = row
+        self.variables["health_limit"] = limit_var
+        self.widgets["health_limit"] = limit
         self.variables["walk_radius"] = var
         self.widgets["walk_radius"] = control
 
@@ -457,5 +472,5 @@ class TrainerWidgets:
             self.variables[key].set(str(value))
 
         return key in SELECTION_KEYS or key in {
-            "requirements_text", "char_name", "walk_radius"
+            "requirements_text", "char_name", "walk_radius", "health_limit"
         }

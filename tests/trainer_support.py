@@ -107,6 +107,7 @@ def _shared_stealth() -> types.ModuleType:
     stealth_mock.GetHP = MagicMock(return_value=0)
     stealth_mock.GetMaxHP = MagicMock(return_value=0)
     stealth_mock.MobileCanBeRenamed = MagicMock(return_value=False)
+    stealth_mock.IsWarMode = MagicMock(return_value=False)
     stealth_mock.MaxHP = MagicMock(return_value=100)
     stealth_mock.Str = MagicMock(return_value=100)
     stealth_mock.Dex = MagicMock(return_value=80)
@@ -164,6 +165,7 @@ def _make_mock_window():
             "output_container",
             "bank_output",
             "walk_radius",
+            "health_limit",
             "resume",
             "char_stats",
             "stat_total",

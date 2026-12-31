@@ -9,6 +9,7 @@ from logger import log_event, logger
 from packages.base import BaseSkillTrainer, _format_duration
 from packages.client import character, journal, movement
 from packages.client.gumps import localized_text
+from packages.gathering.danger import DangerMixin
 from packages.gathering.haul import HaulMixin
 from packages.gathering.tools import ToolMixin
 
@@ -18,7 +19,7 @@ def tiles(*ranges) -> tuple:
     return tuple(tile for first, last in ranges for tile in range(first, last + 1))
 
 
-class WalkingGatherer(ToolMixin, HaulMixin, BaseSkillTrainer):
+class WalkingGatherer(DangerMixin, ToolMixin, HaulMixin, BaseSkillTrainer):
     """Walk between harvest spots near the start and unload what was gathered.
 
     A spot is ``(tile, x, y, z)``; tile 0 stands for the land itself.
@@ -54,6 +55,8 @@ class WalkingGatherer(ToolMixin, HaulMixin, BaseSkillTrainer):
         self._equip_retry_at = 0.0
         self._output_container_id = 0
         self._walk_radius = 20
+        self._health_limit = 50
+        self._threat = ""  # An attacker the journal announced.
         self._home = None
         self._world = 0
         self._container_position = None
@@ -77,6 +80,8 @@ class WalkingGatherer(ToolMixin, HaulMixin, BaseSkillTrainer):
         """Keep the start, the haul still carried and the resting spots."""
         super().resume_from(previous)
         self._walk_radius = previous._walk_radius
+        self._health_limit = previous._health_limit
+        self._threat = previous._threat
         if previous._home is None:
             return
         for name in (
@@ -118,12 +123,15 @@ class WalkingGatherer(ToolMixin, HaulMixin, BaseSkillTrainer):
         self._show(status or message)
 
     def _fail(self, reason: str, message: str) -> None:
-        if not self._stop_event.is_set():
+        # Danger interrupts walks and deposits; the next poll reports it instead.
+        if not self._stop_event.is_set() and not self._in_danger():
             logger.warning("%s: %s.", self._skill, message)
             self._stop_with_status(reason, f"{self._skill}: {message}")
 
     def _can_walk(self) -> bool:
-        return self._can_act() and not character.dead()
+        return (
+            self._can_act() and not character.dead() and not self._in_danger()
+        )
 
     def perform_skill(self) -> None:
         """Run one tick: unload if needed, otherwise harvest the nearest spot."""
@@ -331,6 +339,8 @@ class WalkingGatherer(ToolMixin, HaulMixin, BaseSkillTrainer):
             outcome = self._outcome(journal.lines_since(start))
             if outcome:
                 return outcome
+            if self._in_danger():
+                return None
         return None
 
     def _outcome(self, lines):

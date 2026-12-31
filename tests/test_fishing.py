@@ -283,7 +283,7 @@ class FishingTests(TrainerTestCase):
         self.assertFalse(self.trainer._blacklist)
 
     def test_serpent_is_announced(self):
-        """A surfacing monster warns the player and training goes on."""
+        """A surfacing monster warns the player before the next poll leaves."""
         with self.assertLogs("stealth_scripts.uuot", "WARNING") as logs:
             self._cast_with(
                 "Uh oh! That doesn't look like a fish!",

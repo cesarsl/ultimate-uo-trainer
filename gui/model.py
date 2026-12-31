@@ -13,6 +13,9 @@ from gui.styles import configure_styles
 from gui.updates import ElementProxy, UpdateQueue
 from gui.widgets import TrainerWidgets
 
+# Fields whose queued updates must land before an edit is read or saved.
+_PENDING_GROUPS = ("stat_limits", "walk_radius", "health_limit")
+
 
 class TrainerWindow:
     """Main tkinter/ttk window for Ultimate UO Trainer."""
@@ -28,7 +31,7 @@ class TrainerWindow:
         self.root.geometry(f"{size[0]}x{size[1]}")
         self._resize_pending = False
         self._pending_lock = threading.Lock()
-        self._pending_fields = {"stat_limits": 0, "walk_radius": 0}
+        self._pending_fields = dict.fromkeys(_PENDING_GROUPS, 0)
         self._attention = Attention(self.root, title)
         configure_styles(self.root)
         self._view = TrainerWidgets(self.root)
@@ -60,7 +63,7 @@ class TrainerWindow:
         with lock:
             counts = getattr(self, "_pending_fields", None)
             if counts is None:
-                counts = self._pending_fields = {"stat_limits": 0, "walk_radius": 0}
+                counts = self._pending_fields = dict.fromkeys(_PENDING_GROUPS, 0)
             counts[group] = max(0, counts[group] + delta)
 
     def _has_pending(self, group: str) -> bool:
@@ -78,8 +81,8 @@ class TrainerWindow:
         if value is not None:
             if key in ("stat_limit_str", "stat_limit_dex", "stat_limit_int"):
                 self._adjust_pending("stat_limits", -1)
-            elif key == "walk_radius":
-                self._adjust_pending("walk_radius", -1)
+            elif key in _PENDING_GROUPS:
+                self._adjust_pending(key, -1)
         if self._view.apply(key, value, kwargs):
             self._schedule_content_resize()
 
@@ -135,10 +138,28 @@ class TrainerWindow:
 
     def bind_walk_radius_changed(self, callback: Callable[[], None]) -> None:
         """Save the radius when a user commits an edited spinbox."""
-        widget = self._view.widgets["walk_radius"]
+        self._bind_spinbox("walk_radius", callback)
+
+    def get_health_limit(self) -> str:
+        """Return the editable health limit for gathering."""
+        if self._has_pending("health_limit"):
+            self._updates.flush()
+        return self._view.variables["health_limit"].get()
+
+    def set_health_limit(self, percent: int) -> None:
+        """Show a character's saved health limit."""
+        self._adjust_pending("health_limit", 1)
+        self.Element("health_limit").Update(str(percent))
+
+    def bind_health_limit_changed(self, callback: Callable[[], None]) -> None:
+        """Save the health limit when a user commits an edited spinbox."""
+        self._bind_spinbox("health_limit", callback)
+
+    def _bind_spinbox(self, key: str, callback: Callable[[], None]) -> None:
+        widget = self._view.widgets[key]
 
         def _on_commit(_event=None) -> None:
-            if self._has_pending("walk_radius"):
+            if self._has_pending(key):
                 return
             callback()
 

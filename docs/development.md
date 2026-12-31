@@ -86,7 +86,7 @@ character, checks what the skill needs and starts a fresh trainer. It records
 `resume.ready` or `resume.refused` with the reason. Any item move without a
 confirmed result in the dropped session prevents resuming.
 Each `session.end` includes a `stop_reason` such as `manual`, `window_closed`,
-`skill_cap`, `character_changed`, `disconnected` or `crafting`. Read
+`skill_cap`, `character_changed`, `disconnected`, `low_hp`, `danger` or `crafting`. Read
 `stop_detail` for the specific status message.
 
 Pressing Stop prevents new actions immediately. For a pending craft, the

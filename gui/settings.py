@@ -14,6 +14,8 @@ MAX_STAT_VALUE = 255
 DEFAULT_WALK_RADIUS = 20
 MIN_WALK_RADIUS = 2
 MAX_WALK_RADIUS = 50
+DEFAULT_HEALTH_LIMIT = 50
+MAX_HEALTH_LIMIT = 95
 MAX_SKILL_TARGET = 120.0
 
 
@@ -145,6 +147,26 @@ class Settings:
             profiles = data.get("walk_radius")
             if not isinstance(profiles, dict):
                 profiles = data["walk_radius"] = {}
+            profiles[character] = value
+            return self._write(data)
+
+    def health_limit(self, character: str) -> int:
+        """Return one character's gathering health limit in percent; 0 is off."""
+        profiles = self._read().get("health_limit")
+        value = profiles.get(character) if isinstance(profiles, dict) else None
+        if type(value) is int and 0 <= value <= MAX_HEALTH_LIMIT:
+            return value
+        return DEFAULT_HEALTH_LIMIT
+
+    def save_health_limit(self, character: str, value: int) -> bool:
+        """Save a valid gathering health limit for one character."""
+        if not character or not 0 <= value <= MAX_HEALTH_LIMIT:
+            return False
+        with self._lock:
+            data = self._read()
+            profiles = data.get("health_limit")
+            if not isinstance(profiles, dict):
+                profiles = data["health_limit"] = {}
             profiles[character] = value
             return self._write(data)
 

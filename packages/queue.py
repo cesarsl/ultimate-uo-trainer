@@ -27,6 +27,7 @@ _FINAL_REASONS = frozenset(
         "character_changed",
         "dead",
         "low_hp",
+        "danger",
     )
 )
 _CANONICAL_SKILLS = {name.casefold(): name for name in SKILL_TRAINERS}
@@ -101,6 +102,7 @@ class SkillQueue:
         expected_character_id: str = "",
         stat_limits: dict | None = None,
         walk_radius: int | None = None,
+        health_limit: int | None = None,
         resource_container_id: int = 0,
         output_container_id: int = 0,
         continue_on_failure: bool = False,
@@ -119,6 +121,7 @@ class SkillQueue:
         self._expected_character_id = expected_character_id
         self._stat_limits = dict(stat_limits or {})
         self._walk_radius = walk_radius
+        self._health_limit = health_limit
         self._resource_container_id = resource_container_id
         self._output_container_id = output_container_id
         self._continue_on_failure = continue_on_failure
@@ -190,8 +193,11 @@ class SkillQueue:
         trainer._reset_controls = False
         if self._stat_limits:
             trainer.set_stat_limits(self._stat_limits)
-        if self._walk_radius is not None and supports_walk_radius(step.skill):
-            trainer._walk_radius = self._walk_radius
+        if supports_walk_radius(step.skill):
+            if self._walk_radius is not None:
+                trainer._walk_radius = self._walk_radius
+            if self._health_limit is not None:
+                trainer._health_limit = self._health_limit
         if supports_containers(step.skill):
             trainer._resource_container_id = self._resource_container_id
         if supports_output_container(step.skill):
