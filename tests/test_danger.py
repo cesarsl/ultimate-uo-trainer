@@ -25,6 +25,7 @@ class DangerTests(TrainerTestCase):
         self.notoriety = {}
         self.fighting = set()
         self.pets = set()
+        self.people = set()
         self.hp = [100, 100]
         self.facing = 0
         self.blocked = lambda _x, _y: False
@@ -46,6 +47,9 @@ class DangerTests(TrainerTestCase):
         self._patch(f"{moving}.StepQ", self._step)
         self._patch(f"{moving}.Wait", lambda _ms: None)
         self._patch(f"{danger}.IsWarMode", lambda serial: serial in self.fighting)
+        self._patch(
+            f"{danger}.GetType", lambda s: 0x190 if s in self.people else 0x96
+        )
         self._patch(f"{danger}.MobileCanBeRenamed", lambda s: s in self.pets)
         self._patch(f"{danger}.mobile_ids", self._mobiles)
         self._patch("packages.client.character.health", lambda: tuple(self.hp))
@@ -158,6 +162,22 @@ class DangerTests(TrainerTestCase):
         self._creature(BIRD, 990, 1000, fighting=False, notoriety=3)
         self._creature(PET, 999, 1000, notoriety=3)
         self.pets.add(PET)
+        self.assertEqual(self.trainer._attackers(), [(1005, 1000, 0)])
+
+    def test_ignores_an_idle_attackable_person(self):
+        """Staff and grey players nearby are no threat until they fight."""
+        self._creature(PET, 1002, 1000, fighting=False, notoriety=3)
+        self.people.add(PET)
+        self.assertEqual(self.trainer._attackers(), [])
+        self.fighting.add(PET)
+        self.assertEqual(self.trainer._attackers(), [(1002, 1000, 0)])
+        self.fighting.clear()
+        self.notoriety[PET] = 6
+        self.assertEqual(self.trainer._attackers(), [(1002, 1000, 0)])
+
+    def test_runs_from_a_serpent_that_is_not_fighting_yet(self):
+        """A serpent has just surfaced and is still idle."""
+        self._creature(SERPENT, 1005, 1000, fighting=False, notoriety=3)
         self.assertEqual(self.trainer._attackers(), [(1005, 1000, 0)])
 
     def test_runs_between_two_attackers(self):
