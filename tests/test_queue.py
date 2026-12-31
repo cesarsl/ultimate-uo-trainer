@@ -299,6 +299,7 @@ class SkillQueueTests(TrainerTestCase):
         settings.last_skill = lambda: "Hiding"
         settings.stat_limits = lambda _cid: {}
         settings.walk_radius = lambda _cid: 20
+        settings.resume = lambda _cid: False
         settings.containers = lambda _cid: {}
         settings.save_stat_limits = lambda *_a: True
         settings.save_walk_radius = lambda *_a: True
@@ -340,6 +341,7 @@ class SkillQueueTests(TrainerTestCase):
         settings.last_skill = lambda: ""
         settings.stat_limits = lambda _cid: {}
         settings.walk_radius = lambda _cid: 20
+        settings.resume = lambda _cid: False
         settings.containers = lambda _cid: {
             "resource_container": 0x1111,
             "output_container": 0x2222,

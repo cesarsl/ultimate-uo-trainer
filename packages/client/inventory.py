@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Callable
 from time import sleep
 from typing import NamedTuple
@@ -33,6 +34,8 @@ ANY = 0xFFFF
 SCAN_CONFIRM_SECONDS = 1.0
 _WEIGHT_CLILOCS = (1072788, 1072789)  # Weight: ~1_WEIGHT~ stone(s)
 _STALE_ITEM = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
+
+_moves = threading.local()  # Each training run owns one thread.
 
 
 class Stack(NamedTuple):
@@ -204,6 +207,16 @@ def count_units(container: int, graphic: int, *, hue=None) -> int:
         return int(FindFullQuantity())
 
 
+def unconfirmed_moves() -> frozenset:
+    """Return the serials this thread moved without seeing the result."""
+    return frozenset(getattr(_moves, "unconfirmed", ()))
+
+
+def forget_unconfirmed_moves() -> None:
+    """Start tracking afresh for a new trainer on this thread."""
+    _moves.unconfirmed = set()
+
+
 def move_stack(
     serial: int,
     quantity: int,
@@ -252,6 +265,9 @@ def move_stack(
         can_act is not None and not can_act()
     ):
         return False
+    # Until its effect is seen, a sent move is in doubt, even if the call fails.
+    earlier = unconfirmed_moves()
+    _moves.unconfirmed = {*earlier, serial}
     accepted = bool(MoveItem(serial, quantity, destination, 0, 0, 0))
     log_event(
         "inventory.move",
@@ -268,6 +284,7 @@ def move_stack(
         accepted=accepted,
     )
     if not accepted:
+        _moves.unconfirmed = set(earlier)
         return False
 
     # Keep the original drag delay and allow delayed client updates to settle.
@@ -295,6 +312,8 @@ def move_stack(
                 observed = serial in current_ids
                 break
     verified = observed == expected
+    if verified:
+        _moves.unconfirmed = set(earlier)
     log_event(
         "inventory.verified" if verified else "inventory.unconfirmed",
         "Stack 0x%X: %s expected %s, observed %s",

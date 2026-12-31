@@ -23,6 +23,7 @@ from packages.registry import (
     training_plan,
     training_plan_minimum,
 )
+from packages.resume import Reconnector, ResumingSession
 
 
 class UltimateUOTrainer:
@@ -48,6 +49,7 @@ class UltimateUOTrainer:
         self._window.bind_skill_selected(self._on_skill_selected)
         self._window.bind_stat_limits_changed(self._save_stat_limits)
         self._window.bind_walk_radius_changed(self._save_walk_radius)
+        self._window.bind_resume_changed(self._save_resume)
         self._window.bind_toggle(self._on_toggle)
         self._window.bind_queue(self._on_queue)
         self._window.bind_history(self._on_history)
@@ -80,6 +82,7 @@ class UltimateUOTrainer:
         self._window.set_walk_radius(
             self._settings.walk_radius(self.selection.character_id)
         )
+        self._window.set_resume(self._settings.resume(self.selection.character_id))
         if skill is not None:
             self._refresh_skill(skill)
         if not self.selection.character_id:
@@ -172,6 +175,34 @@ class UltimateUOTrainer:
             logger.warning(
                 "Could not save walk radius for %s", self.selection.character_id
             )
+
+    def _save_resume(self) -> None:
+        """Persist the choice for the selected character."""
+        if self._is_running() or self.selection.pending:
+            return
+        enabled = self._window.get_resume()
+        if self.selection.sync_character(self._window.get_skill_choice()):
+            self._window.Element("status_bar").Update(
+                "Character changed. Review the resume option."
+            )
+            return
+        if self.selection.character_id and not self._settings.save_resume(
+            self.selection.character_id, enabled
+        ):
+            logger.warning(
+                "Could not save the resume option for %s", self.selection.character_id
+            )
+
+    def _reconnector(self) -> Reconnector | None:
+        """Prepare to resume this run after a drop, when the user opted in."""
+        if self._window.get_resume() is not True:
+            return None
+        return Reconnector(
+            self._window,
+            self.selection.character_id,
+            resource_container_id=self.selection.resources.serial,
+            output_container_id=self.selection.output.serial,
+        )
 
     def start(self) -> None:
         """Start the trainer GUI event loop."""
@@ -275,8 +306,13 @@ class UltimateUOTrainer:
             set_training(self._window, True)
             self.selection.apply_to(trainer)
             self._queue = None
-            self._thread = trainer
-            trainer.start()
+            reconnector = self._reconnector()
+            self._thread = (
+                ResumingSession(self._window, trainer, reconnector)
+                if reconnector
+                else trainer
+            )
+            self._thread.start()
         except Exception as exc:  # noqa: BLE001
             logger.exception("Could not start trainer %s.", choice)
             self._thread = None
@@ -398,6 +434,7 @@ class UltimateUOTrainer:
             output_container_id=self.selection.output.serial,
             continue_on_failure=plan.continue_on_failure,
             on_step=_on_step,
+            reconnector=self._reconnector(),
         )
         self._queue = queue
         set_training(self._window, True)
