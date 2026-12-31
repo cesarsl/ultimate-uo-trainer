@@ -56,6 +56,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
     ) -> None:
         super().__init__(daemon=True)
         self.character_id = character.identity()
+        self._character_name = character.name() if self.character_id else ""
         self._skill = skill_name
         self._wait_time = wait_time
         self._poll_interval = poll_interval
@@ -370,6 +371,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
                 self._session_summary(),
                 stop_reason=self._stop_reason or "interrupted",
                 stop_detail=self._stop_detail,
+                character_id=self.character_id,
+                character_name=self._character_name,
                 **self._session_fields(monotonic()),
             )
 

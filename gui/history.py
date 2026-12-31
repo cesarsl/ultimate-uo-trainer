@@ -1,7 +1,9 @@
-"""Read-only loader and popup table for saved training sessions."""
+"""Load, format and export saved training sessions."""
 
 from __future__ import annotations
 
+import csv
+from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -9,7 +11,7 @@ from logger import _LOG_DIR
 from logger.sessions import read_sessions
 
 
-def _format_duration(seconds: float) -> str:
+def format_duration(seconds: float) -> str:
     """Format elapsed seconds as a compact human-readable duration."""
     total = max(0, int(seconds))
     hours, rem = divmod(total, 3600)
@@ -30,6 +32,10 @@ class HistoryRow(NamedTuple):
     rate: float
     elapsed_seconds: int
     stop_reason: str
+    character_id: str = ""
+    character_name: str = ""
+    start: float | None = None
+    end: float | None = None
 
 
 def load_session_history(
@@ -49,16 +55,26 @@ def load_session_history(
             gain = float(fields.get("gain", 0.0))
             rate = float(fields.get("gain_per_hour", 0.0))
             elapsed_seconds = int(fields.get("elapsed_seconds", 0))
+            start, end = (
+                None if fields.get(key) is None else float(fields[key])
+                for key in ("initial", "current")
+            )
+            time = str(record.get("time") or "")[:19].replace("T", " ")
+            datetime.fromisoformat(time)
         except (TypeError, ValueError):
             continue
         rows.append(
             HistoryRow(
-                time=str(record.get("time") or "")[:19].replace("T", " "),
+                time=time,
                 skill=name,
                 gain=gain,
                 rate=rate,
                 elapsed_seconds=elapsed_seconds,
                 stop_reason=str(fields.get("stop_reason") or "unknown"),
+                character_id=str(fields.get("character_id") or ""),
+                character_name=str(fields.get("character_name") or ""),
+                start=start,
+                end=end,
             )
         )
     rows.sort(key=lambda row: row.time, reverse=True)
@@ -70,49 +86,65 @@ def format_history_rows(rows: list[HistoryRow]) -> list[tuple[str, ...]]:
     return [
         (
             row.time,
+            row.character_name or row.character_id or "—",
             row.skill,
             f"{row.gain:+.1f}",
             f"{row.rate:.1f}/h",
-            _format_duration(row.elapsed_seconds),
+            format_duration(row.elapsed_seconds),
             row.stop_reason,
         )
         for row in rows
     ]
 
 
-def show_history_window(parent, directory: Path = _LOG_DIR) -> None:
-    """Open a read-only Toplevel window showing saved training sessions."""
-    import tkinter as tk
-    from tkinter import ttk
+def character_labels(rows: list[HistoryRow]) -> dict[str, str]:
+    """Return a distinct label per character ID, using each one's latest name."""
+    names: dict[str, str] = {}
+    for row in sorted(rows, key=lambda row: row.time, reverse=True):
+        if not names.get(row.character_id):
+            names[row.character_id] = row.character_name
+    taken = list(names.values())
+    labels = {}
+    for key, name in names.items():
+        if not key:
+            labels[key] = "Not recorded"
+        elif not name:
+            labels[key] = key
+        else:
+            labels[key] = name if taken.count(name) == 1 else f"{name} ({key})"
+    return labels
 
-    existing = getattr(parent, "_uuot_history_window", None)
-    if existing is not None:
-        try:
-            if existing.winfo_exists():
-                existing.lift()
-                existing.focus_set()
-                return
-        except tk.TclError:
-            pass
 
-    window = tk.Toplevel(parent)
-    parent._uuot_history_window = window
-    window.title("Session History")
-    window.geometry("700x360")
-    window.transient(parent)
-    window.bind("<Escape>", lambda _event: window.destroy())
-    columns = ("time", "skill", "gain", "rate", "duration", "reason")
-    headings = ("Time (UTC)", "Skill", "Gain", "Rate", "Duration", "Stop reason")
-    widths = (150, 150, 65, 75, 85, 130)
-
-    tree = ttk.Treeview(window, columns=columns, show="headings")
-    for col, heading, width in zip(columns, headings, widths):
-        tree.heading(col, text=heading)
-        tree.column(col, width=width, anchor="w")
-    for values in format_history_rows(load_session_history(directory)):
-        tree.insert("", "end", values=values)
-
-    scrollbar = ttk.Scrollbar(window, orient="vertical", command=tree.yview)
-    tree.configure(yscrollcommand=scrollbar.set)
-    tree.pack(side="left", fill="both", expand=True)
-    scrollbar.pack(side="right", fill="y")
+def export_csv(rows: list[HistoryRow], path: Path) -> None:
+    """Write sessions as a CSV file that spreadsheet programs open as UTF-8."""
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(
+            (
+                "Time (UTC)",
+                "Character",
+                "Character ID",
+                "Skill",
+                "Start",
+                "End",
+                "Gain",
+                "Gain per hour",
+                "Duration (seconds)",
+                "Stop reason",
+            )
+        )
+        for row in rows:
+            writer.writerow(
+                (
+                    row.time,
+                    row.character_name,
+                    row.character_id,
+                    row.skill,
+                    row.start,
+                    row.end,
+                    row.gain,
+                    row.rate,
+                    row.elapsed_seconds,
+                    row.stop_reason,
+                )
+            )

@@ -360,6 +360,9 @@ class LoggingTests(TrainerTestCase):
         self._run_hiding()
         (row,) = load_session_history(self.directory)
         self.assertEqual((row.skill, row.stop_reason), ("Hiding", "manual"))
+        self.assertEqual(row.character_id, "TestShard:99999")
+        self.assertEqual(row.character_name, "TestChar")
+        self.assertEqual((row.start, row.end), (50.0, 50.0))
         self.assertEqual((self.directory / "trainer.jsonl").read_text(), "")
         self.assertEqual(self.console.getvalue(), "")
 

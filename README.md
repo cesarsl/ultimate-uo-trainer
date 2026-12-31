@@ -56,10 +56,12 @@ button flashes. Clicking **Stop** does not trigger an alert.
 
 ### Session history
 
-Click **History** to see the gain, rate, duration and stop reason of every finished session.
+Click **History** to see the gain, rate, duration and stop reason of every finished session,
+with a chart of your total gain. Filter by skill or character, and click **Export CSV** to
+save the sessions shown. Sessions from before 1.3.0 have no character recorded.
 They are kept permanently in `logs/sessions`. Sessions still in your older logs are added at launch.
 
-![Session History window with example Magery, Hiding, Mining, Tailoring and other sessions](assets/img/history.png)
+![Session History window with skill and character filters, a chart of total gain and example sessions](assets/img/history.png)
 
 ### Selling items
 
@@ -170,6 +172,7 @@ python3 -m unittest discover -s tests -v
 ### Unreleased
 
 - Keep every finished session in the history window permanently, including those still in your existing logs.
+- Filter the history by skill and character, see your total gain over time, and export it as CSV.
 
 ### 1.2.0
 

@@ -6,7 +6,7 @@ import threading
 
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
 from gui.controls import lock_state_name, set_training, stat_rows
-from gui.history import show_history_window
+from gui.history_window import show_history_window
 from gui.model import TrainerWindow
 from gui.selection import ClientSelection
 from gui.settings import MAX_WALK_RADIUS, MIN_WALK_RADIUS, Settings
