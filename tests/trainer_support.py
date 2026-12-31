@@ -134,6 +134,7 @@ def _make_mock_window():
         key: MagicMock()
         for key in (
             "status_bar",
+            "alert",
             "char_name",
             "requirements_text",
             "training_plan",

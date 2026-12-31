@@ -7,6 +7,7 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
+from gui.attention import Attention
 from gui.config.window import MIN_SIZE, SIZE, TITLE
 from gui.styles import configure_styles
 from gui.updates import ElementProxy, UpdateQueue
@@ -28,6 +29,7 @@ class TrainerWindow:
         self._resize_pending = False
         self._pending_lock = threading.Lock()
         self._pending_fields = {"stat_limits": 0, "walk_radius": 0}
+        self._attention = Attention(self.root, title)
         configure_styles(self.root)
         self._view = TrainerWidgets(self.root)
         self._updates = UpdateQueue(self.root, self._apply_update)
@@ -70,6 +72,9 @@ class TrainerWindow:
             return bool(counts and counts[group])
 
     def _apply_update(self, key: str, value: Any, kwargs: dict[str, Any]) -> None:
+        if key == "alert":
+            self._attention.alert(value)
+            return
         if value is not None:
             if key in ("stat_limit_str", "stat_limit_dex", "stat_limit_int"):
                 self._adjust_pending("stat_limits", -1)

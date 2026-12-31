@@ -47,6 +47,13 @@ were completed, already at target, failed or not finished.
 
 ![Skill Queue window with Hiding to 80, Stealth to 100, Bowcraft/Fletching to 70 and Magery to cap](assets/img/queue.png)
 
+### Alerts
+
+The trainer plays the system alert sound when a session or queue ends on its own,
+or when a skill has not gained for 10 minutes. If you are in another window, its
+title also shows what happened until you return, and on Windows its taskbar
+button flashes. Clicking **Stop** does not trigger an alert.
+
 ### Session history
 
 Click **History** to see the gain, rate, duration and stop reason of your last 50 sessions.
@@ -162,6 +169,7 @@ python3 -m unittest discover -s tests -v
 ### Unreleased
 
 - Save the skill queue per character, optionally skip failed skills, and show queue progress with a final summary.
+- Play a sound and mark the window when a session or queue ends on its own, or when a skill stops gaining.
 
 ### 1.1.0
 

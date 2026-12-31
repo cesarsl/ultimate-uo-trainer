@@ -4,6 +4,7 @@ import threading
 import unittest
 from unittest.mock import MagicMock, call, patch
 
+from gui.attention import Attention
 from gui.model import TrainerWindow
 from gui.training_plan import TrainingPlan
 from gui.updates import UpdateQueue
@@ -46,6 +47,35 @@ class WindowTests(unittest.TestCase):
             ],
         )
         window.root.after.assert_called_once_with(25, window._updates.drain)
+
+    def test_alert_marks_the_title_only_while_unfocused(self):
+        """Always ring; mark a background window until it gets focus."""
+        window = self.window
+        root = window.root
+        window._attention = Attention(root, "Trainer")
+        window.Element("alert").Update("Hiding finished")
+        root.bell.assert_not_called()
+        clear = root.bind_all.call_args.args[1]
+
+        with patch("gui.attention.sys.platform", "win32"), patch(
+            "gui.attention._flash_taskbar"
+        ) as flash:
+            root.tk.call.return_value = ".combo"
+            window._updates.flush()
+            root.bell.assert_called_once_with()
+            root.title.assert_not_called()
+            flash.assert_not_called()
+
+            root.tk.call.return_value = ""
+            window.Element("alert").Update("Hiding finished")
+            window._updates.flush()
+            root.title.assert_called_once_with("● Hiding finished - Trainer")
+            flash.assert_called_once_with(root)
+        clear()
+        clear()
+        self.assertEqual(root.title.call_count, 2)
+        root.title.assert_called_with("Trainer")
+        window._view.apply.assert_not_called()
 
     def test_close_ignores_pending_and_late_updates(self):
         """Closing discards queued work and prevents further timer scheduling."""

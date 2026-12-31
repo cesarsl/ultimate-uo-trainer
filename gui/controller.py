@@ -11,6 +11,7 @@ from gui.model import TrainerWindow
 from gui.selection import ClientSelection
 from gui.settings import MAX_WALK_RADIUS, MIN_WALK_RADIUS, Settings
 from logger import logger
+from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character
 from packages.crafting import materials
 from packages.queue import QueuePlan, QueueStep, SkillQueue
@@ -421,6 +422,8 @@ class UltimateUOTrainer:
                     False,
                     can_start=active_skill[0] in SKILL_TRAINERS,
                 )
+                if queue.stop_reason not in USER_STOP_REASONS:
+                    self._window.Element("alert").Update("Queue finished")
 
         thread = threading.Thread(target=_run_queue, daemon=True)
         self._thread = thread
