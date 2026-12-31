@@ -9,7 +9,12 @@ from gui.controls import lock_state_name, set_training, stat_rows
 from gui.history_window import show_history_window
 from gui.model import TrainerWindow
 from gui.selection import ClientSelection
-from gui.settings import MAX_WALK_RADIUS, MIN_WALK_RADIUS, Settings
+from gui.settings import (
+    MAX_HEALTH_LIMIT,
+    MAX_WALK_RADIUS,
+    MIN_WALK_RADIUS,
+    Settings,
+)
 from logger import logger
 from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character
@@ -49,6 +54,7 @@ class UltimateUOTrainer:
         self._window.bind_skill_selected(self._on_skill_selected)
         self._window.bind_stat_limits_changed(self._save_stat_limits)
         self._window.bind_walk_radius_changed(self._save_walk_radius)
+        self._window.bind_health_limit_changed(self._save_health_limit)
         self._window.bind_resume_changed(self._save_resume)
         self._window.bind_toggle(self._on_toggle)
         self._window.bind_queue(self._on_queue)
@@ -81,6 +87,9 @@ class UltimateUOTrainer:
         )
         self._window.set_walk_radius(
             self._settings.walk_radius(self.selection.character_id)
+        )
+        self._window.set_health_limit(
+            self._settings.health_limit(self.selection.character_id)
         )
         self._window.set_resume(self._settings.resume(self.selection.character_id))
         if skill is not None:
@@ -175,6 +184,39 @@ class UltimateUOTrainer:
             logger.warning(
                 "Could not save walk radius for %s", self.selection.character_id
             )
+
+    def _read_health_limit(self):
+        """Validate the health limit before storing or starting a session."""
+        try:
+            limit = int(self._window.get_health_limit().strip())
+        except (AttributeError, TypeError, ValueError):
+            limit = -1
+        if not 0 <= limit <= MAX_HEALTH_LIMIT:
+            self._window.Element("status_bar").Update(
+                f"Stop below health must be a whole number from 0 (off) "
+                f"to {MAX_HEALTH_LIMIT}."
+            )
+            return None
+        return limit
+
+    def _save_health_limit(self) -> None:
+        """Persist a valid health limit for the selected character."""
+        if self._is_running() or self.selection.pending:
+            return
+        if self.selection.sync_character(self._window.get_skill_choice()):
+            self._window.Element("status_bar").Update(
+                "Character changed. Review your health limit."
+            )
+            return
+        if not self.selection.character_id:
+            return
+        limit = self._read_health_limit()
+        if limit is not None:
+            self._store_health_limit(self.selection.character_id, limit)
+
+    def _store_health_limit(self, character_id: str, limit: int) -> None:
+        if not self._settings.save_health_limit(character_id, limit):
+            logger.warning("Could not save health limit for %s", character_id)
 
     def _save_resume(self) -> None:
         """Persist the choice for the selected character."""
@@ -275,10 +317,13 @@ class UltimateUOTrainer:
             stat_limits = self._read_stat_limits()
             if stat_limits is None:
                 return
-            walk_radius = None
+            walk_radius = health_limit = None
             if supports_walk_radius(choice):
                 walk_radius = self._read_walk_radius()
                 if walk_radius is None:
+                    return
+                health_limit = self._read_health_limit()
+                if health_limit is None:
                     return
             trainer = trainer_cls(self._window)
             if trainer.character_id != self.selection.character_id:
@@ -303,6 +348,9 @@ class UltimateUOTrainer:
                         "Could not save walk radius for %s",
                         self.selection.character_id,
                     )
+            if health_limit is not None:
+                trainer._health_limit = health_limit
+                self._store_health_limit(self.selection.character_id, health_limit)
             set_training(self._window, True)
             self.selection.apply_to(trainer)
             self._queue = None
@@ -400,10 +448,13 @@ class UltimateUOTrainer:
         stat_limits = self._read_stat_limits()
         if stat_limits is None:
             return
-        walk_radius = None
+        walk_radius = health_limit = None
         if any(supports_walk_radius(step.skill) for step in steps):
             walk_radius = self._read_walk_radius()
             if walk_radius is None:
+                return
+            health_limit = self._read_health_limit()
+            if health_limit is None:
                 return
         if not self._settings.save_stat_limits(expected_char, stat_limits):
             logger.warning("Could not save stat limits for %s", expected_char)
@@ -411,6 +462,8 @@ class UltimateUOTrainer:
             expected_char, walk_radius
         ):
             logger.warning("Could not save walk radius for %s", expected_char)
+        if health_limit is not None:
+            self._store_health_limit(expected_char, health_limit)
         if not self.selection.resolve_for_queue(steps):
             return
 
@@ -430,6 +483,7 @@ class UltimateUOTrainer:
             expected_character_id=expected_char,
             stat_limits=stat_limits,
             walk_radius=walk_radius,
+            health_limit=health_limit,
             resource_container_id=self.selection.resources.serial,
             output_container_id=self.selection.output.serial,
             continue_on_failure=plan.continue_on_failure,

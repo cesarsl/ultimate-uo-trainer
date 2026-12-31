@@ -22,6 +22,9 @@ backpack, first moving whatever your hands hold into the backpack. If it cannot,
 it warns, stops chopping and retries every minute, or continues as soon as you
 equip an axe yourself.
 
+The [safety stop](../README.md#safety-stop-while-gathering) ends the session when
+your health gets too low.
+
 At 80% weight, 100 backpack items or a full-pack message, it cuts logs into
 boards, walks to the **Pick Output** container and deposits only the wood and
 bonus drops (bark, fungi, switches, plants, amber) gained this session. The container must stand near the start (not a bank box or a bag
@@ -70,9 +73,10 @@ container once carving no longer makes enough room. Big fish trophies, rare fish
 and magic fish stay whole. Without a blade, all fish are unloaded whole.
 
 When no water in reach and in view can raise the skill, it unloads and stops with an
-explanation. At high skill a cast can bring up a sea serpent. The trainer logs a
-warning but does not fight or flee, so stay close. Nets, maps and bottles are on
-the serpent; chests land at your feet and are left there.
+explanation. At high skill a cast can bring up a sea serpent. The trainer then
+stops, alerts you and tries to run away, unless **Stop below health (%)** is 0. It
+does not fight, and a serpent can follow along the shore, so stay close. Nets, maps
+and bottles are on the serpent; chests land at your feet and are left there.
 
 ## Crafting
 

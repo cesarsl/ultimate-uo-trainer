@@ -35,13 +35,13 @@ if you set `LastScriptFullPath` under your profile in `Profiles.ini`.
 
 Click **Queue** to train several skills in a row. Give each one a target, or leave
 it blank to train to the skill cap. Skills already at their target are skipped.
-The queue uses your saved containers, stat limits and walk radius, but not a
-picked target. Your last queue is saved per character when you run it.
+The queue uses your saved containers, stat limits, walk radius and health limit,
+but not a picked target. Your last queue is saved per character when you run it.
 
 By default, the queue ends if a skill stops before reaching its target or cap.
 Tick **Skip a failed skill and continue** to move on instead. It still ends if you
 click **Stop**, disconnect without [resuming](#resume-after-a-disconnect),
-switch characters, die or stop on low health.
+switch characters, die, or stop on low health or danger.
 
 The status bar shows the current step while the queue runs, then how many skills
 were completed, already at target, failed or not finished.
@@ -64,6 +64,17 @@ and picked target, then starts the skill again. It stops instead if:
 
 Items crafted before the drop but not yet stored stay in your backpack. Each
 restart appears as its own session in the history.
+
+### Safety stop while gathering
+
+Fishing, Mining and Lumberjacking stop, alert you and try to run from the attacker
+when your health drops below **Stop below health (%)**, or as soon as a sea serpent
+surfaces. The limit is 50% by default and saved per character. Set it to 0 to turn
+off both.
+
+The trainer does not fight or heal. It runs for up to 30 seconds from hostile
+creatures and players in view. If it sees none or finds no way out, the character
+stays where it is. The status bar says what happened. It does not resume after this.
 
 ### Alerts
 
@@ -137,7 +148,9 @@ Check both containers before restarting.
 - **A trash barrel chosen as Pick Output discards** everything deposited there.
 - **Some spells are dangerous.** Several deal area damage, and Noble Sacrifice can
   leave you at 1 HP. Check **Setup** first.
-- **Fishing can bring up sea serpents** at high skill. The trainer does not fight or flee.
+- **Fishing can bring up sea serpents** at high skill. The trainer tries to [run
+  away](#safety-stop-while-gathering), but serpents can follow along the shore and
+  attack from a distance.
 
 ## Supported skills
 
@@ -193,6 +206,7 @@ python3 -m unittest discover -s tests -v
 - Keep every finished session in the history window permanently, including those still in your existing logs.
 - Filter the history by skill and character, see your total gain over time, and export it as CSV.
 - Optionally resume a skill or queue after a disconnect, once your character, containers and target check out.
+- Stop gathering, alert you and try to run away on low health or when a sea serpent surfaces.
 
 ### 1.2.0
 

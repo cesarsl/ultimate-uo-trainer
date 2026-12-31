@@ -331,6 +331,8 @@ class Fishing(WalkingGatherer):
     def _apply_outcome(self, outcome, spot) -> None:
         if outcome == "serpent":
             logger.warning("%s: a sea serpent surfaced nearby!", self._skill)
+            if self._health_limit > 0:
+                self._threat = "a sea serpent surfaced"
             outcome = "success"
         if outcome in ("too_far", "cannot"):
             self._skip_refused(spot, outcome)
