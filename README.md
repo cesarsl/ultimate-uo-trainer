@@ -201,7 +201,7 @@ python3 -m unittest discover -s tests -v
 
 ## Changelog
 
-### Unreleased
+### 1.3.0
 
 - Keep every finished session in the history window permanently, including those still in your existing logs.
 - Filter the history by skill and character, see your total gain over time, and export it as CSV.
