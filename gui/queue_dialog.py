@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from packages.queue import QueueStep
+from packages.queue import QueuePlan, QueueStep
 
 
 def parse_target_text(text: str) -> float | None:
@@ -22,19 +22,19 @@ def parse_target_text(text: str) -> float | None:
 def prompt_queue_steps(
     parent,
     skill_names: list[str],
-    initial_steps: list[QueueStep] | None = None,
-) -> list[QueueStep] | None:
-    """Open a modal queue builder dialog; return chosen steps or None."""
+    initial: QueuePlan | None = None,
+) -> QueuePlan | None:
+    """Open a modal queue builder dialog; return the chosen plan or None."""
     import tkinter as tk
     from tkinter import ttk
 
-    result: dict[str, list[QueueStep] | None] = {"steps": None}
-    steps: list[QueueStep] = list(initial_steps or ())
+    result: dict[str, QueuePlan | None] = {"plan": None}
+    steps: list[QueueStep] = list(initial.steps if initial else ())
 
     dialog = tk.Toplevel(parent)
     dialog.title("Skill Queue")
-    dialog.geometry("460x380")
-    dialog.minsize(420, 320)
+    dialog.geometry("460x430")
+    dialog.minsize(445, 420)
     dialog.transient(parent)
     dialog.update_idletasks()
     dialog.wait_visibility()
@@ -138,11 +138,11 @@ def prompt_queue_steps(
         if not steps:
             error_var.set("Add at least one skill before running the queue.")
             return
-        result["steps"] = list(steps)
+        result["plan"] = QueuePlan(list(steps), continue_var.get())
         dialog.destroy()
 
     def _cancel(_event=None) -> None:
-        result["steps"] = None
+        result["plan"] = None
         dialog.destroy()
 
     add_btn.configure(command=_add)
@@ -160,6 +160,13 @@ def prompt_queue_steps(
     )
     ttk.Button(controls, text="Clear", width=7, command=_clear).pack(side=tk.LEFT)
 
+    continue_var = tk.BooleanVar(
+        dialog, value=bool(initial and initial.continue_on_failure)
+    )
+    ttk.Checkbutton(
+        body, text="Skip a failed skill and continue", variable=continue_var
+    ).pack(anchor="w", pady=(0, 8))
+
     actions = ttk.Frame(body)
     actions.pack(fill=tk.X)
     ttk.Button(actions, text="Run Queue", width=11, command=_run).pack(side=tk.RIGHT)
@@ -170,4 +177,4 @@ def prompt_queue_steps(
     _refresh(0 if steps else None)
     combo.focus_set()
     dialog.wait_window()
-    return result["steps"]
+    return result["plan"]

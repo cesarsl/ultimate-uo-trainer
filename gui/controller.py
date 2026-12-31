@@ -13,7 +13,7 @@ from gui.settings import MAX_WALK_RADIUS, MIN_WALK_RADIUS, Settings
 from logger import logger
 from packages.client import character
 from packages.crafting import materials
-from packages.queue import SkillQueue
+from packages.queue import QueuePlan, QueueStep, SkillQueue
 from packages.registry import (
     SKILL_TRAINERS,
     load_skill_info,
@@ -39,7 +39,7 @@ class UltimateUOTrainer:
         self._thread = None
         self._queue = None
         self._sell_window = None
-        self._last_queue_steps = []
+        self._queue_plans = {}
         self.selection = ClientSelection(
             self._window, self._is_running, self._settings, self._update_character
         )
@@ -313,6 +313,14 @@ class UltimateUOTrainer:
             self.selection.character_id, output.serial
         )
 
+    def _saved_queue(self, character_id: str) -> QueuePlan:
+        """Return this character's last queue, or an empty one."""
+        plan = self._queue_plans.get(character_id)
+        if plan is None:
+            steps, skip = self._settings.queue(character_id, SKILL_TRAINERS)
+            plan = QueuePlan([QueueStep(*step) for step in steps], skip)
+        return plan
+
     def _on_queue(self) -> None:
         if self._is_running():
             self._window.Element("status_bar").Update(
@@ -333,11 +341,12 @@ class UltimateUOTrainer:
             )
             return
         expected_char = self.selection.character_id
-        steps = self._window.prompt_queue_steps(
-            sorted(SKILL_TRAINERS), self._last_queue_steps
+        plan = self._window.prompt_queue_steps(
+            sorted(SKILL_TRAINERS), self._saved_queue(expected_char)
         )
-        if not steps:
+        if not plan:
             return
+        steps = plan.steps
         current_char = character.identity()
         if not current_char or current_char != expected_char:
             self.selection.sync_character(choice, current=current_char)
@@ -345,7 +354,12 @@ class UltimateUOTrainer:
                 "Character changed. Start the queue again."
             )
             return
-        self._last_queue_steps = list(steps)
+        # Keep a copy for this run in case the project folder is read-only.
+        self._queue_plans[expected_char] = plan
+        if not self._settings.save_queue(
+            expected_char, steps, plan.continue_on_failure
+        ):
+            logger.warning("Could not save the queue for %s", expected_char)
         stat_limits = self._read_stat_limits()
         if stat_limits is None:
             return
@@ -365,9 +379,13 @@ class UltimateUOTrainer:
 
         active_skill = [choice]
 
-        def _on_step(skill: str, current: float) -> None:
+        def _on_step(skill: str, current: float, index: int, problems: int) -> None:
             active_skill[0] = skill
             self._show_queued_skill(skill, current)
+            progress = f"Queue {index}/{len(steps)}"
+            if problems:
+                progress += f", {problems} with problems"
+            self._window.Element("queue_progress").Update(f"{progress}  •  ")
 
         queue = SkillQueue(
             self._window,
@@ -377,6 +395,7 @@ class UltimateUOTrainer:
             walk_radius=walk_radius,
             resource_container_id=self.selection.resources.serial,
             output_container_id=self.selection.output.serial,
+            continue_on_failure=plan.continue_on_failure,
             on_step=_on_step,
         )
         self._queue = queue
@@ -387,20 +406,15 @@ class UltimateUOTrainer:
 
         def _run_queue() -> None:
             try:
-                reason = queue.run()
-                summary = (
-                    f"Queue finished ({reason}): "
-                    f"{len(queue.completed)}/{len(steps)} completed"
-                )
-                if reason != "completed" and queue.stop_detail:
-                    summary += f" — {queue.stop_detail}"
-                self._window.Element("status_bar").Update(summary)
+                queue.run()
+                self._window.Element("status_bar").Update(queue.summary())
             except Exception as exc:  # noqa: BLE001
                 logger.exception("Skill queue failed.")
                 self._window.Element("status_bar").Update(
                     f"Queue failed ({type(exc).__name__})."
                 )
             finally:
+                self._window.Element("queue_progress").Update("")
                 # Post control unlock before this thread counts as finished.
                 set_training(
                     self._window,

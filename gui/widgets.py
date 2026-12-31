@@ -294,6 +294,9 @@ class TrainerWidgets:
         footer = ttk.Frame(self.root, style="Status.TFrame", padding=(14, 7))
         footer.pack(side=tk.BOTTOM, fill=tk.X)
         self._value(footer, "rate_hint", "", "StatusMuted.TLabel").pack(side=tk.RIGHT)
+        self._value(footer, "queue_progress", "", "StatusMuted.TLabel").pack(
+            side=tk.LEFT
+        )
         self._value(footer, "status_bar", "Ready", "Status.TLabel", anchor="w").pack(
             fill=tk.X, expand=True
         )

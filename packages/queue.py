@@ -16,6 +16,19 @@ from packages.registry import (
 )
 
 _COMPLETED_REASONS = frozenset(("skill_cap", "skill_target"))
+# These end the queue even when it may continue past failed steps.
+_FINAL_REASONS = frozenset(
+    (
+        "manual",
+        "window_closed",
+        "interrupted",
+        "disconnected",
+        "character_changed",
+        "dead",
+        "low_hp",
+    )
+)
+_USER_REASONS = frozenset(("manual", "window_closed"))
 _CANONICAL_SKILLS = {name.casefold(): name for name in SKILL_TRAINERS}
 
 
@@ -24,6 +37,29 @@ class QueueStep(NamedTuple):
 
     skill: str
     target: float | None = None
+
+
+class QueuePlan(NamedTuple):
+    """Steps chosen by the user and how to treat a failed one."""
+
+    steps: list[QueueStep]
+    continue_on_failure: bool = False
+
+
+class StepResult(NamedTuple):
+    """Outcome of one step: completed, skipped (already at goal) or failed."""
+
+    step: QueueStep
+    status: str
+    reason: str = ""
+    detail: str = ""
+
+    @property
+    def has_problem(self) -> bool:
+        """Include steps that reached their goal but could not finish cleanly."""
+        return self.status == "failed" or bool(
+            self.reason and self.reason not in _COMPLETED_REASONS
+        )
 
 
 def parse_queue_spec(spec: str) -> list[QueueStep]:
@@ -67,6 +103,7 @@ class SkillQueue:
         walk_radius: int | None = None,
         resource_container_id: int = 0,
         output_container_id: int = 0,
+        continue_on_failure: bool = False,
         on_step=None,
     ) -> None:
         if not steps:
@@ -83,13 +120,50 @@ class SkillQueue:
         self._walk_radius = walk_radius
         self._resource_container_id = resource_container_id
         self._output_container_id = output_container_id
+        self._continue_on_failure = continue_on_failure
         self._on_step = on_step
         self._stop_event = threading.Event()
         self._active = None
         self._lock = threading.Lock()
-        self.completed: list[QueueStep] = []
+        self.results: list[StepResult] = []
         self.stop_reason = None
         self.stop_detail = ""
+
+    @property
+    def completed(self) -> list[QueueStep]:
+        """Return the steps at their goal, including those skipped."""
+        return [result.step for result in self.results if result.status != "failed"]
+
+    @property
+    def problems(self) -> list[StepResult]:
+        """Return the steps that failed or could not finish cleanly."""
+        return [result for result in self.results if result.has_problem]
+
+    def _count(self, status: str) -> int:
+        return sum(result.status == status for result in self.results)
+
+    def summary(self) -> str:
+        """Describe a finished queue in one line."""
+        counts = [f"{self._count('completed')} completed"]
+        for count, label in (
+            (self._count("skipped"), "already at target"),
+            (self._count("failed"), "failed"),
+            (len(self._steps) - len(self.results), "not finished"),
+        ):
+            if count:
+                counts.append(f"{count} {label}")
+        text = f"Queue finished ({self.stop_reason}): {', '.join(counts)}"
+        if self.stop_reason == "completed_with_problems":
+            names = ", ".join(
+                f"{result.step.skill} ({result.reason})" for result in self.problems
+            )
+            text += f" — check {names}"
+        elif self.stop_reason != "completed" and self.stop_detail:
+            text += f" — {self.stop_detail}"
+        return text
+
+    def _may_continue(self, reason: str) -> bool:
+        return self._continue_on_failure and reason not in _FINAL_REASONS
 
     def terminate(self, reason: str = "manual") -> None:
         """Stop the queue and forward termination to the active trainer."""
@@ -121,12 +195,26 @@ class SkillQueue:
         if supports_output_container(step.skill):
             trainer._output_container_id = self._output_container_id
 
+    def _record_failure(self, step: QueueStep, reason: str, detail: str) -> None:
+        self.results.append(StepResult(step, "failed", reason, detail))
+        log_event(
+            "queue.step_failed",
+            "Queue step failed: %s (%s)",
+            step.skill,
+            reason,
+            level=logging.WARNING,
+            skill=step.skill,
+            stop_reason=reason,
+            stop_detail=detail,
+        )
+
     def run(self) -> str:
         """Execute queued steps sequentially and return the final stop reason."""
         log_event(
             "queue.start",
             "Queue started with %d step(s)",
             len(self._steps),
+            continue_on_failure=self._continue_on_failure,
             steps=[
                 {"skill": step.skill, "target": step.target} for step in self._steps
             ],
@@ -146,6 +234,9 @@ class SkillQueue:
                 if stats.cap <= 0:
                     final_reason = "skill_unavailable"
                     detail = f"{step.skill} cap unavailable ({stats.cap:.1f})"
+                    self._record_failure(step, final_reason, detail)
+                    if self._may_continue(final_reason):
+                        continue
                     break
                 goal = stats.cap if step.target is None else min(stats.cap, step.target)
                 if stats.real >= goal:
@@ -157,7 +248,7 @@ class SkillQueue:
                         stats.real,
                         goal,
                     )
-                    self.completed.append(step)
+                    self.results.append(StepResult(step, "skipped"))
                     continue
                 trainer = SKILL_TRAINERS[step.skill](self._window)
                 current = getattr(trainer, "character_id", "")
@@ -189,7 +280,9 @@ class SkillQueue:
                     total=len(self._steps),
                 )
                 if self._on_step is not None:
-                    self._on_step(step.skill, stats.current)
+                    self._on_step(
+                        step.skill, stats.current, index, len(self.problems)
+                    )
                 try:
                     trainer.run()
                 finally:
@@ -197,13 +290,24 @@ class SkillQueue:
                         self._active = None
                 step_reason = trainer._stop_reason or "interrupted"
                 if step_reason in _COMPLETED_REASONS:
-                    self.completed.append(step)
+                    self.results.append(StepResult(step, "completed", step_reason))
                     continue
-                if getattr(trainer, "_goal_reached", False):
-                    self.completed.append(step)
                 final_reason = step_reason
                 detail = getattr(trainer, "_stop_detail", "") or step.skill
-                break
+                if getattr(trainer, "_goal_reached", False):
+                    self.results.append(
+                        StepResult(step, "completed", step_reason, detail)
+                    )
+                elif step_reason not in _USER_REASONS:
+                    self._record_failure(step, step_reason, detail)
+                if not self._may_continue(step_reason):
+                    break
+            else:
+                if self.problems:
+                    final_reason = "completed_with_problems"
+                    detail = self.problems[-1].detail
+                else:
+                    final_reason, detail = "completed", ""
         except ConnectionError:
             final_reason = "disconnected"
             detail = "client disconnected"
@@ -224,6 +328,15 @@ class SkillQueue:
                 stop_reason=final_reason,
                 stop_detail=detail,
                 completed=len(self.completed),
+                problems=[
+                    {
+                        "skill": result.step.skill,
+                        "status": result.status,
+                        "reason": result.reason,
+                        "detail": result.detail,
+                    }
+                    for result in self.problems
+                ],
                 total=len(self._steps),
             )
         return final_reason

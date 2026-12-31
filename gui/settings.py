@@ -14,6 +14,7 @@ MAX_STAT_VALUE = 255
 DEFAULT_WALK_RADIUS = 20
 MIN_WALK_RADIUS = 2
 MAX_WALK_RADIUS = 50
+MAX_SKILL_TARGET = 120.0
 
 
 class Settings:
@@ -145,4 +146,43 @@ class Settings:
             if not isinstance(profiles, dict):
                 profiles = data["walk_radius"] = {}
             profiles[character] = value
+            return self._write(data)
+
+    def queue(self, character: str, skills) -> tuple:
+        """Return one character's saved (skill, target) steps and skip option."""
+        profiles = self._read().get("queues")
+        saved = profiles.get(character) if isinstance(profiles, dict) else None
+        if not character or not isinstance(saved, dict):
+            return [], False
+        entries = saved.get("steps")
+        steps = []
+        for entry in entries if isinstance(entries, list) else ():
+            if not isinstance(entry, dict):
+                continue
+            skill, target = entry.get("skill"), entry.get("target")
+            if not isinstance(skill, str) or skill not in skills:
+                continue
+            if target is not None and (
+                type(target) not in (int, float)
+                or not 0.0 < target <= MAX_SKILL_TARGET
+            ):
+                continue
+            steps.append((skill, None if target is None else float(target)))
+        return steps, saved.get("continue_on_failure") is True
+
+    def save_queue(self, character: str, steps, continue_on_failure: bool) -> bool:
+        """Remember one character's (skill, target) steps and skip option."""
+        if not character:
+            return False
+        with self._lock:
+            data = self._read()
+            profiles = data.get("queues")
+            if not isinstance(profiles, dict):
+                profiles = data["queues"] = {}
+            profiles[character] = {
+                "steps": [
+                    {"skill": skill, "target": target} for skill, target in steps
+                ],
+                "continue_on_failure": bool(continue_on_failure),
+            }
             return self._write(data)
