@@ -10,6 +10,13 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from uuid import uuid4
 
+from logger.sessions import (
+    LOG_BACKUPS,
+    LOG_NAME,
+    SessionFileHandler,
+    import_sessions,
+)
+
 logger = logging.getLogger("stealth_scripts.uuot")
 _session = ContextVar("uuot_session", default=None)
 _LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
@@ -40,28 +47,38 @@ def configure_logging(directory: Path = _LOG_DIR) -> None:
     level = os.getenv("UUOT_LOG_LEVEL", "INFO").strip().upper()
     if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
         level = "INFO"
-    logger.setLevel(level)
+    # Handlers apply the chosen level, so session history is kept at any level.
+    logger.setLevel(min(logging.getLevelName(level), logging.INFO))
     logger.propagate = False
     for handler in logger.handlers[:]:
         logger.removeHandler(handler)
         handler.close()
 
     console = logging.StreamHandler()
+    console.setLevel(level)
     console.setFormatter(logging.Formatter("[%(levelname)s] %(message)s"))
     logger.addHandler(console)
     try:
         directory.mkdir(parents=True, exist_ok=True)
         output = RotatingFileHandler(
-            directory / "trainer.jsonl",
+            directory / LOG_NAME,
             maxBytes=2 * 1024 * 1024,
-            backupCount=3,
+            backupCount=LOG_BACKUPS,
             encoding="utf-8",
         )
     except OSError as exc:
         logger.warning("File logging unavailable; using console only: %s", exc)
         return
+    output.setLevel(level)
     output.setFormatter(_JsonFormatter())
     logger.addHandler(output)
+    sessions = SessionFileHandler(directory)
+    sessions.setFormatter(_JsonFormatter())
+    logger.addHandler(sessions)
+    try:
+        import_sessions(directory)
+    except OSError as exc:
+        logger.warning("Could not import earlier sessions: %s", exc)
 
 
 @contextmanager

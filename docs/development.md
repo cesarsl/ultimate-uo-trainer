@@ -37,6 +37,9 @@ when a background helper is running.
 Launching `scripts/uuot.py` writes readable console messages and one JSON object
 per line to `logs/trainer.jsonl`. Files rotate at 2 MiB, with three backups.
 If the log directory isn't writable, the trainer uses the console alone.
+Each `session.end` record is also saved to its own file in `logs/sessions`,
+whatever the log level, and the history window reads only those files. Every
+launch imports sessions that are in the logs but not in that folder.
 Set `UUOT_LOG_LEVEL` in Stealth's environment before launch: `INFO` (default),
 `DEBUG` (includes stack scans), `WARNING`, `ERROR` or `CRITICAL`.
 

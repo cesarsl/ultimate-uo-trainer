@@ -344,6 +344,43 @@ class LoggingTests(TrainerTestCase):
         self.assertEqual(summary["materials_consumed"], {"0x1bf2": 2})
         self.assertEqual(summary["products_deposited"], {"0xf9f": 1})
 
+    def _run_hiding(self):
+        from packages.hiding import Hiding
+
+        trainer = Hiding(_make_mock_window()[0])
+        trainer.terminate()
+        trainer.run()
+
+    def test_finished_session_is_saved_at_any_log_level(self):
+        """Keep history even when the log only records warnings."""
+        from gui.history import load_session_history
+
+        with patch.dict(os.environ, UUOT_LOG_LEVEL="ERROR"):
+            configure_logging(self.directory)
+        self._run_hiding()
+        (row,) = load_session_history(self.directory)
+        self.assertEqual((row.skill, row.stop_reason), ("Hiding", "manual"))
+        self.assertEqual((self.directory / "trainer.jsonl").read_text(), "")
+        self.assertEqual(self.console.getvalue(), "")
+
+    def test_saved_session_is_not_imported_again(self):
+        """Recognize a session present in both the log and its own file."""
+        from gui.history import load_session_history
+
+        configure_logging(self.directory)
+        self._run_hiding()
+        configure_logging(self.directory)
+        self.assertEqual(len(load_session_history(self.directory)), 1)
+
+    def test_blocked_session_folder_does_not_stop_training(self):
+        """Report an unusable folder and still log the finished session."""
+        (self.directory / "sessions").touch()
+        configure_logging(self.directory)
+        self._run_hiding()
+        self.assertEqual(len(self._records("session.end")), 1)
+        configure_logging(self.directory)
+        self.assertIn("Could not import earlier sessions", self.console.getvalue())
+
     def test_unavailable_directory_falls_back_to_console(self):
         """A failed file handler must not break the trainer or console logging."""
         blocked = self.directory / "file"
