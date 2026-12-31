@@ -482,6 +482,37 @@ class SkillQueueTests(TrainerTestCase):
             "— spell detail",
         )
 
+    def test_controller_alerts_once_when_queue_ends_on_its_own(self):
+        """Alert at the end of a queue, but not after the user stops it."""
+        from gui.controller import UltimateUOTrainer
+        from gui.settings import Settings
+        from packages.queue import QueuePlan, QueueStep
+
+        for reason, alerts in (("completed", 1), ("dead", 1), ("manual", 0)):
+            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as folder:
+                window, elements = _make_mock_window()
+                window.get_skill_choice.return_value = "Hiding"
+                window.get_stat_limits.return_value = dict.fromkeys(
+                    ("str", "dex", "int"), "0"
+                )
+                window.get_walk_radius.return_value = "20"
+                window.prompt_queue_steps.return_value = QueuePlan(
+                    [QueueStep("Hiding", 60.0), QueueStep("Stealth", 60.0)]
+                )
+                app = UltimateUOTrainer(
+                    window=window, settings=Settings(Path(folder) / "state.json")
+                )
+
+                def run(queue, reason=reason):
+                    """End the queue at once."""
+                    queue.stop_reason = reason
+
+                with patch("gui.controller.SkillQueue.run", run):
+                    app._on_queue()
+                    app._thread.join(timeout=5)
+                self.assertFalse(app._thread.is_alive())
+                self.assertEqual(elements["alert"].Update.call_count, alerts)
+
     def test_settings_round_trip_and_ignore_bad_queue_data(self):
         """Keep queues per character and drop unusable saved steps."""
         from gui.settings import Settings

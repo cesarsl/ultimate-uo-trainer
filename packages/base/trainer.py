@@ -19,6 +19,9 @@ from logger import log_event, logger, training_session
 from packages.base.progress import ProgressMixin
 from packages.client import character, inventory, journal
 
+# The user asked for these stops, so they need no alert.
+USER_STOP_REASONS = frozenset(("manual", "window_closed"))
+
 
 class BaseSkillTrainer(ProgressMixin, threading.Thread):
     """Base thread for training a UO skill with periodic UI updates."""
@@ -359,6 +362,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
                 logger.exception("Could not finalize %s session", self._skill)
             if self._reset_controls:
                 set_training(self._window, False)
+                self._alert_ended()
             log_event(
                 "session.end",
                 "%s: %s",
@@ -368,6 +372,14 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
                 stop_detail=self._stop_detail,
                 **self._session_fields(monotonic()),
             )
+
+    def _alert_ended(self) -> None:
+        """Tell an absent user that the session ended without them."""
+        if self._stop_reason in USER_STOP_REASONS:
+            return
+        reached = self._stop_reason in ("skill_cap", "skill_target")
+        outcome = "finished" if reached else "stopped"
+        self._window.Element("alert").Update(f"{self._skill} {outcome}")
 
     def _finish_session(self) -> None:
         """Finalize skill-specific counters before writing the session summary."""

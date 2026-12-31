@@ -7,6 +7,7 @@ import threading
 from typing import NamedTuple
 
 from logger import log_event, logger
+from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character
 from packages.registry import (
     SKILL_TRAINERS,
@@ -28,7 +29,6 @@ _FINAL_REASONS = frozenset(
         "low_hp",
     )
 )
-_USER_REASONS = frozenset(("manual", "window_closed"))
 _CANONICAL_SKILLS = {name.casefold(): name for name in SKILL_TRAINERS}
 
 
@@ -298,7 +298,7 @@ class SkillQueue:
                     self.results.append(
                         StepResult(step, "completed", step_reason, detail)
                     )
-                elif step_reason not in _USER_REASONS:
+                elif step_reason not in USER_STOP_REASONS:
                     self._record_failure(step, step_reason, detail)
                 if not self._may_continue(step_reason):
                     break

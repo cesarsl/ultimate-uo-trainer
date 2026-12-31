@@ -24,6 +24,18 @@ class DashboardTests(TrainerTestCase):
         configure_styles(self.root)
         self.view = TrainerWidgets(self.root)
 
+    def test_alert_title_clears_on_focus(self):
+        """Mark a background window and restore its title on any focus event."""
+        from gui.attention import Attention
+
+        attention = Attention(self.root, "Trainer")
+        with patch.object(self.root, "bell") as bell:
+            attention.alert("Hiding finished")
+        bell.assert_called_once_with()
+        self.assertEqual(self.root.title(), "● Hiding finished - Trainer")
+        self.view.widgets["toggle"].event_generate("<FocusIn>")
+        self.assertEqual(self.root.title(), "Trainer")
+
     def test_details_float_without_resizing(self):
         """Keep long instructions outside the layout and clear them on switch."""
         view = self.view

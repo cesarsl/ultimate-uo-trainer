@@ -208,6 +208,7 @@ class ProgressMixin:
                 level=logging.WARNING,
                 **self._session_fields(now),
             )
+            self._window.Element("alert").Update(f"{self._skill}: no skill gain")
         self._stalled = stalled
         if now - self._last_report >= self._PROGRESS_SECONDS:
             self._last_report = now
