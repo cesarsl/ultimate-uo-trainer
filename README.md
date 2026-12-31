@@ -56,7 +56,8 @@ button flashes. Clicking **Stop** does not trigger an alert.
 
 ### Session history
 
-Click **History** to see the gain, rate, duration and stop reason of your last 50 sessions.
+Click **History** to see the gain, rate, duration and stop reason of every finished session.
+They are kept permanently in `logs/sessions`. Sessions still in your older logs are added at launch.
 
 ![Session History window with example Magery, Hiding, Mining, Tailoring and other sessions](assets/img/history.png)
 
@@ -165,6 +166,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 ## Changelog
+
+### Unreleased
+
+- Keep every finished session in the history window permanently, including those still in your existing logs.
 
 ### 1.2.0
 

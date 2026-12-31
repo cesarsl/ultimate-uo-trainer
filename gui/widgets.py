@@ -103,7 +103,7 @@ class TrainerWidgets:
         )
         history.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
         self.widgets["history"] = history
-        Tooltip(history, "View recent completed training sessions.")
+        Tooltip(history, "View all finished training sessions.")
         queue = ttk.Button(
             selector_frame,
             text="Queue",

@@ -1,4 +1,4 @@
-"""Tests for reading and formatting trainer session history logs."""
+"""Tests for saving, importing and formatting trainer session history."""
 
 import json
 import tempfile
@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from gui.history import format_history_rows, load_session_history
+from logger.sessions import import_sessions, save_session, sessions_dir
 
 
 class SessionHistoryTests(unittest.TestCase):
@@ -65,6 +66,7 @@ class SessionHistoryTests(unittest.TestCase):
                     ).encode("utf-8")
                 )
 
+            import_sessions(directory)
             rows = load_session_history(directory)
             self.assertEqual(
                 [row.skill for row in rows], ["Hiding", "Alchemy", "Magery"]
@@ -108,5 +110,51 @@ class SessionHistoryTests(unittest.TestCase):
             (directory / "trainer.jsonl").write_text(
                 json.dumps(bad) + "\n" + json.dumps(good) + "\n", encoding="utf-8"
             )
+            import_sessions(directory)
             rows = load_session_history(directory)
             self.assertEqual([row.skill for row in rows], ["Hiding"])
+
+    def test_sessions_survive_log_rotation_without_duplicates(self):
+        """Keep imported sessions after their log is gone, and import once."""
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            log = directory / "trainer.jsonl.3"
+            lines = [
+                {
+                    "time": f"2026-12-25T12:{minute:02d}:00.500000+00:00",
+                    "event": "session.end",
+                    "session": session,
+                    "skill": "Hiding",
+                    "fields": {"gain": 1.0},
+                }
+                for minute, session in enumerate(["a" * 32, "../escape", None])
+            ]
+            log.write_text("\n".join(map(json.dumps, lines)), encoding="utf-8")
+            self.assertEqual(import_sessions(directory), 3)
+            self.assertEqual(import_sessions(directory), 0)
+            log.unlink()
+            self.assertEqual(len(load_session_history(directory)), 3)
+            self.assertEqual(len(list(sessions_dir(directory).iterdir())), 3)
+
+    def test_shows_more_than_fifty_sessions(self):
+        """Do not hide old sessions once they are kept permanently."""
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for minute in range(60):
+                record = {
+                    "time": f"2026-12-25T12:{minute:02d}:00+00:00",
+                    "event": "session.end",
+                    "skill": "Hiding",
+                }
+                self.assertTrue(save_session(directory, json.dumps(record)))
+            self.assertEqual(len(load_session_history(directory)), 60)
+            self.assertEqual(len(load_session_history(directory, limit=5)), 5)
+
+    def test_skips_unreadable_session_files(self):
+        """Ignore damaged files instead of failing to open the history."""
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            sessions_dir(directory).mkdir()
+            for name, content in (("a", b"\xff"), ("b", b"{"), ("c", b"[]")):
+                (sessions_dir(directory) / f"{name}.json").write_bytes(content)
+            self.assertEqual(load_session_history(directory), [])
