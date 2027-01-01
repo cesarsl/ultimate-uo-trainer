@@ -77,6 +77,7 @@ class TidyWindow:
         self._items = {}
         self._destinations = {}
         self._labels = {}
+        # Never pruned: a failed read or closed bag must not tick an item again.
         self._unticked = set()
         self._notes = {}
         self._combos = {}
@@ -94,7 +95,7 @@ class TidyWindow:
         dialog = self._dialog = tk.Toplevel(parent)
         dialog.title("Tidy Backpack")
         dialog.geometry("980x660")
-        dialog.minsize(900, 640)
+        dialog.minsize(900, 660)
         dialog.transient(parent)
         dialog.protocol("WM_DELETE_WINDOW", self.close)
         dialog.bind("<Escape>", lambda _event: self.close())
@@ -103,7 +104,8 @@ class TidyWindow:
         body.pack(fill=tk.BOTH, expand=True)
         ttk.Label(
             body,
-            text="Choose where each category goes. Untick anything that should stay.",
+            text="Choose where each category goes. Untick anything that should stay.\n"
+            "To list your bank box, open it in the game, then click Refresh.",
         ).pack(fill=tk.X, pady=(0, 8))
 
         # Packed before the list so a short window never hides the buttons.
@@ -335,7 +337,6 @@ class TidyWindow:
         self._items = {item.serial: item for item in items}
         self._destinations = destinations
         self._labels = destination_labels(destinations.values())
-        self._unticked &= self._items.keys()
         self._show_choices()
         self._show_items()
         message = problems
