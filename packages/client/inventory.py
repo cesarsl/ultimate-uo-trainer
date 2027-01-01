@@ -261,9 +261,9 @@ def move_stack(
         if destination != backpack and quantity == 1 and GetQuantity(serial) == 1:
             original_ids = set(find_ids(backpack, (graphic,)))
     # Inventory scans and drag delays can span a character switch.
-    if (stop_event.is_set() and not allow_after_stop) or (
-        can_act is not None and not can_act()
-    ):
+    if can_act is not None and not can_act():
+        return False
+    if stop_event.is_set() and not allow_after_stop:
         return False
     # Until its effect is seen, a sent move is in doubt, even if the call fails.
     earlier = unconfirmed_moves()

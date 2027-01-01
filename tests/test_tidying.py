@@ -360,6 +360,29 @@ class TidyTests(TidyingCase):
         self.assertEqual(run.moved, 1)
         self.assertIn("tiles away", run.reason)
 
+    def test_stop_during_move_pause_preserves_confirmed_result(self):
+        """The confirmed count is visible before the next lift is allowed."""
+        items = [self.world.add(PICKAXE), self.world.add(0x1234)]
+        listed = self.listed()
+        target = self.tidying.destination(BAG)
+        run = self.tidying.Tidy(
+            [(listed[serial], target) for serial in items],
+            character_id="TestShard:1",
+        )
+        counts = []
+
+        def stop_during_pause(_seconds):
+            """Simulate a Stop click during the server delay."""
+            counts.append(run.moved)
+            run.terminate()
+            return True
+
+        with patch.object(run._stop_event, "wait", stop_during_pause):
+            run.run()
+        self.assertEqual(counts, [1])
+        self.assertEqual(run.reason, "stopped")
+        self.assertEqual(self.world.items[items[1]].holder, PACK)
+
     def test_stop_during_second_progress_message(self):
         """Stopping before the next move must not count as a refusal."""
         items = [self.world.add(PICKAXE), self.world.add(0x1234)]
