@@ -37,6 +37,22 @@ class InventoryTests(TrainerTestCase):
         self.assertFalse(move_stack(1, 0, 2, stop_event=Event()))
         self.stealth_mock.MoveItem.assert_not_called()
 
+    def test_stop_during_character_check_prevents_lift(self):
+        """A Stop received during the final client query cancels the move."""
+        from packages.client.inventory import move_stack
+
+        stop = Event()
+
+        def check_character():
+            """Simulate a valid character and a concurrent Stop click."""
+            stop.set()
+            return True
+
+        self.assertFalse(
+            move_stack(1, 1, 0xCAFE, stop_event=stop, can_act=check_character)
+        )
+        self.stealth_mock.MoveItem.assert_not_called()
+
     def test_unconfirmed_refill_stops_without_retrying(self):
         """An accepted but partial transfer must not count as a full batch."""
         from packages.crafting import Carpentry

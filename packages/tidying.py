@@ -367,7 +367,10 @@ class Tidy:
                 self._check()
                 self._report(f"Moving {item.name} ({number} of {len(self._moves)})…")
                 self._check()
-                self.results.append(ItemResult(item, self._move(item, target)))
+                reason = self._move(item, target)
+                self.results.append(ItemResult(item, reason))
+                if not reason and number < len(self._moves):
+                    self._pause(MOVE_PAUSE_SECONDS)
         except TidyStopped as exc:
             self.reason = str(exc)
         except ConnectionError:
@@ -436,10 +439,10 @@ class Tidy:
             )
         if arrived:
             self._refusals.pop(target.serial, None)
-            self._stop_event.wait(MOVE_PAUSE_SECONDS)
             return ""
         if Backpack() not in holders(serial):
             raise TidyStopped(f"{item.name} left your backpack but did not arrive")
+        self._check()
         self._refusals[target.serial] = self._refusals.get(target.serial, 0) + 1
         self._stop_event.wait(MOVE_PAUSE_SECONDS)
         return f"refused by {target.name}"
