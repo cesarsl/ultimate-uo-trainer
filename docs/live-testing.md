@@ -169,7 +169,43 @@ def run_live(cls, *, custom_target=0, settle=1.5, wait_after=0.0):
   `inventory.find_ids(Backpack(), graphics, include_first=True)` when items may
   live inside a pouch.
 
-## 5. Safety and wrap-up
+## 5. Testing Tidy Backpack
+
+### Placing a chest
+
+- Use GM `[add WoodenChest` with `WaitTargetXYZ`, then check that the chest's
+  actual Z matches the floor. A chest five units below the character refused
+  every drop.
+- At floor level, drops work within two tiles and stop at three.
+- Avoid `[set parent null`. Using it and then changing the item's location
+  crashed ServUO and rolled back the world.
+
+### Checking the picker
+
+These steps need a real click and key press in the character's own ClassicUO
+window. Run the trainer from that character's Stealth tab.
+
+1. Open the bank in the game, then open **Tidy** or click **Refresh**. The bank
+   box is only listed while it is open.
+2. Choose a destination, then choose **Pick in game…** and press Escape in the
+   game. The earlier choice must stay.
+3. Choose **Pick in game…** again and click a reachable bag or chest within 15
+   seconds. Close and reopen the window; the new choice must still be there.
+4. Restore the original choices.
+
+### Stress run
+
+1. Bank the character's own gear and save the world.
+2. Add about 100 disposable items, several destination bags and a couple of
+   nested bags. Include blessed items, which must stay. Record every serial and
+   quantity.
+3. Start the run and click **Stop** partway. Only confirmed moves may count as
+   moved, and nothing else may be lifted.
+4. Run it again to move the rest, then compare every serial and quantity with
+   your record. Merged stacks lose their serial, so compare their totals.
+5. Remove the test items, confirm the backpack is as it was and save the world.
+
+## 6. Safety and wrap-up
 
 - Record the trainer character's starting position, `rawint`, `hits`, `mana`,
   and backpack weight before testing; restore stats in a `try ... finally`.
