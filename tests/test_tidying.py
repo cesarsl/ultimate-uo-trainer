@@ -513,6 +513,34 @@ class TidyWindowTests(TidyingCase):
         window._targets = {"tools": CHEST, "materials": 0xDEAD}
         self.assertEqual([item.serial for item, _ in window._moves()], [ticked])
 
+    def test_failed_refresh_keeps_items_unticked(self):
+        """A dropped connection must not tick items the player unticked."""
+        from gui import tidy
+
+        unticked, ticked = self.world.add(PICKAXE), self.world.add(PICKAXE)
+        window = tidy.TidyWindow.__new__(tidy.TidyWindow)
+        window._character_id = "TestShard:1"
+        window._stop = threading.Event()
+        window._targets = {"tools": CHEST}
+        window._unticked = {unticked}
+        window._summary = ""
+        window._status = MagicMock()
+        window._updates = MagicMock()
+        for name in ("_show_choices", "_show_items", "_sync"):
+            setattr(window, name, MagicMock())
+
+        def refresh():
+            """Scan and show the result as the Tk thread would."""
+            window._scan(dict(window._targets))
+            window._show_scan(*window._updates.post.call_args.args[1])
+
+        with patch.object(tidy, "ObjAtLayer", return_value=0):
+            with patch.object(tidy, "scan", side_effect=ConnectionError):
+                refresh()
+            self.assertEqual(window._moves(), [])
+            refresh()
+        self.assertEqual([item.serial for item, _ in window._moves()], [ticked])
+
     def test_choices_are_saved_per_character(self):
         """Choices survive a restart, and Leave forgets them."""
         from gui.settings import Settings

@@ -124,7 +124,7 @@ stay, then click **Tidy**. Your choices are saved for each character.
 - **Some things never move:** worn items, gold, containers, and blessed, insured
   or quest items.
 - **Bags don't free weight or item slots.** Only a chest or your bank box does.
-  The bank box is listed after you open it in the game.
+  To list the bank box, open it in the game, then click **Refresh**.
 - **Trainers can't use items in a chest** unless you pick that chest for training.
 - **Containers that look like trash are refused.** Every move is checked, and the
   run stops if an item doesn't arrive or return to your backpack.
