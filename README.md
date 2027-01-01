@@ -13,6 +13,7 @@ your progress live.
 - **Handles supplies:** crafting skills refill materials and store finished items.
 - **Gathers by itself:** Lumberjacking, Mining and Fishing walk, work and unload.
 - **Sells what you make:** pick plain items and sell them to a nearby vendor.
+- **Tidies your backpack:** sort loose items into bags or a chest by category.
 - **Runs unattended:** queue several skills and set limits for STR, DEX and INT.
 
 ## Quick start
@@ -109,6 +110,25 @@ sale before the next step and returns unsold items to the container.
   rule for that item and hue.
 - **Gold has weight.** If your backpack gets too heavy, bank the gold and sell the rest.
 
+### Tidying the backpack
+
+Stop training and click **Tidy**. The window sorts your backpack into tools,
+books, reagents and potions, materials, food, clothes and weapons, and
+everything else. For each category, choose a bag in your backpack or use
+**Pick in game…** to click a chest within 2 tiles. Untick anything that should
+stay, then click **Tidy**. Your choices are saved for each character.
+
+![Tidy Backpack window with tools going to a bag, materials to a chest, and a blessed spellbook staying put](assets/img/tidy.png)
+
+- **Every category starts as Leave**, so nothing moves until you choose where.
+- **Some things never move:** worn items, gold, containers, and blessed, insured
+  or quest items.
+- **Bags don't free weight or item slots.** Only a chest or your bank box does.
+  The bank box is listed after you open it in the game.
+- **Trainers can't use items in a chest** unless you pick that chest for training.
+- **Containers that look like trash are refused.** Every move is checked, and the
+  run stops if an item doesn't arrive or return to your backpack.
+
 ### Targets
 
 Changing skills clears your picked target. To clear it yourself, right-click
@@ -200,6 +220,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 ## Changelog
+
+### Unreleased
+
+- Sort loose backpack items into bags or a chest by category with the new **Tidy** window.
 
 ### 1.3.0
 

@@ -1,0 +1,509 @@
+"""Tidying rules: chosen items only, safe destinations and verified moves."""
+
+import json
+import tempfile
+import threading
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from tests.trainer_support import TrainerTestCase, _make_mock_window
+
+SELF, PACK, BAG, BOX, CHEST = 0x1, 0xAAAA, 0xB000, 0xB001, 0xC000
+PICKAXE, INGOT, ARROW, GOLD = 0x0E86, 0x1BF2, 0x0F3F, 0x0EED
+WEIGHT = 1072788
+LIMITED = {1072241: ("0", "125", "0", "400")}
+
+
+class World:
+    """A backpack with a bag and a box in it, and a chest on the ground."""
+
+    def __init__(self):
+        self.items = {}
+        self.next = 0x4000
+        self.distance = 1
+        self.full = set()
+        self.on_move = None
+        self.opened = []
+        self.put(PACK, 0x0E75, SELF, "backpack")
+        self.put(BAG, 0x0E76, PACK, "bag")
+        self.put(BOX, 0x09AA, PACK, "wooden box")
+        self.put(CHEST, 0x0E43, 0, "wooden chest", LIMITED)
+
+    def put(self, serial, graphic, holder, name, lines=None, quantity=1, hue=0):
+        """Place one object under a known serial."""
+        self.items[serial] = SimpleNamespace(
+            graphic=graphic,
+            holder=holder,
+            name=name,
+            lines=dict({WEIGHT: ("1",)} if lines is None else lines),
+            quantity=quantity,
+            hue=hue,
+        )
+
+    def add(self, graphic, holder=PACK, name="thing", **options):
+        """Place one item and return its serial."""
+        self.next += 1
+        self.put(self.next, graphic, holder, name, **options)
+        return self.next
+
+    def holder(self, serial):
+        """Match GetParent()."""
+        item = self.items.get(serial)
+        return item.holder if item else 0
+
+    def inside(self, serial, container):
+        """Report whether an item is anywhere inside a container."""
+        while serial and serial != container:
+            serial = self.holder(serial)
+        return bool(serial)
+
+    def find_ids(self, container, graphics=None, **_options):
+        """Match inventory.find_ids(), which searches nested bags."""
+        return tuple(
+            serial
+            for serial, item in self.items.items()
+            if serial != container
+            and self.inside(serial, container)
+            and (graphics is None or item.graphic in graphics)
+        )
+
+    def count(self, container, graphic, *, hue=None):
+        """Match inventory.count_units()."""
+        found = [self.items[s] for s in self.find_ids(container, (graphic,))]
+        return sum(i.quantity for i in found if hue is None or i.hue == hue)
+
+    def move(self, serial, quantity, target, **_options):
+        """Match inventory.move_stack(), merging stacks like the server."""
+        if self.on_move:
+            self.on_move(serial)
+        if target in self.full or serial not in self.items:
+            return False
+        item = self.items[serial]
+        for other in self.items.values():
+            same = (other.graphic, other.hue) == (item.graphic, item.hue)
+            if other.holder == target and same and item.graphic == INGOT:
+                other.quantity += quantity
+                del self.items[serial]
+                return False  # The serial is gone, so its parent never matches.
+        item.holder = target
+        return True
+
+
+class TidyingCase(TrainerTestCase):
+    """Route the module's client calls to a fresh world."""
+
+    def setUp(self):
+        """Replace every client call used while tidying."""
+        super().setUp()
+        from packages import tidying
+
+        self.tidying = tidying
+        world = self.world = World()
+        self.identity = MagicMock(return_value="TestShard:1")
+        self.dead = MagicMock(return_value=False)
+        self.connected = MagicMock(return_value=True)
+        self.hidden = MagicMock(return_value=[])
+        self.flags = {}
+
+        def read(field):
+            """Read one attribute by serial."""
+            return lambda serial: getattr(world.items[serial], field)
+
+        targets = (
+            (
+                tidying,
+                {
+                    "Backpack": lambda: PACK,
+                    "BankLayer": lambda: 0x1D,
+                    "GetColor": read("hue"),
+                    "GetDistance": lambda _serial: world.distance,
+                    "GetParent": world.holder,
+                    "GetQuantity": read("quantity"),
+                    "GetStaticTileData": lambda graphic: {
+                        "Flags": self.flags.get(graphic, 0)
+                    },
+                    "GetType": read("graphic"),
+                    "IsContainer": lambda s: s in (PACK, BAG, BOX, CHEST),
+                    "ObjAtLayer": lambda _layer: 0,
+                    "Self": lambda: SELF,
+                    "UseObject": world.opened.append,
+                    "_hidden_bags": self.hidden,
+                    "_item_name": lambda s: world.items[s].name.capitalize(),
+                    "tooltip": lambda s: dict(world.items[s].lines),
+                    "sleep": lambda _seconds: None,
+                    "MOVE_PAUSE_SECONDS": 0,
+                },
+            ),
+            (
+                tidying.inventory,
+                {
+                    "find_ids": world.find_ids,
+                    "count_units": world.count,
+                    "move_stack": world.move,
+                    "matches": lambda s, graphics: (
+                        s in world.items and world.items[s].graphic in graphics
+                    ),
+                },
+            ),
+            (
+                tidying.character,
+                {
+                    "identity": self.identity,
+                    "dead": self.dead,
+                    "connected": self.connected,
+                },
+            ),
+        )
+        for target, values in targets:
+            patcher = patch.multiple(target, **values)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def listed(self):
+        """Scan the backpack and return its items by serial."""
+        items, _bags, _closed = self.tidying.scan(threading.Event())
+        return {item.serial: item for item in items}
+
+    def tidy(self, *serials, to=CHEST):
+        """Move items to one destination and return the finished run."""
+        listed = self.listed()
+        target = self.tidying.destination(to)
+        run = self.tidying.Tidy(
+            [(listed[serial], target) for serial in serials],
+            character_id="TestShard:1",
+        )
+        run.run()
+        return run
+
+
+class CategoryTests(TidyingCase):
+    """Check where items are listed and what is kept."""
+
+    def test_common_items_land_in_their_category(self):
+        """Graphics decide first, then the tooltip and the tile's flags."""
+        self.flags[0x1515] = 0x00400000
+        for graphic, lines, expected in (
+            (PICKAXE, (), "tools"),
+            (0x1234, (1060584,), "tools"),
+            (0x0E9B, (), "tools"),
+            (0x1034, (), "tools"),
+            (0x0EFA, (), "books"),
+            (0x1F2E, (), "books"),
+            (0x14EC, (), "books"),
+            (0x0F7A, (), "potions"),
+            (0x0F0C, (), "potions"),
+            (0x0E21, (), "potions"),
+            (INGOT, (), "materials"),
+            (0x1BDD, (), "materials"),
+            (0x0F7E, (), "materials"),
+            (0x1EB1, (), "materials"),
+            (0x09CC, (), "food"),
+            (0x097B, (), "food"),
+            (ARROW, (), "wearables"),
+            (0x13C7, (1060448,), "wearables"),
+            (0x1515, (), "wearables"),
+            (0x1234, (), "other"),
+        ):
+            with self.subTest(graphic=hex(graphic)):
+                self.assertEqual(self.tidying.categorize(graphic, lines), expected)
+
+    def test_graphics_belong_to_one_category(self):
+        """An overlap would make the category depend on table order."""
+        seen = {}
+        for category, graphics in self.tidying._GRAPHICS.items():
+            for graphic in graphics:
+                self.assertNotIn(graphic, seen, f"{category} {graphic:#x}")
+                seen[graphic] = category
+
+    def test_scan_keeps_protected_items_and_skips_gold_and_bags(self):
+        """Blessed, insured, quest and unreadable items can never move."""
+        world = self.world
+        world.add(GOLD, quantity=500)
+        loose = world.add(PICKAXE, name="pickaxe")
+        bagged = world.add(INGOT, BAG, quantity=20)
+        kept = {
+            world.add(0x0EFA, lines={1038021: ()}): "blessed",
+            world.add(0x13C7, lines={1061682: ()}): "insured",
+            world.add(0x1234, lines={1072351: ()}): "quest item",
+            world.add(0x1235, lines={}): "unreadable",
+        }
+        items = self.listed()
+        self.assertEqual(set(items), {loose, bagged, *kept})
+        self.assertEqual({s: items[s].problem for s in kept}, kept)
+        self.assertEqual((items[loose].place, items[bagged].place), ("", "Bag"))
+
+    def test_only_soft_bags_are_opened(self):
+        """A closed box may be trapped, so it is reported instead."""
+        self.hidden.side_effect = [[BAG, BOX], [BOX], [BOX]]
+        with patch.object(self.tidying, "UseObject") as use:
+            closed = self.tidying.open_bags(MagicMock(wait=lambda _s: False))
+        use.assert_called_once_with(BAG)
+        self.assertEqual(closed, ["Wooden box"])
+
+
+class DestinationTests(TidyingCase):
+    """Only containers that keep items safe are accepted."""
+
+    def refused(self, serial=CHEST):
+        """Return why a destination is refused."""
+        with self.assertRaises(self.tidying.TidyStopped) as caught:
+            self.tidying.destination(serial)
+        return str(caught.exception)
+
+    def test_accepts_bags_and_reachable_chests(self):
+        """Bags in the pack are inside; a chest beside you is outside."""
+        self.assertTrue(self.tidying.destination(BAG).in_backpack)
+        self.assertFalse(self.tidying.destination(CHEST).in_backpack)
+
+    def test_refuses_unusable_containers(self):
+        """The backpack, ordinary items and distant chests are refused."""
+        self.assertIn("main backpack", self.refused(PACK))
+        self.assertIn("not a container", self.refused(self.world.add(INGOT)))
+        self.world.distance = 3
+        self.assertIn("tiles away", self.refused())
+        self.world.distance = -1
+        self.assertIn("tiles away", self.refused())
+
+    def test_refuses_anything_that_may_destroy_items(self):
+        """A trash chest looks like a metal chest but has no weight limit."""
+        chest = self.world.items[CHEST]
+        chest.lines = {1072241: ("0", "125", "0", "0")}
+        self.assertIn("may destroy", self.refused())
+        chest.lines, chest.name = LIMITED, "trash barrel"
+        self.assertIn("may destroy", self.refused())
+        chest.name, chest.graphic, chest.lines = "barrel", 0x0E77, {WEIGHT: ()}
+        self.assertIn("may destroy", self.refused())
+        chest.lines = {}
+        self.assertIn("could not be checked", self.refused())
+        chest.graphic, chest.lines = 0x0E41, {1073841: ("0", "125", "0")}
+        self.assertEqual(self.tidying.destination(CHEST).serial, CHEST)
+
+    def test_pick_returns_nothing_when_cancelled(self):
+        """A cancelled or timed-out cursor changes nothing."""
+        for received, response, expected in (
+            (False, None, None),
+            (True, {"ID": 0}, None),
+            (True, {"ID": BAG}, BAG),
+        ):
+            with self.subTest(response=response), patch.multiple(
+                self.tidying,
+                ClientRequestObjectTarget=MagicMock(),
+                WaitForClientTargetResponse=lambda _ms, received=received: received,
+                ClientTargetResponse=lambda response=response: response,
+            ):
+                picked = self.tidying.pick_destination(threading.Event())
+                self.assertEqual(picked and picked.serial, expected)
+
+
+class TidyTests(TidyingCase):
+    """Moves are confirmed at the destination, and trouble ends the run."""
+
+    def test_moves_and_merges_are_confirmed(self):
+        """A merged stack loses its serial but still counts as moved."""
+        self.world.add(INGOT, CHEST, quantity=5)
+        ingots = self.world.add(INGOT, BAG, quantity=20)
+        tool = self.world.add(PICKAXE)
+        run = self.tidy(ingots, tool)
+        self.assertEqual((run.moved, run.reason), (2, ""))
+        self.assertEqual(self.world.count(CHEST, INGOT), 25)
+        self.assertEqual(self.world.opened, [CHEST])
+
+    def test_items_changed_since_the_scan_stay(self):
+        """Protection, location and the destination are checked again."""
+        blessed, gone, there = (self.world.add(0x1234) for _ in range(3))
+
+        def change(_serial):
+            """Change the items while the first one is moving."""
+            self.world.items[blessed].lines = {1038021: ()}
+            self.world.items[gone].holder = 0
+            self.world.items[there].holder = CHEST
+            self.world.on_move = None
+
+        first = self.world.add(PICKAXE)
+        self.world.on_move = change
+        run = self.tidy(first, blessed, gone, there)
+        reasons = [result.reason for result in run.results]
+        self.assertEqual(reasons[:3], ["", "blessed", "no longer in your backpack"])
+        self.assertEqual(self.world.items[blessed].holder, PACK)
+
+    def test_items_already_inside_the_destination_stay(self):
+        """Nothing is lifted out of a bag nested in the destination."""
+        item = self.world.add(PICKAXE, BAG)
+        run = self.tidy(item, to=BAG)
+        self.assertEqual(run.results[0].reason, "already there")
+
+    def test_full_container_is_given_up_after_two_refusals(self):
+        """Later items are not even lifted."""
+        items = [self.world.add(0x1234 + n) for n in range(4)]
+        self.world.full.add(CHEST)
+        moves = []
+        self.world.on_move = moves.append
+        run = self.tidy(*items)
+        self.assertEqual((run.moved, len(moves), run.reason), (0, 2, ""))
+        self.assertIn("not accepting", run.results[-1].reason)
+
+    def test_vanished_item_stops_everything(self):
+        """An item in neither place means the destination is not safe."""
+        first, second = self.world.add(PICKAXE), self.world.add(0x1234)
+        self.world.on_move = self.world.items.pop
+        run = self.tidy(first, second)
+        self.assertIn("did not arrive", run.reason)
+        self.assertIn(second, self.world.items)
+        self.assertEqual(run.results[-1].reason, "not reached")
+
+    def test_leaving_the_chest_stops_the_run(self):
+        """Each move checks the distance again."""
+        first, second = self.world.add(PICKAXE), self.world.add(0x1234)
+        self.world.on_move = lambda _serial: setattr(self.world, "distance", 5)
+        run = self.tidy(first, second)
+        self.assertEqual(run.moved, 1)
+        self.assertIn("tiles away", run.reason)
+
+    def test_stop_during_second_progress_message(self):
+        """Stopping before the next move must not count as a refusal."""
+        items = [self.world.add(PICKAXE), self.world.add(0x1234)]
+        listed = self.listed()
+        target = self.tidying.destination(BAG)
+
+        def stop_after_first(_message):
+            """Request Stop when the second item is announced."""
+            if run.results:
+                run.terminate()
+
+        run = self.tidying.Tidy(
+            [(listed[serial], target) for serial in items],
+            character_id="TestShard:1",
+            report=stop_after_first,
+        )
+        run.run()
+        self.assertEqual(run.reason, "stopped")
+        self.assertEqual(run.moved, 1)
+        self.assertEqual(run.results[1].reason, "not reached")
+        self.assertEqual(self.world.items[items[1]].holder, PACK)
+
+    def test_stop_and_character_problems_end_the_run(self):
+        """Nothing else moves after a stop, death, switch or disconnect."""
+        for change, expected in (
+            (lambda: setattr(self.identity, "return_value", "TestShard:2"), "changed"),
+            (lambda: setattr(self.dead, "return_value", True), "died"),
+            (lambda: setattr(self.connected, "return_value", False), "disconnected"),
+            (lambda: self.run_.terminate(), "stopped"),
+        ):
+            with self.subTest(expected=expected):
+                self.identity.return_value = "TestShard:1"
+                self.dead.return_value = False
+                self.connected.return_value = True
+                items = [self.world.add(PICKAXE), self.world.add(0x1234)]
+                listed = self.listed()
+                target = self.tidying.destination(BAG)
+                self.run_ = self.tidying.Tidy(
+                    [(listed[serial], target) for serial in items],
+                    character_id="TestShard:1",
+                )
+                self.world.on_move = lambda _serial, change=change: change()
+                self.run_.run()
+                self.assertEqual(self.run_.moved, 1)
+                self.assertIn(expected, self.run_.reason)
+                self.assertEqual(self.world.items[items[1]].holder, PACK)
+
+
+class TidyWindowTests(TidyingCase):
+    """Check the window's rules, saved choices and button without Tk."""
+
+    def make_app(self):
+        """Create a controller without reading saved preferences."""
+        import uuot
+
+        from gui.settings import Settings
+
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Tailoring"
+        settings = MagicMock(spec=Settings)
+        settings.last_skill.return_value = ""
+        settings.containers.return_value = {}
+        settings.stat_limits.return_value = {}
+        settings.walk_radius.return_value = 10
+        return uuot.UltimateUOTrainer(window, settings), window, elements
+
+    def test_button_opens_the_window_and_close_abandons_it(self):
+        """The window gets the current character and the saved choices."""
+        app, window, _elements = self.make_app()
+        app._on_tidy()
+        window.open_tidy_window.assert_called_once_with(
+            app.selection.character_id, app._settings
+        )
+        app._on_close()
+        window.open_tidy_window.return_value.abandon.assert_called_once_with()
+
+    def test_button_refuses_while_running_or_disconnected(self):
+        """Training and tidying must never share the client."""
+        app, window, _elements = self.make_app()
+        app._thread = MagicMock(spec=threading.Thread)
+        app._thread.is_alive.return_value = True
+        app._on_tidy()
+        app._thread = None
+        self.identity.return_value = ""
+        app._on_tidy()
+        window.open_tidy_window.assert_not_called()
+
+    def test_training_disables_the_button(self):
+        """The Tidy button follows the other setup controls."""
+        from gui.controls import set_training
+
+        window, elements = _make_mock_window()
+        set_training(window, True)
+        elements["tidy"].Update.assert_called_once_with(disabled=True)
+
+    def test_notes_labels_and_summary(self):
+        """Every row says what will happen, and same-named bags differ."""
+        from gui.tidy import destination_labels, item_note, tidy_summary
+
+        Destination = self.tidying.Destination
+        labels = destination_labels(
+            [Destination(1, "Bag"), Destination(2, "Bag"), Destination(3, "Bag", False)]
+        )
+        self.assertEqual(labels, {1: "Bag", 2: "Bag #2", 3: "Bag (outside)"})
+        item = self.tidying.Item(9, 1, 0, 1, "Hat", "other", "", (BAG, PACK))
+        self.assertEqual(item_note(item, CHEST, "Chest", True), "Moves to Chest")
+        self.assertEqual(item_note(item, CHEST, "Chest", False), "Stays")
+        self.assertEqual(item_note(item, 0, "", True), "Stays")
+        self.assertEqual(item_note(item, BAG, "Bag", True), "Already there")
+        kept = item._replace(problem="blessed")
+        self.assertEqual(item_note(kept, CHEST, "Chest", True), "Stays: blessed")
+        run = SimpleNamespace(moved=1, results=[1, 2], reason="stopped")
+        self.assertEqual(tidy_summary(run), "Moved 1 of 2. Ended early: stopped.")
+
+    def test_only_ticked_items_with_a_usable_destination_move(self):
+        """Without a choice, or with its chest out of reach, nothing moves."""
+        from gui.tidy import TidyWindow
+
+        ticked, unticked = self.world.add(PICKAXE), self.world.add(PICKAXE)
+        self.world.add(INGOT)
+        self.world.add(PICKAXE, lines={1038021: ()})
+        window = TidyWindow.__new__(TidyWindow)
+        window._items = self.listed()
+        window._unticked = {unticked}
+        window._targets = {}
+        window._destinations = {CHEST: self.tidying.destination(CHEST)}
+        self.assertEqual(window._moves(), [])
+        window._targets = {"tools": CHEST, "materials": 0xDEAD}
+        self.assertEqual([item.serial for item, _ in window._moves()], [ticked])
+
+    def test_choices_are_saved_per_character(self):
+        """Choices survive a restart, and Leave forgets them."""
+        from gui.settings import Settings
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "state.json"
+            settings = Settings(path)
+            self.assertEqual(settings.tidy("A"), {})
+            self.assertTrue(settings.save_tidy("A", "tools", BAG))
+            settings.save_tidy("B", "tools", CHEST)
+            self.assertEqual(Settings(path).tidy("A"), {"tools": BAG})
+            settings.save_tidy("A", "tools", 0)
+            self.assertEqual(settings.tidy("A"), {})
+            self.assertEqual(settings.tidy("B"), {"tools": CHEST})
+            self.assertFalse(settings.save_tidy("", "tools", BAG))
+            path.write_text(json.dumps({"tidy": {"A": {"tools": "x", "food": True}}}))
+            self.assertEqual(settings.tidy("A"), {})

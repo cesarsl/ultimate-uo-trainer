@@ -226,6 +226,16 @@ class TrainerWindow:
 
         return SellWindow(self.root, character_id, container)
 
+    def bind_tidy(self, callback: Callable[[], None]) -> None:
+        """Bind a callback for the Tidy button."""
+        self._view.widgets["tidy"].configure(command=callback)
+
+    def open_tidy_window(self, character_id: str, settings):
+        """Open the modal tidying window and return it."""
+        from gui.tidy import TidyWindow
+
+        return TidyWindow(self.root, character_id, settings)
+
     def prompt_queue_steps(self, skill_names: list[str], initial=None):
         """Open the modal skill-queue builder dialog."""
         from gui.queue_dialog import prompt_queue_steps

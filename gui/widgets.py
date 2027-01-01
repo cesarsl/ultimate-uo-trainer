@@ -122,6 +122,15 @@ class TrainerWidgets:
         sell.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
         self.widgets["sell"] = sell
         Tooltip(sell, "Choose crafted items to sell to a nearby vendor.")
+        tidy = ttk.Button(
+            selector_frame,
+            text="Tidy",
+            width=-1,
+            style="Secondary.TButton",
+        )
+        tidy.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
+        self.widgets["tidy"] = tidy
+        Tooltip(tidy, "Sort loose backpack items into bags or a chest.")
 
     def _build_instructions(self, middle) -> None:
         req_frame = ttk.LabelFrame(middle, text="Setup", padding=12)

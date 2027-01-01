@@ -46,6 +46,7 @@ class UltimateUOTrainer:
         self._thread = None
         self._queue = None
         self._sell_window = None
+        self._tidy_window = None
         self._queue_plans = {}
         self.selection = ClientSelection(
             self._window, self._is_running, self._settings, self._update_character
@@ -60,6 +61,7 @@ class UltimateUOTrainer:
         self._window.bind_queue(self._on_queue)
         self._window.bind_history(self._on_history)
         self._window.bind_sell(self._on_sell)
+        self._window.bind_tidy(self._on_tidy)
         self._window.bind_close(self._on_close)
 
         last_skill = self._settings.last_skill()
@@ -256,6 +258,10 @@ class UltimateUOTrainer:
         if selling is not None:
             # The worker must remove its sell rule from Stealth.
             selling.join(timeout=3.0)
+        tidying = self._tidy_window.worker if self._tidy_window is not None else None
+        if tidying is not None:
+            # Let the last move settle and tidy.end reach the log.
+            tidying.join(timeout=3.0)
 
     def _on_skill_selected(self, choice: str) -> None:
         self._settings.save_last_skill(choice)
@@ -396,6 +402,22 @@ class UltimateUOTrainer:
         output.resolve()
         self._sell_window = self._window.open_sell_window(
             self.selection.character_id, output.serial
+        )
+
+    def _on_tidy(self) -> None:
+        if self._is_running() or self.selection.pending:
+            self._window.Element("status_bar").Update(
+                "Stop the trainer and finish any selection before tidying."
+            )
+            return
+        self.selection.sync_character(self._window.get_skill_choice())
+        if not self.selection.character_id:
+            self._window.Element("status_bar").Update(
+                "Connect to a character before tidying."
+            )
+            return
+        self._tidy_window = self._window.open_tidy_window(
+            self.selection.character_id, self._settings
         )
 
     def _saved_queue(self, character_id: str) -> QueuePlan:
@@ -542,6 +564,8 @@ class UltimateUOTrainer:
         self.selection.close()
         if self._sell_window is not None:
             self._sell_window.abandon()
+        if self._tidy_window is not None:
+            self._tidy_window.abandon()
         queue = self._queue
         thread = self._thread
         if thread is not None and thread.is_alive():

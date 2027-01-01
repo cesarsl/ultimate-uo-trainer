@@ -159,6 +159,7 @@ def _make_mock_window():
             "queue_progress",
             "history",
             "sell",
+            "tidy",
             "pick_target",
             "resource_container",
             "bank_resources",
