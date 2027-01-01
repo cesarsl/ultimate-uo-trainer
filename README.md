@@ -221,7 +221,7 @@ python3 -m unittest discover -s tests -v
 
 ## Changelog
 
-### Unreleased
+### 1.4.0
 
 - Sort loose backpack items into bags or a chest by category with the new **Tidy** window.
 
