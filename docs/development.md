@@ -25,6 +25,14 @@ because ServUO silently drops larger sales. `ClearShopList()` does not remove
 sell rules; only a zero quantity does, so every batch ends with one. A sale
 counts only when the items leave the backpack and gold arrives.
 
+`gui/tidy.py` is the Tidy window and `packages/tidying.py` does the work on its
+own thread. Categories come from item graphics, then tooltip lines, then the
+tile's wearable flag. A merged stack loses its serial, so a move also counts when
+the destination's quantity rises. ServUO trash containers share ordinary chest
+and barrel graphics; their tooltip reports a weight limit of 0, so `destination()`
+refuses those. Only soft bags are opened automatically, because boxes can be
+trapped.
+
 ## Client operations and diagnostics
 
 `packages/client/inventory.py` handles item searches, equipped tools, stack

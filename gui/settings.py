@@ -95,6 +95,38 @@ class Settings:
                     profiles.pop(character)
             return self._write(data)
 
+    def tidy(self, character: str) -> dict:
+        """Return the container serial chosen for each Tidy category."""
+        profiles = self._read().get("tidy")
+        choices = profiles.get(character) if isinstance(profiles, dict) else None
+        if not character or not isinstance(choices, dict):
+            return {}
+        return {
+            key: value
+            for key, value in choices.items()
+            if type(value) is int and 0 < value < 0xFFFFFFFF
+        }
+
+    def save_tidy(self, character: str, key: str, serial: int) -> bool:
+        """Save one category's container, or forget it when the serial is 0."""
+        if not character:
+            return False
+        with self._lock:
+            data = self._read()
+            profiles = data.get("tidy")
+            if not isinstance(profiles, dict):
+                profiles = data["tidy"] = {}
+            choices = profiles.get(character)
+            if not isinstance(choices, dict):
+                choices = profiles[character] = {}
+            if serial:
+                choices[key] = serial
+            else:
+                choices.pop(key, None)
+                if not choices:
+                    profiles.pop(character)
+            return self._write(data)
+
     def stat_limits(self, character: str) -> dict:
         """Return configured stat targets for one character."""
         profiles = self._read().get("stat_limits")
