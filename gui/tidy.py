@@ -100,8 +100,8 @@ class TidyWindow:
     def _build(self, parent) -> None:
         dialog = self._dialog = tk.Toplevel(parent)
         dialog.title("Tidy Backpack")
-        dialog.geometry("980x660")
-        dialog.minsize(900, 660)
+        dialog.geometry("980x700")
+        dialog.minsize(900, 700)
         dialog.transient(parent)
         dialog.protocol("WM_DELETE_WINDOW", self.close)
         dialog.bind("<Escape>", lambda _event: self.close())
