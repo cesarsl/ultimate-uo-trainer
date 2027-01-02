@@ -288,9 +288,10 @@ class DangerTests(TrainerTestCase):
 
     def test_resume_keeps_the_limit(self):
         """A fresh trainer after a disconnect uses the same limit."""
+        from packages.base.options import RunOptions
         from packages.fishing import Fishing
 
-        self.trainer._health_limit = 70
+        self.trainer.configure(RunOptions(health_limit=70))
         self.trainer._threat = "a sea serpent surfaced"
         fresh = Fishing(self.window)
         fresh.resume_from(self.trainer)
@@ -358,6 +359,7 @@ class HealthLimitOptionTests(TrainerTestCase):
 
     def test_danger_ends_the_queue(self):
         """Skipping failed skills must not continue beside an attacker."""
+        from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
         window, _ = _make_mock_window()
@@ -368,22 +370,23 @@ class HealthLimitOptionTests(TrainerTestCase):
         class _Gatherer:
             """End in danger."""
 
-            _USES_WALK_RADIUS = True
-
             def __init__(self, _window):
                 self.character_id = "TestShard:99999"
                 self._stop_reason = None
                 self._stop_detail = ""
 
-            def run(self):
+            def configure(self, options):
                 """Record the applied limit."""
-                seen.append(self._health_limit)
+                seen.append(options.health_limit)
+
+            def run(self):
+                """Stop beside an attacker."""
                 self._stop_reason = "danger"
 
         queue = SkillQueue(
             window,
             [QueueStep("Fishing", 50.0), QueueStep("Mining", 50.0)],
-            health_limit=65,
+            options=RunOptions(health_limit=65),
             continue_on_failure=True,
         )
         trainers = {"Fishing": _Gatherer, "Mining": _Gatherer}

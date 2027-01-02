@@ -16,6 +16,7 @@ from stealth import (
 
 from gui.controls import set_training
 from logger import log_event, logger, training_session
+from packages.base.options import RunOptions
 from packages.base.progress import ProgressMixin
 from packages.client import character, inventory, journal
 
@@ -60,6 +61,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         self._skill = skill_name
         self._wait_time = wait_time
         self._poll_interval = poll_interval
+        self._options = RunOptions(target_id=target_id)
         self._custom_target_id = target_id
         self._window = window
         skill = character.skill_stats(self._skill)
@@ -384,15 +386,20 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         outcome = "finished" if reached else "stopped"
         self._window.Element("alert").Update(f"{self._skill} {outcome}")
 
+    def configure(self, options: RunOptions) -> None:
+        """Apply the run's options before it starts.
+
+        Subclasses extend this with the options only they use.
+        """
+        self._options = options
+        self._stop_at = options.stop_at
+        self._custom_target_id = options.target_id
+        self.set_stat_limits(options.stat_limits)
+
     def resume_from(self, previous) -> None:
         """Take over the options of a session that ended with a disconnect."""
-        self._stop_at = previous._stop_at
+        self.configure(previous._options)
         self._reset_controls = previous._reset_controls
-        self._custom_target_id = previous._custom_target_id
-        self.set_stat_limits(previous._stat_limits)
-        for option in ("_resource_container_id", "_output_container_id"):
-            if hasattr(previous, option):
-                setattr(self, option, getattr(previous, option))
 
     def _finish_session(self) -> None:
         """Finalize skill-specific counters before writing the session summary."""

@@ -264,14 +264,15 @@ class ResumeRunTests(TrainerTestCase):
         self.stealth_mock.GetSkillCap.return_value = 100.0
 
     def _session(self, reasons, **options):
+        from packages.base.options import RunOptions
         from packages.resume import ResumingSession
 
         trainer = _scripted(reasons, self.made, **options)(self.window)
-        trainer.set_stat_limits({"str": 50})
-        trainer._custom_target_id = 0x123
+        trainer.configure(RunOptions(stat_limits={"str": 50}, target_id=0x123))
         return ResumingSession(self.window, trainer, self.reconnector)
 
     def _queue(self, reasons, skills=("Hiding",), goal_reached=False, **options):
+        from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
         options.setdefault("reconnector", self.reconnector)
@@ -279,7 +280,7 @@ class ResumeRunTests(TrainerTestCase):
             self.window,
             [QueueStep(skill, 50.0) for skill in skills],
             expected_character_id=CHARACTER,
-            stat_limits={"str": 50},
+            options=RunOptions(stat_limits={"str": 50}),
             **options,
         )
         trainer = _scripted(reasons, self.made, goal_reached)
@@ -408,11 +409,11 @@ class ResumeRunTests(TrainerTestCase):
 
     def test_gatherer_keeps_its_start_and_haul(self):
         """Do not move the work area or adopt the haul as starting items."""
+        from packages.base.options import RunOptions
         from packages.mining import Mining
 
         before, after = Mining(self.window), Mining(self.window)
-        before._walk_radius = 7
-        before._output_container_id = CONTAINER
+        before.configure(RunOptions(walk_radius=7, output_container_id=CONTAINER))
         before._home, before._world = (10, 20, 0), 1
         before._baseline = {0x19B9: 3}
         before._container_position = (11, 20, 0)
@@ -426,6 +427,7 @@ class ResumeRunTests(TrainerTestCase):
             "_container_position",
         ):
             self.assertEqual(getattr(after, name), getattr(before, name), name)
+        self.assertEqual(after._walk_radius, 7)
 
 
 class ResumeOptionTests(TrainerTestCase):

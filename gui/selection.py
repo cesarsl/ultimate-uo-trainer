@@ -230,14 +230,6 @@ class ClientSelection:
         for key in ("bank_resources", "bank_output"):
             self._window.Element(key).Update(visible=crafting, disabled=not crafting)
 
-    def apply_to(self, trainer) -> None:
-        """Copy the selected serials into a fresh training session."""
-        trainer._custom_target_id = self.target_id
-        if supports_containers(trainer._skill):
-            trainer._resource_container_id = self.resources.serial
-        if supports_output_container(trainer._skill):
-            trainer._output_container_id = self.output.serial
-
     def _status(self, message: str) -> None:
         if not self._closing.is_set():
             self._window.Element("status_bar").Update(message)

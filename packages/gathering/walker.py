@@ -7,6 +7,7 @@ from stealth import CancelTarget, TargetToTile, TargetToXYZ, UseObject, WorldNum
 
 from logger import log_event, logger
 from packages.base import BaseSkillTrainer, _format_duration
+from packages.base.options import RunOptions
 from packages.client import character, journal, movement
 from packages.client.gumps import localized_text
 from packages.gathering.danger import DangerMixin
@@ -54,8 +55,8 @@ class WalkingGatherer(DangerMixin, ToolMixin, HaulMixin, BaseSkillTrainer):
         self._tool_id = 0
         self._equip_retry_at = 0.0
         self._output_container_id = 0
-        self._walk_radius = 20
-        self._health_limit = 50
+        self._walk_radius = RunOptions.walk_radius
+        self._health_limit = RunOptions.health_limit
         self._threat = ""  # An attacker the journal announced.
         self._home = None
         self._world = 0
@@ -76,11 +77,16 @@ class WalkingGatherer(DangerMixin, ToolMixin, HaulMixin, BaseSkillTrainer):
         self._last_warning = ""
         self._reset_gather_counts()
 
+    def configure(self, options: RunOptions) -> None:
+        """Also apply the walking limits and the unload container."""
+        super().configure(options)
+        self._output_container_id = options.output_container_id
+        self._walk_radius = options.walk_radius
+        self._health_limit = options.health_limit
+
     def resume_from(self, previous) -> None:
         """Keep the start, the haul still carried and the resting spots."""
         super().resume_from(previous)
-        self._walk_radius = previous._walk_radius
-        self._health_limit = previous._health_limit
         self._threat = previous._threat
         if previous._home is None:
             return
