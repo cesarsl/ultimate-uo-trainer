@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from time import monotonic, sleep
+from time import monotonic
 from typing import ClassVar
 
 from stealth import (
@@ -201,7 +201,9 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         self._stop_with_status("crafting", f"{self._skill}: {message}")
 
     def _can_finalize_action(self) -> bool:
-        """Allow stop cleanup only while the original character is selected."""
+        """Allow stop cleanup only while open and on the original character."""
+        if self._close_event.is_set():
+            return False
         current = character.identity()
         return bool(current and current == self.character_id)
 
@@ -296,8 +298,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         serial, self._decoding_map = self._decoding_map, 0
         if not serial:
             return
-        sleep(1.0)
-        if not self._can_finalize_action():
+        if not self._wait_for_cleanup(1.0) or not self._can_finalize_action():
             return
         if level_four_map_state(serial) == "decoded":
             self._craft_stats.record_result("success", ())
@@ -510,6 +511,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
     def _finish_session(self):
         """Observe the last craft and deposit confirmed products when stopping."""
         try:
+            if self._close_event.is_set():
+                return
             manual = self._stop_reason == "manual"
             if not manual and self._stop_reason != "crafting":
                 return
@@ -517,8 +520,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 remaining = (
                     self._submitted_at + self._FINAL_RESULT_SECONDS - monotonic()
                 )
-                if remaining > 0:
-                    sleep(remaining)
+                if remaining > 0 and not self._wait_for_cleanup(remaining):
+                    return
             if not self._can_finalize_action():
                 return
             if manual:
@@ -543,6 +546,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                 or not IsContainer(self._output_container_id)
             ):
                 return
+            if not self._can_finalize_action():
+                return
             if manual:
                 self._set_status(f"Stopped; depositing {pending} crafted item(s)…")
             deposited_before = sum(self._craft_stats.deposited.values())
@@ -560,7 +565,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
                     self._set_status(
                         f"Stopped; deposited {deposited} crafted item(s)."
                     )
-            else:
+            elif not self._close_event.is_set():
                 remaining = sum(self._pending_outputs.values())
                 logger.warning(
                     "%s: %s stop left %d crafted items un-deposited",

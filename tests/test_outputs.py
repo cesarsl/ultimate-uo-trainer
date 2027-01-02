@@ -512,3 +512,64 @@ class OutputTests(TrainerTestCase):
         with patch("packages.crafting.outputs.move_stack", return_value=True) as move:
             self.trainer._finish_session()
         move.assert_not_called()
+
+    def test_stop_then_close_skips_final_craft_deposit(self):
+        """Closing after Stop skips both final observation and deposit."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.stealth_mock.GetQuantity.return_value = 2
+        self.trainer._record_crafted_outputs((graphic,))
+        self.trainer._submitted_at = 0
+        self.trainer.terminate()
+        self.trainer.terminate("window_closed")
+        with patch.object(self.trainer, "_observe_final_craft") as observe, patch(
+            "packages.crafting.outputs.move_stack", return_value=True
+        ) as move:
+            self.trainer._finish_session()
+        observe.assert_not_called()
+        move.assert_not_called()
+
+    def test_close_during_cleanup_wait_aborts_deposit(self):
+        """Closing while waiting for the last craft cancels the wait and deposit."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.stealth_mock.GetQuantity.return_value = 2
+        self.trainer._record_crafted_outputs((graphic,))
+        self.trainer._submitted_at = 100.0
+        self.trainer.terminate()
+
+        def close_during_wait(_timeout):
+            """Close the trainer while cleanup is waiting for the last craft."""
+            self.trainer.terminate("window_closed")
+            return True
+
+        self.trainer._close_event.wait = close_during_wait
+        with patch(
+            "packages.crafting.trainer.monotonic", return_value=100.0
+        ), patch.object(self.trainer, "_observe_final_craft") as observe, patch(
+            "packages.crafting.outputs.move_stack", return_value=True
+        ) as move:
+            self.trainer._finish_session()
+        observe.assert_not_called()
+        move.assert_not_called()
+
+    def test_close_between_deposits_stops_remaining_transfers(self):
+        """Closing during Stop cleanup prevents further item transfers."""
+        graphic = 0x14FC
+        self.items[1] = graphic
+        self.items[2] = graphic
+        self.stealth_mock.GetQuantity.return_value = 1
+        self.trainer._record_crafted_outputs((graphic,))
+        self.trainer.terminate()
+
+        def close_after_first(*_args, **_kwargs):
+            """Close the trainer as soon as the first item moves."""
+            self.trainer.terminate("window_closed")
+            return True
+
+        with patch(
+            "packages.crafting.outputs.move_stack", side_effect=close_after_first
+        ) as move:
+            self.trainer._finish_session()
+        move.assert_called_once()
+        self.assertEqual(list(self.trainer._pending_outputs), [2])

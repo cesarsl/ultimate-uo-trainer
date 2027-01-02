@@ -330,6 +330,8 @@ class OutputTracking:
         self, serial: int, destination: int, label: str, *, allow_after_stop=False
     ) -> bool:
         """Move one used item out of the backpack, including to a trash barrel."""
+        if self._close_event.is_set():
+            return False
         if self._stop_event.is_set() and not allow_after_stop:
             return False
         backpack = Backpack()
@@ -361,18 +363,22 @@ class OutputTracking:
             problem = unconfirmed
         if not self._stop_event.is_set():
             self._stop_crafting(problem)
-        elif allow_after_stop:
+        elif allow_after_stop and not self._close_event.is_set():
             logger.warning("%s: %s", self._skill, problem)
             self._set_status(f"Stopped; {problem}.")
         return False
 
     def _deposit_pending_outputs(self, *, allow_after_stop: bool = False) -> bool:
         """Move only confirmed production, stopping on the first uncertain move."""
+        if self._close_event.is_set():
+            return False
         if not IsContainer(self._output_container_id):
             self._stop_crafting("output container is no longer valid")
             return False
         split_types = []
         for item_id, amount in list(self._pending_outputs.items()):
+            if self._close_event.is_set():
+                return False
             if self._stop_event.is_set() and not allow_after_stop:
                 return False
             if item_id in self._uncertain_output_ids:

@@ -73,6 +73,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         self._stop_at = None
         self._stop_lock = threading.Lock()
         self._stop_event = threading.Event()
+        self._close_event = threading.Event()
         self._stop_reason = None
         self._stop_detail = None
         self._goal_reached = False
@@ -388,9 +389,17 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         """Take over the options of a session that ended with a disconnect."""
         self.configure(previous._options)
 
+    def _wait_for_cleanup(self, seconds: float) -> bool:
+        """Wait for a pending action during stop cleanup; False if closed."""
+        if seconds <= 0:
+            return not self._close_event.is_set()
+        return not self._close_event.wait(seconds)
+
     def _finish_session(self) -> None:
         """Finalize skill-specific counters before writing the session summary."""
 
     def terminate(self, reason="manual") -> None:
         """Signal the trainer thread to stop and update the status bar."""
+        if reason == "window_closed":
+            self._close_event.set()
         self._stop_with_status(reason, f"Stopped ({self._session_summary()})")

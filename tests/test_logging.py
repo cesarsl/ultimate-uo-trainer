@@ -145,7 +145,7 @@ class LoggingTests(TrainerTestCase):
             return False
 
         trainer._stop_event.wait = stop_after_click
-        with patch("packages.crafting.trainer.sleep"), \
+        with patch.object(trainer, "_wait_for_cleanup", return_value=True), \
                 patch("packages.crafting.outputs.find_ids", side_effect=[[], [1]]):
             trainer.run()
         (row,) = self._records("session.end")
