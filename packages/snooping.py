@@ -26,8 +26,8 @@ class Snooping(TargetedMobileTrainer):
     )
     _RETRY_LATER = ((500446, "That is too far away."),)
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Snooping", wait_time=2.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Snooping", wait_time=2.5)
 
     def _accepts(self, serial: int) -> bool:
         """ServUO ignores snooping on NPCs, except another player's pack animal."""

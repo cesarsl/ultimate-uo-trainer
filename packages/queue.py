@@ -11,6 +11,7 @@ from logger import log_event, logger
 from packages.base.options import RunOptions
 from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character, inventory
+from packages.events import Emit
 from packages.registry import SKILL_TRAINERS
 
 _COMPLETED_REASONS = frozenset(("skill_cap", "skill_target"))
@@ -93,7 +94,7 @@ class SkillQueue:
 
     def __init__(
         self,
-        window,
+        emit: Emit,
         steps: list[QueueStep],
         *,
         expected_character_id: str = "",
@@ -109,7 +110,7 @@ class SkillQueue:
                 raise ValueError(f"Unknown skill: {step.skill!r}")
             if step.target is not None and not 0.0 < step.target <= 120.0:
                 raise ValueError(f"Invalid target {step.target!r} for {step.skill}")
-        self._window = window
+        self._emit = emit
         self._steps = list(steps)
         self._expected_character_id = expected_character_id
         self._options = options or RunOptions()
@@ -237,7 +238,7 @@ class SkillQueue:
         result = self._check_goal(index, step, stats, goal)
         if result is not None:
             return result, previous
-        trainer = SKILL_TRAINERS[step.skill](self._window)
+        trainer = SKILL_TRAINERS[step.skill](self._emit)
         current = getattr(trainer, "character_id", "")
         if not current:
             result = StepResult(step, "", "disconnected", "client disconnected")
@@ -391,8 +392,8 @@ class SingleSkill(SkillQueue):
     only reports an end that no trainer could explain.
     """
 
-    def __init__(self, window, skill: str, **options) -> None:
-        super().__init__(window, [QueueStep(skill)], **options)
+    def __init__(self, emit, skill: str, **options) -> None:
+        super().__init__(emit, [QueueStep(skill)], **options)
         self._skill = skill
         self._started = False
 

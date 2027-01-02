@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
+from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_events
 
 
 class CraftingTests(TrainerTestCase):
@@ -36,7 +36,7 @@ class CraftingTests(TrainerTestCase):
             Tinkering,
         )
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         self.assertIn(0x1032, Carpentry._TOOL_TYPES)
         self.assertIn(0x102C, Carpentry._TOOL_TYPES)
         self.assertIn(0x1EB1, Carpentry._OUTPUT_TYPES)
@@ -62,7 +62,7 @@ class CraftingTests(TrainerTestCase):
             ]
             self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1, 1]
             try:
-                t = cls(window)
+                t = cls(emit)
                 self.stealth_mock.FindFullQuantity.return_value = 10
                 t._stop_event.wait = MagicMock(return_value=False)
                 t.perform_skill()
@@ -86,7 +86,7 @@ class CraftingTests(TrainerTestCase):
         # Below the configured tiers, Imbuing repeats the player's last imbue.
         self.stealth_mock.GetSkillCurrentValue.return_value = 20.0
         try:
-            imb = Imbuing(window)
+            imb = Imbuing(emit)
             imb._stop_event.wait = MagicMock(return_value=False)
             imb.perform_skill()
         finally:
@@ -99,7 +99,7 @@ class CraftingTests(TrainerTestCase):
         self.stealth_mock.FindTypesArrayEx.return_value = 0
         self.stealth_mock.FindItem.reset_mock()
         self.stealth_mock.UseObject.reset_mock()
-        no_tool = Carpentry(window)
+        no_tool = Carpentry(emit)
         no_tool.perform_skill()
         self.stealth_mock.FindItem.assert_not_called()
         self.stealth_mock.UseObject.assert_not_called()
@@ -113,8 +113,8 @@ class CraftingTests(TrainerTestCase):
         """Nine ingots cannot make a Buckler; fetch a batch before using the tool."""
         from packages.crafting import Blacksmithy
 
-        window, _ = _make_mock_window()
-        trainer = Blacksmithy(window)
+        emit, _ = _make_mock_events()
+        trainer = Blacksmithy(emit)
         trainer._effective = 0.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -141,8 +141,8 @@ class CraftingTests(TrainerTestCase):
         """A shortage on the first Bow must not repeat the last Shaft."""
         from packages.crafting import BowcraftFletching
 
-        window, _ = _make_mock_window()
-        trainer = BowcraftFletching(window)
+        emit, _ = _make_mock_events()
+        trainer = BowcraftFletching(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._refill_resources = MagicMock(return_value=7)
@@ -217,8 +217,8 @@ class CraftingTests(TrainerTestCase):
         """Retrieve a crafting tool from the selected container."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         self.stealth_mock.ObjAtLayer.return_value = 0
         self.stealth_mock.GetParent.side_effect = [0xCAFE, 0xAAAA]
@@ -237,8 +237,8 @@ class CraftingTests(TrainerTestCase):
         """Select a different backpack tool when the cached one is depleted."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._tool_id = 0xA001
         self.stealth_mock.ObjAtLayer.return_value = 0
         self.stealth_mock.GetType.side_effect = lambda item_id: (
@@ -255,8 +255,8 @@ class CraftingTests(TrainerTestCase):
         """Skip a tool that repeatedly fails to open its craft gump."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._tool_id = 0xA001
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.ObjAtLayer.return_value = 0
@@ -279,8 +279,8 @@ class CraftingTests(TrainerTestCase):
         """Stop a craft trainer on the gump's no-resources response."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
@@ -308,8 +308,8 @@ class CraftingTests(TrainerTestCase):
         )
         for skill, cliloc_id, text in cases:
             with self.subTest(cliloc_id=cliloc_id):
-                window, _ = _make_mock_window()
-                trainer = skill(window)
+                emit, _ = _make_mock_events()
+                trainer = skill(emit)
                 trainer._stop_event.wait = MagicMock(return_value=False)
                 self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
                 self.stealth_mock.GetGumpFullLines.return_value = [text]
@@ -323,8 +323,8 @@ class CraftingTests(TrainerTestCase):
                 self.assertTrue(trainer._stop_event.is_set())
         self.stealth_mock.GetGumpsCount.side_effect = None
 
-        window, _ = _make_mock_window()
-        trainer = Tailoring(window)
+        emit, _ = _make_mock_events()
+        trainer = Tailoring(emit)
         self.assertTrue(
             trainer._gump.has_resource_shortage(
                 "you do not have sufficient cloth to make that."
@@ -341,8 +341,8 @@ class CraftingTests(TrainerTestCase):
         from packages.crafting import Carpentry
 
         self.stealth_mock.FindFullQuantity.side_effect = [0, 500]
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -374,8 +374,8 @@ class CraftingTests(TrainerTestCase):
         """Track a new Foot Stool found by scanning the whole backpack."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetFindedList.return_value = [0xA001]
@@ -397,8 +397,8 @@ class CraftingTests(TrainerTestCase):
         """A delayed backpack update is still attributed to the prior craft."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         output_type = 0x0B5E
         self.stealth_mock.GetFindedList.return_value = []
 
@@ -417,8 +417,8 @@ class CraftingTests(TrainerTestCase):
         """Include a late Buckler but leave the pre-session Buckler alone."""
         from packages.crafting import Blacksmithy
 
-        window, elements = _make_mock_window()
-        trainer = Blacksmithy(window)
+        emit, elements = _make_mock_events()
+        trainer = Blacksmithy(emit)
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
@@ -444,8 +444,8 @@ class CraftingTests(TrainerTestCase):
         """Do not overwrite a failed final deposit with the normal cap summary."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
@@ -466,7 +466,7 @@ class CraftingTests(TrainerTestCase):
         from packages.crafting import Tinkering
         from packages.crafting.materials import INGOT_TYPE
 
-        trainer = Tinkering(_make_mock_window()[0])
+        trainer = Tinkering(_make_mock_events()[0])
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
@@ -484,8 +484,8 @@ class CraftingTests(TrainerTestCase):
         """Use available space up to the fallback limit for a heavy backpack."""
         from packages.crafting import Tinkering, materials
 
-        window, elements = _make_mock_window()
-        trainer = Tinkering(window)
+        emit, elements = _make_mock_events()
+        trainer = Tinkering(emit)
         with patch.multiple(
             materials, RESOURCE_REFILL_TARGET_RATIO=0.50, REFILL_LIMIT_RATIO=0.70
         ):
@@ -503,7 +503,7 @@ class CraftingTests(TrainerTestCase):
         """Keep crafting cloth until the gorget skill requirement is met."""
         from packages.crafting import Tailoring
 
-        trainer = Tailoring(_make_mock_window()[0])
+        trainer = Tailoring(_make_mock_events()[0])
         for skill, name in (
             (49.7, "Fancy Shirt"),
             (49.8, "Fancy Dress"),
@@ -536,7 +536,7 @@ class CraftingTests(TrainerTestCase):
             (3, {0x1081: 4, 0x1078: 100}, [4, 4]),
         ):
             with self.subTest(stock=stock):
-                trainer = Tailoring(_make_mock_window()[0])
+                trainer = Tailoring(_make_mock_events()[0])
                 trainer._resource_container_id = 0xCAFE
                 trainer._stop_event.wait = MagicMock(return_value=False)
                 recipe = trainer._RECIPES[index]
@@ -555,7 +555,7 @@ class CraftingTests(TrainerTestCase):
         """Three available Greater Heal crafts need only one additional bottle."""
         from packages.crafting import Alchemy
 
-        trainer = Alchemy(_make_mock_window()[0])
+        trainer = Alchemy(_make_mock_events()[0])
         trainer._effective = 90
         recipe = trainer._select_recipe()
         stock = {0x0F0E: 100, 0x0F85: 21}
@@ -571,8 +571,8 @@ class CraftingTests(TrainerTestCase):
         """Do not stop when sub-one-weight ingredients still fit."""
         from packages.crafting import Alchemy
 
-        window, _ = _make_mock_window()
-        trainer = Alchemy(window)
+        emit, _ = _make_mock_events()
+        trainer = Alchemy(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.Weight.return_value = 74.1
@@ -600,8 +600,8 @@ class CraftingTests(TrainerTestCase):
         """Use the gump's full-backpack message to force an output deposit."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
@@ -631,8 +631,8 @@ class CraftingTests(TrainerTestCase):
         """A matching item type alone never authorizes an automatic deposit."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._output_container_id = 0xCAFE
         self.stealth_mock.GetFindedList.return_value = [0xA001]
         self.stealth_mock.GetType.return_value = 0x0B5E
@@ -652,8 +652,8 @@ class CraftingTests(TrainerTestCase):
 
         for waits, expected_clicks in (([True], 0), ([False, True], 1)):
             with self.subTest(waits=waits):
-                window, _ = _make_mock_window()
-                trainer = Carpentry(window)
+                emit, _ = _make_mock_events()
+                trainer = Carpentry(emit)
                 trainer._stop_event.wait = MagicMock(side_effect=waits)
                 self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
                 self.stealth_mock.NumGumpButton.reset_mock()
@@ -670,8 +670,8 @@ class CraftingTests(TrainerTestCase):
         """Move only stack growth produced by crafting when weight is high."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._output_container_id = 0xCAFE
         trainer._observed_outputs = {0xA001: (0x0B5E, 10)}
@@ -695,8 +695,8 @@ class CraftingTests(TrainerTestCase):
         """Keep training after depositing outputs if other items weigh too much."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._output_container_id = 0xCAFE
         trainer._pending_outputs[0xA001] = 4
         self.stealth_mock.FindFullQuantity.side_effect = [4, 0]
@@ -717,8 +717,8 @@ class CraftingTests(TrainerTestCase):
         """Stop safely at the weight limit if no destination was selected."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._pending_outputs[0xA001] = 5
         self.stealth_mock.Weight.return_value = 85
         self.stealth_mock.MaxWeight.return_value = 100
@@ -748,8 +748,8 @@ class CraftingTests(TrainerTestCase):
             ],
         )
 
-        window, _ = _make_mock_window()
-        trainer = Tinkering(window)
+        emit, _ = _make_mock_events()
+        trainer = Tinkering(emit)
         trainer._effective = 60.0
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -777,8 +777,8 @@ class CraftingTests(TrainerTestCase):
         """Do not adopt the next character's items during the last craft."""
         from packages.crafting import Blacksmithy
 
-        window, elements = _make_mock_window()
-        trainer = Blacksmithy(window)
+        emit, elements = _make_mock_events()
+        trainer = Blacksmithy(emit)
         trainer._output_container_id = 0xCAFE
         trainer._last_output_types = (0x1B73,)
         trainer._current = trainer._cap
@@ -799,8 +799,8 @@ class CraftingTests(TrainerTestCase):
         """Never verify a previous move against another player's inventory."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._output_container_id = 0xCAFE
         trainer._observed_outputs = {1: (0x0B5E, 1), 2: (0x0B5E, 1)}
         trainer._pending_outputs = {1: 1, 2: 1}
@@ -823,8 +823,8 @@ class CraftingTests(TrainerTestCase):
         """Check the session after reading quantities and before sending MoveItem."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         client = self.stealth_mock
         client.GetFindedList.return_value = [0xA001]
@@ -846,8 +846,8 @@ class CraftingTests(TrainerTestCase):
         """A category selected on one shard must not craft on another."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
         client.GetGumpsCount.side_effect = [0, 1, 1]
@@ -864,8 +864,8 @@ class CraftingTests(TrainerTestCase):
         """A pending axe cursor must not consume logs after Stop."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         client = self.stealth_mock
         client.GetFindedList.return_value = [1]
         client.GetType.return_value = 0x1BDD
@@ -891,7 +891,7 @@ class MaterialPreflightTests(TrainerTestCase):
         from packages import crafting
         from packages.client.inventory import Stack
 
-        trainer = getattr(crafting, name)(_make_mock_window()[0])
+        trainer = getattr(crafting, name)(_make_mock_events()[0])
         trainer._effective = effective
         trainer._resource_container_id = container
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -1003,8 +1003,8 @@ class MaterialPreflightTests(TrainerTestCase):
         """A refused/unconfirmed switch must not click Make Last next tick."""
         from packages.crafting import BowcraftFletching
 
-        window, _ = _make_mock_window()
-        trainer = BowcraftFletching(window)
+        emit, _ = _make_mock_events()
+        trainer = BowcraftFletching(emit)
         trainer._stop_event.wait = MagicMock(return_value=False)
         client = self.stealth_mock
         client.GetType.return_value = trainer._TOOL_TYPES[0]
@@ -1026,7 +1026,7 @@ class MaterialPreflightTests(TrainerTestCase):
         """Stop on missing forge/fire station and recognize keg/below-avg wins."""
         from packages.crafting import Blacksmithy, Cooking
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         for cls, notice, expected in (
             (
                 Blacksmithy,
@@ -1040,7 +1040,7 @@ class MaterialPreflightTests(TrainerTestCase):
             ),
         ):
             with self.subTest(skill=cls.__name__):
-                trainer = cls(window)
+                trainer = cls(emit)
                 trainer._stop_event.wait = MagicMock(return_value=False)
                 self.stealth_mock.GetType.return_value = trainer._TOOL_TYPES[0]
                 self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
@@ -1054,7 +1054,7 @@ class MaterialPreflightTests(TrainerTestCase):
                     expected, elements["status_bar"].Update.call_args.args[0]
                 )
 
-        gump = Blacksmithy(window)._gump
+        gump = Blacksmithy(emit)._gump
         self.assertEqual(
             gump.outcome("You create the potion and pour it into a keg."), "success"
         )

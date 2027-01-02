@@ -15,5 +15,5 @@ class TasteIdentification(TargetedItemTrainer):
         (502816, "You feel that such an action would be inappropriate."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Taste Identification", wait_time=1.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Taste Identification", wait_time=1.5)

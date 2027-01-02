@@ -12,8 +12,8 @@ class Meditation(BaseSkillTrainer):
         (502626, "Your hands must be free to cast spells or meditate"),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Meditation", wait_time=10.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Meditation", wait_time=10.0)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

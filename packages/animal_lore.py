@@ -19,8 +19,8 @@ class AnimalLore(TargetedMobileTrainer):
         ),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Animal Lore", wait_time=2.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Animal Lore", wait_time=2.0)
         self._gumps_before = None
 
     def _close_lore_gumps(self) -> None:

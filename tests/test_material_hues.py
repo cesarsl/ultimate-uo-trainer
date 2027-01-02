@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 BACKPACK = 0xAAAA
 SOURCE = 0xCAFE
@@ -69,7 +69,7 @@ class MaterialHueTests(TrainerTestCase):
         """Build a trainer that draws from the supply container."""
         from packages import crafting
 
-        trainer = getattr(crafting, name)(_make_mock_window()[0])
+        trainer = getattr(crafting, name)(_make_mock_events()[0])
         trainer._resource_container_id = SOURCE
         trainer._stop_event.wait = MagicMock(return_value=False)
         return trainer

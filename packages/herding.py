@@ -22,8 +22,8 @@ class Herding(TargetedMobileTrainer):
         (502472, "You don't seem to be able to persuade that to move."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Herding", wait_time=1.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Herding", wait_time=1.5)
 
     def _find_crook(self) -> int:
         crook = (self._CROOK_TYPE,)

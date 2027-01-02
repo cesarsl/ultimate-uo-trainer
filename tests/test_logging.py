@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from logger import configure_logging, logger, training_session
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class LoggingTests(TrainerTestCase):
@@ -54,8 +54,8 @@ class LoggingTests(TrainerTestCase):
         client.GetType.return_value = 0x1BDD
         client.GetQuantity.return_value = 9
         client.FindFullQuantity.side_effect = [0, 0, 9]
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._wait_cooldown = MagicMock(return_value=False)
@@ -65,7 +65,7 @@ class LoggingTests(TrainerTestCase):
             trainer.run()
 
         client.GetSkillValue.return_value = 100
-        Carpentry(window).run()
+        Carpentry(emit).run()
         logger.info("Outside training")
         lines = (self.directory / "trainer.jsonl").read_text(encoding="utf-8")
         records = [json.loads(line) for line in lines.splitlines()]
@@ -106,17 +106,17 @@ class LoggingTests(TrainerTestCase):
         from packages.hiding import Hiding
 
         configure_logging(self.directory)
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         for reason in ("manual", "window_closed"):
-            trainer = Hiding(window)
+            trainer = Hiding(emit)
             trainer.terminate(reason)
             trainer.run()
         with patch("packages.client.character.identity", return_value=""):
-            Hiding(window).run()
+            Hiding(emit).run()
         with patch("packages.client.character.dead", return_value=True):
-            Hiding(window).run()
+            Hiding(emit).run()
         with patch("packages.client.character.identity", side_effect=["a", "b"]):
-            Hiding(window).run()
+            Hiding(emit).run()
         records = self._records("session.end")
         self.assertEqual(
             [row["stop_reason"] for row in records],
@@ -133,8 +133,8 @@ class LoggingTests(TrainerTestCase):
         client.GetGumpsCount.return_value = 1
         client.GetType.return_value = 0x0F9F
         client.FindFullQuantity.side_effect = [10, 8]
-        window, elements = _make_mock_window()
-        trainer = Tinkering(window)
+        emit, elements = _make_mock_events()
+        trainer = Tinkering(emit)
         trainer._output_container_id = 0xCAFE
 
         def stop_after_click(delay):
@@ -162,7 +162,7 @@ class LoggingTests(TrainerTestCase):
         """Do not credit a replacement character's inventory after Stop."""
         from packages.crafting import Tinkering
 
-        trainer = Tinkering(_make_mock_window()[0])
+        trainer = Tinkering(_make_mock_events()[0])
         trainer._submitted_at = 0
         trainer.terminate()
         with patch.object(trainer, "_observe_final_craft") as observe, \
@@ -176,7 +176,7 @@ class LoggingTests(TrainerTestCase):
         from packages.crafting import Tinkering
 
         configure_logging(self.directory)
-        trainer = Tinkering(_make_mock_window()[0])
+        trainer = Tinkering(_make_mock_events()[0])
         trainer._stop_crafting("no crafting tool found")
         trainer.terminate()
         trainer.run()
@@ -191,7 +191,7 @@ class LoggingTests(TrainerTestCase):
         configure_logging(self.directory)
         client = self.stealth_mock
         client.GetGumpsCount.return_value = 1
-        trainer = Tinkering(_make_mock_window()[0])
+        trainer = Tinkering(_make_mock_events()[0])
         trainer._stop_event.wait = MagicMock(return_value=False)
         with patch("packages.client.character.skill_value", side_effect=[50, 100]), \
                 patch.object(trainer._gump, "craft_gump_text", side_effect=[
@@ -207,10 +207,10 @@ class LoggingTests(TrainerTestCase):
         """Handle uneven polling, early gains, stalls and a new session."""
         from packages.crafting import Tinkering
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         display = elements["skill_gain_rate"].Update
         with patch("packages.base.progress.monotonic", return_value=0) as clock:
-            trainer = Tinkering(window)
+            trainer = Tinkering(emit)
             for seconds, gain in [(30, 0.1), (60, 0.2), (180, 0.6), (360, 0.6)]:
                 clock.return_value = seconds
                 self.stealth_mock.GetSkillValue.return_value = trainer._initial + gain
@@ -240,10 +240,10 @@ class LoggingTests(TrainerTestCase):
         from packages.crafting import Tinkering
 
         configure_logging(self.directory)
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         timer = patch("packages.base.progress.monotonic", return_value=0)
         with timer as clock, training_session("Tinkering"):
-            trainer = Tinkering(window)
+            trainer = Tinkering(emit)
             status = elements["status_bar"].Update
             for clock.return_value in (0, 59, 60, 61, 600, 660):
                 trainer._update_stats()
@@ -275,9 +275,9 @@ class LoggingTests(TrainerTestCase):
         """Include all clicks in pace and only confirmed results in success."""
         from packages.crafting import Inscription
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         with patch("packages.base.progress.monotonic", return_value=0) as clock:
-            trainer = Inscription(window)
+            trainer = Inscription(emit)
             display = elements["craft_summary"].Update
             trainer._update_stats()
             self.assertEqual(display.call_args.args[0]["pace"], "—")
@@ -306,7 +306,7 @@ class LoggingTests(TrainerTestCase):
         client.Weight.return_value = 90
         client.MaxWeight.return_value = 100
         client.FindFullQuantity.side_effect = [10, 8, 1, 0]
-        trainer = Tinkering(_make_mock_window()[0])
+        trainer = Tinkering(_make_mock_events()[0])
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._wait_cooldown = MagicMock(return_value=False)
@@ -325,7 +325,7 @@ class LoggingTests(TrainerTestCase):
     def _run_hiding(self):
         from packages.hiding import Hiding
 
-        trainer = Hiding(_make_mock_window()[0])
+        trainer = Hiding(_make_mock_events()[0])
         trainer.terminate()
         trainer.run()
 

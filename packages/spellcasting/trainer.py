@@ -31,8 +31,8 @@ class SpellCasterTrainer(BaseSkillTrainer):
     _SPELLS: tuple[SpellBracket, ...] = ()
     _MIN_TRAINING_SKILL = 0.0
 
-    def __init__(self, window, skill_name: str, wait_time: float) -> None:
-        super().__init__(window, skill_name=skill_name, wait_time=wait_time)
+    def __init__(self, emit, skill_name: str, wait_time: float) -> None:
+        super().__init__(emit, skill_name=skill_name, wait_time=wait_time)
         self._pending_cast = None
         self._ready_at = {}
         self._summon_until = {}
@@ -180,8 +180,8 @@ def make_spell_trainer(
         _CHECK_LOW_HP = check_low_hp
         _PICK_TARGET = any(s.name == "Word of Death" for s in spells)
 
-        def __init__(self, window) -> None:
-            super().__init__(window, skill_name, wait_time)
+        def __init__(self, emit) -> None:
+            super().__init__(emit, skill_name, wait_time)
 
     _SkillSpellTrainer.__name__ = skill_name.replace(" ", "")
     _SkillSpellTrainer.__doc__ = f"{skill_name} skill trainer."

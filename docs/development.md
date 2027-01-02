@@ -18,9 +18,11 @@ in `.uuot_state.json`.
 
 `gui/model.py` owns the Tk window, event bindings and resizing. Edit
 `gui/widgets.py` for panel layout, `gui/styles.py` for the palette and ttk theme,
-and `gui/training_plan.py` for bracket display. Trainer threads use
-`window.Element(key).Update(...)` to send changes through `gui/updates.py`;
-only the Tk event loop updates widgets. Run `python3 -m unittest tests.test_gui`
+and `gui/training_plan.py` for bracket display. Nothing in `packages/` knows about
+the window: trainers, queues and the reconnector send the events in
+`packages/events.py` to an `emit` callable, and `gui/run_events.py` formats each
+one for its widgets. Those updates go through `gui/updates.py`, and only the Tk
+event loop changes widgets. Run `python3 -m unittest tests.test_gui`
 to check these interactions without opening a window.
 
 `gui/sell.py` is the Sell window and `packages/selling.py` does the work on its

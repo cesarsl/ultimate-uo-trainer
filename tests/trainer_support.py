@@ -180,6 +180,16 @@ def _make_mock_window():
     return window, elements
 
 
+def _make_mock_events():
+    """Return an ``emit`` that shows events in a mock window, and its elements."""
+    from functools import partial
+
+    from gui.run_events import show_event
+
+    window, elements = _make_mock_window()
+    return partial(show_event, window), elements
+
+
 class TrainerTestCase(unittest.TestCase):
     """Unit tests for skill trainers and controller behavior."""
 

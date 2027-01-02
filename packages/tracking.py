@@ -9,8 +9,8 @@ from packages.client import gumps
 class Tracking(BaseSkillTrainer):
     """Tracking Skill Trainer Thread"""
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Tracking", wait_time=10.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Tracking", wait_time=10.5)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

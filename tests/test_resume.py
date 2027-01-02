@@ -5,7 +5,7 @@ import threading
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events, _make_mock_window
 
 CHARACTER = "TestShard:99999"
 CONTAINER = 0x2222
@@ -61,7 +61,7 @@ class ReconnectorTests(TrainerTestCase):
         self.clock = _Clock()
         self.offline_for = 0.0
         self.character = CHARACTER
-        self.window, self.elements = _make_mock_window()
+        self.emit, self.elements = _make_mock_events()
         self._patch("packages.resume.monotonic", self.clock)
         self._patch("packages.resume.character.identity", self._identity)
         self._patch("packages.resume.inventory.find_ids", lambda *_a, **_k: (1,))
@@ -86,7 +86,7 @@ class ReconnectorTests(TrainerTestCase):
         return self.character if online else ""
 
     def _wait(self, skill="Hiding", previous=None, stop_after=None, **options):
-        reconnector = self.resume.Reconnector(self.window, CHARACTER, **options)
+        reconnector = self.resume.Reconnector(self.emit, CHARACTER, **options)
         event = _StopEvent(self.clock, stop_after)
         return reconnector.wait(event, skill, previous)
 
@@ -216,7 +216,7 @@ class ReconnectorTests(TrainerTestCase):
 
     def test_number_of_resumes_is_limited(self):
         """An unstable connection ends the run."""
-        reconnector = self.resume.Reconnector(self.window, CHARACTER)
+        reconnector = self.resume.Reconnector(self.emit, CHARACTER)
         event = _StopEvent(self.clock)
         for _ in range(self.resume.MAX_RESUMES):
             self.assertEqual(reconnector.wait(event, "Hiding"), ("", ""))
@@ -238,8 +238,8 @@ def _scripted(reasons, made, goal_reached=False):
     from packages.hiding import Hiding
 
     class _Scripted(Hiding):
-        def __init__(self, window):
-            super().__init__(window)
+        def __init__(self, emit):
+            super().__init__(emit)
             made.append(self)
 
         def run(self):
@@ -256,7 +256,7 @@ class ResumeRunTests(TrainerTestCase):
     def setUp(self):
         """Prepare a reconnector whose answers each test sets."""
         super().setUp()
-        self.window, self.elements = _make_mock_window()
+        self.emit, self.elements = _make_mock_events()
         self.reconnector = MagicMock()
         self.reconnector.wait.return_value = ("", "")
         self.made = []
@@ -274,7 +274,7 @@ class ResumeRunTests(TrainerTestCase):
         self.addCleanup(patcher.stop)
         options.setdefault("reconnector", self.reconnector)
         return SingleSkill(
-            self.window,
+            self.emit,
             "Hiding",
             expected_character_id=CHARACTER,
             options=RunOptions(stat_limits={"str": 50}, target_id=0x123),
@@ -287,7 +287,7 @@ class ResumeRunTests(TrainerTestCase):
 
         options.setdefault("reconnector", self.reconnector)
         queue = SkillQueue(
-            self.window,
+            self.emit,
             [QueueStep(skill, 50.0) for skill in skills],
             expected_character_id=CHARACTER,
             options=RunOptions(stat_limits={"str": 50}),
@@ -464,7 +464,7 @@ class ResumeRunTests(TrainerTestCase):
         from packages.base.options import RunOptions
         from packages.mining import Mining
 
-        before, after = Mining(self.window), Mining(self.window)
+        before, after = Mining(self.emit), Mining(self.emit)
         before.configure(RunOptions(walk_radius=7, output_container_id=CONTAINER))
         before._home, before._world = (10, 20, 0), 1
         before._baseline = {0x19B9: 3}

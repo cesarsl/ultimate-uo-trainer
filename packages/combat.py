@@ -68,8 +68,8 @@ class CombatTrainer(TargetedMobileTrainer):
     _NOTORIETIES = (4, 3, 5, 6)
     _CHECK_LOW_HP = True
 
-    def __init__(self, window, skill_name: str) -> None:
-        super().__init__(window, skill_name=skill_name, wait_time=2.0)
+    def __init__(self, emit, skill_name: str) -> None:
+        super().__init__(emit, skill_name=skill_name, wait_time=2.0)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
@@ -89,8 +89,8 @@ def make_combat_trainer(skill_name: str):
     """Create a CombatTrainer subclass bound to a specific combat skill."""
 
     class _SkillCombatTrainer(CombatTrainer):
-        def __init__(self, window) -> None:
-            super().__init__(window, skill_name=skill_name)
+        def __init__(self, emit) -> None:
+            super().__init__(emit, skill_name=skill_name)
 
     _SkillCombatTrainer.__name__ = skill_name.replace(" ", "")
     _SkillCombatTrainer.__doc__ = f"{skill_name} Skill Trainer Thread"

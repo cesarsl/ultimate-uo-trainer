@@ -16,6 +16,6 @@ class Begging(TargetedMobileTrainer):
         (500402, "You are too far away to beg from her."),
     )
 
-    def __init__(self, window) -> None:
+    def __init__(self, emit) -> None:
         # The 10-second skill delay starts after a 2-second bow.
-        super().__init__(window, skill_name="Begging", wait_time=12.5)
+        super().__init__(emit, skill_name="Begging", wait_time=12.5)

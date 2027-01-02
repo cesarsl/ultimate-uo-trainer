@@ -29,8 +29,8 @@ class Poisoning(TargetedItemTrainer):
         (1060204, "You cannot poison that!"),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Poisoning", wait_time=10.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Poisoning", wait_time=10.5)
 
     def _find_target_item(self) -> int:
         excluded = self._excluded()

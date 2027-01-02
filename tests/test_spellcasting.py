@@ -3,7 +3,7 @@
 import json
 from unittest.mock import patch
 
-from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
+from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_events
 
 
 class SpellcastingTests(TrainerTestCase):
@@ -13,7 +13,7 @@ class SpellcastingTests(TrainerTestCase):
         """Verify each skill's cast, targeting rule and cooldown at 50 skill."""
         from uuot import SKILL_TRAINERS
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.ObjAtLayer.return_value = 0
         for skill, name, target, cooldown in (
             ("Bushido", "Confidence", False, 3.0),
@@ -28,7 +28,7 @@ class SpellcastingTests(TrainerTestCase):
             with self.subTest(skill=skill):
                 self.stealth_mock.Cast.reset_mock()
                 self.stealth_mock.WaitTargetSelf.reset_mock()
-                trainer = SKILL_TRAINERS[skill](window)
+                trainer = SKILL_TRAINERS[skill](emit)
                 self.assertEqual(trainer._skill, skill)
                 self.assertEqual(trainer._wait_time, cooldown)
                 trainer.perform_skill()
@@ -41,8 +41,8 @@ class SpellcastingTests(TrainerTestCase):
         """Low mana leaves targeting untouched; exact mana allows a cast."""
         from packages.spellcasting import Magery
 
-        window, elements = _make_mock_window()
-        trainer = Magery(window)
+        emit, elements = _make_mock_events()
+        trainer = Magery(emit)
         cost = trainer._select_spell().mana_cost
         self.stealth_mock.Mana.return_value = cost - 1
         trainer.perform_skill()
@@ -69,14 +69,14 @@ class SpellcastingTests(TrainerTestCase):
         client.GetDistance.return_value = 1
         for trainer_type, skill in ((Necromancy, 10), (Bushido, 65), (Bushido, 100)):
             with self.subTest(trainer=trainer_type.__name__, skill=skill):
-                trainer = trainer_type(_make_mock_window()[0])
+                trainer = trainer_type(_make_mock_events()[0])
                 trainer._effective = skill
                 trainer._cap = 120
                 trainer.perform_skill()
                 self.assertFalse(trainer._stop_event.is_set())
                 self.assertIn("waiting for mana", trainer._activity())
         with patch("packages.client.character.meditating", return_value=True):
-            trainer = Magery(_make_mock_window()[0])
+            trainer = Magery(_make_mock_events()[0])
             trainer.perform_skill()
         self.assertIn("meditating", trainer._activity())
         client.UseSkill.assert_not_called()
@@ -86,7 +86,7 @@ class SpellcastingTests(TrainerTestCase):
         """Every Chivalry cast from 35 to 70 must reach a skill roll."""
         from packages.spellcasting import Chivalry
 
-        trainer = Chivalry(_make_mock_window()[0])
+        trainer = Chivalry(_make_mock_events()[0])
         for skill, expected in ((60, "Divine Fury"), (69.9, "Divine Fury"),
                                 (70, "Holy Light")):
             trainer._effective = skill
@@ -97,8 +97,8 @@ class SpellcastingTests(TrainerTestCase):
         from packages.spellcasting import ResistingSpells
 
         self.stealth_mock.HP.return_value = 20
-        window, elements = _make_mock_window()
-        self.assertFalse(ResistingSpells(window)._can_continue())
+        emit, elements = _make_mock_events()
+        self.assertFalse(ResistingSpells(emit)._can_continue())
         self.assertIn("low HP", elements["status_bar"].Update.call_args.args[0])
 
     def test_spell_plans_match_export_and_catalog(self):
@@ -110,13 +110,13 @@ class SpellcastingTests(TrainerTestCase):
         catalog = json.loads(path.read_text(encoding="utf-8"))["spell_trainers"]
         exported = _trainer_spell_configs(ROOT_DIR)
         self.assertEqual(len(exported), len(catalog))
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         lower_bounds = {}
         for row, config in zip(catalog, exported):
             skill = row["skill"]
             with self.subTest(skill=skill, spell=row["name"]):
                 self.assertEqual(config, {key: row[key] for key in config})
-                trainer = SKILL_TRAINERS[skill](window)
+                trainer = SKILL_TRAINERS[skill](emit)
                 trainer._effective = lower_bounds.get(
                     skill, trainer._MIN_TRAINING_SKILL
                 )
@@ -138,7 +138,7 @@ class SpellcastingTests(TrainerTestCase):
             ("Magery", 120),
         ):
             with self.subTest(skill=skill, value=value):
-                trainer = SKILL_TRAINERS[skill](_make_mock_window()[0])
+                trainer = SKILL_TRAINERS[skill](_make_mock_events()[0])
                 trainer._effective = value
                 trainer.perform_skill()
                 self.assertEqual(trainer._stop_reason, "spell")
@@ -149,11 +149,11 @@ class SpellcastingTests(TrainerTestCase):
         """Check combat health and tithing before sending a cast."""
         from packages.spellcasting import Chivalry, Necromancy
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.HP.return_value = 30
-        self.assertFalse(Necromancy(window)._can_continue())
+        self.assertFalse(Necromancy(emit)._can_continue())
         self.stealth_mock.GetExtInfo.return_value = {"Tithing_points": 29}
-        chivalry = Chivalry(window)
+        chivalry = Chivalry(emit)
         chivalry._effective = 105
         chivalry.perform_skill()
         self.assertIn("30 tithing", chivalry._stop_detail)
@@ -168,7 +168,7 @@ class SpellcastingTests(TrainerTestCase):
         self.assertTrue(supports_target("Spellweaving"))
         client.WarTargetID.return_value = 52
         for target in (0, 51, client.Self(), 52):
-            trainer = Spellweaving(_make_mock_window()[0])
+            trainer = Spellweaving(_make_mock_events()[0])
             trainer._effective = 85
             trainer._custom_target_id = target
             trainer.perform_skill()
@@ -184,18 +184,18 @@ class SpellcastingTests(TrainerTestCase):
         from packages.spellcasting import Bushido, Ninjitsu
 
         client = self.stealth_mock
-        window, _ = _make_mock_window()
-        idle = Bushido(window)
+        emit, _ = _make_mock_events()
+        idle = Bushido(emit)
         idle._effective = 95
         idle.perform_skill()
         self.assertIn("melee", idle._stop_detail)
-        ninja = Ninjitsu(window)
+        ninja = Ninjitsu(emit)
         ninja._effective = 65
         ninja.perform_skill()
         self.assertIn("stealth", ninja._stop_detail)
         client.Cast.assert_not_called()
 
-        active = Bushido(window)
+        active = Bushido(emit)
         active._effective = 95
         client.WarTargetID.return_value = 11
         client.GetDistance.return_value = 1
@@ -209,7 +209,7 @@ class SpellcastingTests(TrainerTestCase):
         """Wait out Evasion without delaying the next eligible spell."""
         from packages.spellcasting import Bushido
 
-        trainer = Bushido(_make_mock_window()[0])
+        trainer = Bushido(_make_mock_events()[0])
         trainer._effective = 80
         for now in (0, 3, 19):
             clock.return_value = now
@@ -224,7 +224,7 @@ class SpellcastingTests(TrainerTestCase):
         """A fizzled cast clears Evasion's cooldown instead of waiting 22s."""
         from packages.spellcasting import Bushido
 
-        trainer = Bushido(_make_mock_window()[0])
+        trainer = Bushido(_make_mock_events()[0])
         trainer._effective = 80
         clock.return_value = 0
         trainer.perform_skill()
@@ -239,7 +239,7 @@ class SpellcastingTests(TrainerTestCase):
         """Gift of Renewal stays locked for a minute after the visible buff."""
         from packages.spellcasting import Spellweaving
 
-        trainer = Spellweaving(_make_mock_window()[0])
+        trainer = Spellweaving(_make_mock_events()[0])
         trainer._effective = 5
         client = self.stealth_mock
         clock.return_value = 0
@@ -257,10 +257,10 @@ class SpellcastingTests(TrainerTestCase):
         """Wait for temporary summons and stop on insufficient maximum mana."""
         from packages.spellcasting import Magery
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         client = self.stealth_mock
         client.GetExtInfo.return_value = {"PetsMax": 5, "PetsCurrent": 3}
-        trainer = Magery(window)
+        trainer = Magery(emit)
         trainer._effective = 100
         trainer.perform_skill()
         client.GetExtInfo.return_value["PetsCurrent"] = 5
@@ -278,7 +278,7 @@ class SpellcastingTests(TrainerTestCase):
         """Do not keep casting a spell the server says is missing."""
         from packages.spellcasting import Magery
 
-        trainer = Magery(_make_mock_window()[0])
+        trainer = Magery(_make_mock_events()[0])
         trainer.perform_skill()
         self.stealth_mock.HighJournal.return_value = 1
         self.stealth_mock.Journal.return_value = "You do not have that spell!"
@@ -291,7 +291,7 @@ class SpellcastingTests(TrainerTestCase):
         from packages.spellcasting import Spellweaving
 
         client = self.stealth_mock
-        trainer = Spellweaving(_make_mock_window()[0])
+        trainer = Spellweaving(_make_mock_events()[0])
         trainer._effective = 90
         trainer._custom_target_id = 52
         with patch(
@@ -309,7 +309,7 @@ class SpellcastingTests(TrainerTestCase):
         client = self.stealth_mock
         client.GetSkillValue.return_value = 95
         client.GetSkillCurrentValue.return_value = 100
-        trainer = Bushido(_make_mock_window()[0])
+        trainer = Bushido(_make_mock_events()[0])
         trainer.perform_skill()
         self.assertIn("remove Bushido bonuses", trainer._stop_detail)
         client.Cast.assert_not_called()

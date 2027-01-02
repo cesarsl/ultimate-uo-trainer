@@ -6,7 +6,7 @@ from typing import ClassVar
 from stealth import CancelTarget, TargetToTile, TargetToXYZ, UseObject, WorldNum
 
 from logger import log_event, logger
-from packages.base import BaseSkillTrainer, _format_duration
+from packages.base import BaseSkillTrainer, format_duration
 from packages.base.options import RunOptions
 from packages.client import character, journal, movement
 from packages.client.gumps import localized_text
@@ -50,8 +50,8 @@ class WalkingGatherer(DangerMixin, ToolMixin, HaulMixin, BaseSkillTrainer):
     _EQUIP_RETRY_SECONDS = 60
     _MAX_SILENT_TICKS = 3
 
-    def __init__(self, window, skill_name: str, wait_time: float = 2.0) -> None:
-        super().__init__(window, skill_name=skill_name, wait_time=wait_time)
+    def __init__(self, emit, skill_name: str, wait_time: float = 2.0) -> None:
+        super().__init__(emit, skill_name=skill_name, wait_time=wait_time)
         self._tool_id = 0
         self._equip_retry_at = 0.0
         self._output_container_id = 0
@@ -215,7 +215,7 @@ class WalkingGatherer(DangerMixin, ToolMixin, HaulMixin, BaseSkillTrainer):
     def _show_no_spot(self, waits) -> None:
         """Explain why there is nothing to harvest right now."""
         if waits:
-            self._show(f"waiting for respawn ({_format_duration(min(waits))})")
+            self._show(f"waiting for respawn ({format_duration(min(waits))})")
             return
         message = f"no {self._SPOT_NAME} within {self._walk_radius} tiles"
         self._warn_once(message, f"{message} of the start")

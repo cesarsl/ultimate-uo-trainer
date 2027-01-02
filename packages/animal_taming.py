@@ -27,9 +27,9 @@ class AnimalTaming(TargetedMobileTrainer):
     _RETRY_LATER = ((502802, "Someone else is already taming this."),)
     _NOTICES = ((1049611, "You have too many followers to tame that creature."),)
 
-    def __init__(self, window) -> None:
+    def __init__(self, emit) -> None:
         # Up to four 3-second attempts run before the result.
-        super().__init__(window, skill_name="Animal Taming", wait_time=13.0)
+        super().__init__(emit, skill_name="Animal Taming", wait_time=13.0)
 
     def _accepts(self, serial: int) -> bool:
         return not MobileCanBeRenamed(serial)  # Only your own pets can be.

@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 BACKPACK = 0xAAAA
 SOURCE = 0xCAFE
@@ -17,12 +17,12 @@ class ContainerRuleTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Imbuing
 
-        self.window, self.elements = _make_mock_window()
+        self.emit, self.elements = _make_mock_events()
         self.trainer = self._trainer(Imbuing)
         self.stealth_mock.UseObject.reset_mock()
 
     def _trainer(self, skill):
-        trainer = skill(self.window)
+        trainer = skill(self.emit)
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._can_act = MagicMock(return_value=True)
         trainer._can_finalize_action = MagicMock(return_value=True)

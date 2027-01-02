@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class CarpentryTests(TrainerTestCase):
@@ -13,8 +13,8 @@ class CarpentryTests(TrainerTestCase):
         """A weight limit must not look like a missing stack in the status bar."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -37,8 +37,8 @@ class CarpentryTests(TrainerTestCase):
         """At 61/100, twenty seven-board recipes fit under the 75% limit."""
         from packages.crafting import BowcraftFletching
 
-        window, _ = _make_mock_window()
-        trainer = BowcraftFletching(window)
+        emit, _ = _make_mock_events()
+        trainer = BowcraftFletching(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.Weight.return_value = 61
@@ -54,8 +54,8 @@ class CarpentryTests(TrainerTestCase):
         """Switch from Barrel Staves to Foot Stool at 25 skill."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 24.9
         self.assertEqual(trainer._select_recipe().name, "Barrel Staves")
         trainer._effective = 25.0
@@ -65,8 +65,8 @@ class CarpentryTests(TrainerTestCase):
         """A Foot Stool refill must not withdraw ingots for later recipes."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -99,8 +99,8 @@ class CarpentryTests(TrainerTestCase):
         """An initially empty search can mean Stealth hasn't loaded the bag."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetFindedList.return_value = []
@@ -124,8 +124,8 @@ class CarpentryTests(TrainerTestCase):
         """At 76% weight, deposit tracked stools before retrieving nine logs."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._output_container_id = 0xBEEF
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -161,8 +161,8 @@ class CarpentryTests(TrainerTestCase):
         """Batch two log stacks without exceeding 60% of carrying capacity."""
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -207,8 +207,8 @@ class CarpentryTests(TrainerTestCase):
     def _assert_wood_refill(self, trainer_class):
         from packages.crafting.materials import BOARD_TYPES, LOG_CUTTER_TYPES, LOG_TYPES
 
-        window, _ = _make_mock_window()
-        trainer = trainer_class(window)
+        emit, _ = _make_mock_events()
+        trainer = trainer_class(emit)
         trainer._effective = 25.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -268,8 +268,8 @@ class CarpentryTests(TrainerTestCase):
         from packages.crafting import Carpentry
         from packages.crafting.materials import LOG_CUTTER_TYPES, LOG_TYPES
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
 
@@ -317,8 +317,8 @@ class CarpentryTests(TrainerTestCase):
         from packages.crafting import Carpentry
         from packages.crafting.materials import BOARD_TYPES, LOG_CUTTER_TYPES, LOG_TYPES
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.MaxWeight.return_value = 100
@@ -428,8 +428,8 @@ class CarpentryTests(TrainerTestCase):
                 self.stealth_mock.GetQuantity.return_value = 25
                 self.stealth_mock.FindFullQuantity.side_effect = [0, 25]
 
-                window, _ = _make_mock_window()
-                trainer = Carpentry(window)
+                emit, _ = _make_mock_events()
+                trainer = Carpentry(emit)
                 trainer._resource_container_id = 0xCAFE
                 trainer._stop_event.wait = MagicMock(return_value=False)
 
@@ -450,8 +450,8 @@ class CarpentryTests(TrainerTestCase):
         """Stop Carpentry on ServUO's insufficient-wood gump notice."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 25.0
         trainer._stop_event.wait = MagicMock(return_value=False)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1, 1]
@@ -470,8 +470,8 @@ class CarpentryTests(TrainerTestCase):
         """A multi-ingredient recipe checks every ingredient before moving."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 105.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
@@ -497,8 +497,8 @@ class CarpentryTests(TrainerTestCase):
 
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._effective = 105.0
         trainer._resource_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)

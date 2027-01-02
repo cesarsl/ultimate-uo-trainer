@@ -106,8 +106,8 @@ class Fishing(WalkingGatherer):
         (0x1797, 0x179C), (0x346E, 0x3485), (0x3490, 0x34AB), (0x34B5, 0x35D5)
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Fishing", wait_time=1.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Fishing", wait_time=1.0)
         self._deep = []
         self._shallow = []
         self._first_catch = {}

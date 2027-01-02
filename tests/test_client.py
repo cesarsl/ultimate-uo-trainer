@@ -3,7 +3,7 @@
 from threading import Event
 from unittest.mock import patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class InventoryTests(TrainerTestCase):
@@ -57,8 +57,8 @@ class InventoryTests(TrainerTestCase):
         """An accepted but partial transfer must not count as a full batch."""
         from packages.crafting import Carpentry
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         trainer._resource_container_id = 0xCAFE
         client = self.stealth_mock
         client.GetFindedList.return_value = [0xA001]
@@ -124,8 +124,8 @@ class ClientTests(TrainerTestCase):
             "packages.base.targeted.UseSkill",
         ):
             with self.subTest(method=method):
-                window, elements = _make_mock_window()
-                trainer = Anatomy(window)
+                emit, elements = _make_mock_events()
+                trainer = Anatomy(emit)
                 trainer._custom_target_id = 0xCAFE
                 with patch(
                     method, side_effect=ConnectionError("Client not connected")
@@ -153,8 +153,8 @@ class ClientTests(TrainerTestCase):
         """Stopping while the dialog opens must suppress the button click."""
         from packages.tracking import Tracking
 
-        window, _ = _make_mock_window()
-        trainer = Tracking(window)
+        emit, _ = _make_mock_events()
+        trainer = Tracking(emit)
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
         with patch.object(
             self.stealth_mock.UseSkill, "side_effect", lambda _: trainer.terminate()

@@ -8,5 +8,5 @@ class ArmsLore(TargetedItemTrainer):
 
     _REFUSALS = ((500352, "This is neither weapon nor armor."),)
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Arms Lore", wait_time=1.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Arms Lore", wait_time=1.5)

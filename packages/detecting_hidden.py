@@ -8,8 +8,8 @@ from packages.base import BaseSkillTrainer
 class DetectingHidden(BaseSkillTrainer):
     """Detecting Hidden Skill Trainer Thread"""
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Detecting Hidden", wait_time=10.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Detecting Hidden", wait_time=10.0)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

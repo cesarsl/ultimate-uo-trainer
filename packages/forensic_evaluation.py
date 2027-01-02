@@ -16,8 +16,8 @@ class ForensicEvaluation(TargetedMobileTrainer):
     _MOBILE_SKILL = 36.0
     _CORPSE_MAX = 55.0
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Forensic Evaluation", wait_time=1.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Forensic Evaluation", wait_time=1.5)
 
     def _get_target(self) -> int:
         if self._custom_target_id:

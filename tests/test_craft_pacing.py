@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 CREATED = "You create the item."
 TOOL = 0xA001
@@ -17,8 +17,8 @@ class CraftPacingTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Carpentry
 
-        window, _ = _make_mock_window()
-        self.trainer = Carpentry(window)
+        emit, _ = _make_mock_events()
+        self.trainer = Carpentry(emit)
         self.trainer._effective = 25.0
         self.trainer._tool_id = TOOL
         self.gumps = []

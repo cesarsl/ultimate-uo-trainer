@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 PLAIN = [{"Cliloc_ID": code} for code in (1023922, 1072788, 1061168, 1060639)]
 IMBUED = [*PLAIN, {"Cliloc_ID": 1080418}]
@@ -28,8 +28,8 @@ class ImbuingTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Imbuing
 
-        window, _ = _make_mock_window()
-        self.trainer = Imbuing(window)
+        emit, _ = _make_mock_events()
+        self.trainer = Imbuing(emit)
         # Below 23.4 the trainer repeats the property the player imbued by hand.
         self.trainer._effective = 20.0
         self.trainer._stop_event.wait = MagicMock(return_value=False)
@@ -203,7 +203,7 @@ class ImbuingTests(TrainerTestCase):
         """Select the known mid tier property and target one fresh dagger."""
         from packages.crafting import Imbuing
 
-        trainer = Imbuing(_make_mock_window()[0])
+        trainer = Imbuing(_make_mock_events()[0])
         trainer._effective = 66.4
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._fetch_tier_item = MagicMock(return_value=0xD2)
@@ -361,7 +361,7 @@ class ImbuingTests(TrainerTestCase):
             ),
         ):
             with self.subTest(message=message):
-                trainer = Imbuing(_make_mock_window()[0])
+                trainer = Imbuing(_make_mock_events()[0])
                 trainer._effective = 20.0
                 trainer._stop_event.wait = MagicMock(return_value=False)
                 self.stealth_mock.GetGumpFullLines.return_value = [message]
@@ -416,7 +416,8 @@ class HitDispelTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Imbuing
 
-        self.trainer = Imbuing(_make_mock_window()[0])
+        emit, self.elements = _make_mock_events()
+        self.trainer = Imbuing(emit)
         self.trainer._effective = 66.4
         self.trainer._stop_event.wait = MagicMock(return_value=False)
         self.trainer._resource_container_id = 0xCAFE
@@ -613,7 +614,7 @@ class HitDispelTests(TrainerTestCase):
         self.assertLess(first.pop(), second.pop())
 
     def _statuses(self):
-        update = self.trainer._window.Element("status_bar").Update
+        update = self.elements["status_bar"].Update
         return [call.args[0] for call in update.call_args_list]
 
     def test_status_describes_each_plate_step(self):
@@ -771,7 +772,7 @@ class UnravelTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Imbuing
 
-        self.trainer = Imbuing(_make_mock_window()[0])
+        self.trainer = Imbuing(_make_mock_events()[0])
         self.trainer._effective = 20.0
         self.trainer._stop_event.wait = MagicMock(return_value=False)
         self.trainer._resource_container_id = 0xCAFE

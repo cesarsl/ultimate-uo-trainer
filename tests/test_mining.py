@@ -3,7 +3,7 @@
 import unittest
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 LARGE, MEDIUM, SMALL, INGOT = 0x19B9, 0x19B8, 0x19B7, 0x1BF2
 COPPER = 0x096D
@@ -20,8 +20,8 @@ class MiningTests(TrainerTestCase):
         from packages.client.inventory import Stack
         from packages.mining import Mining
 
-        self.window, self.elements = _make_mock_window()
-        self.trainer = Mining(self.window)
+        self.emit, self.elements = _make_mock_events()
+        self.trainer = Mining(self.emit)
         self.trainer._ensure_tool = lambda: self.trainer._tool_id
         self.trainer._tool_id = 0x88888
         self.trainer._RESULT_POLLS = self.trainer._SMELT_POLLS = 1

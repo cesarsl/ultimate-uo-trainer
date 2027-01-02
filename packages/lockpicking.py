@@ -24,8 +24,8 @@ class Lockpicking(BaseSkillTrainer):
         (502076, "The lock quickly yields to your skill."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Lockpicking", wait_time=4.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Lockpicking", wait_time=4.0)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""
