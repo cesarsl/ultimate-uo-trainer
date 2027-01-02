@@ -34,6 +34,7 @@ from packages.bard import INSTRUMENT_TYPES
 from packages.client import character, inventory
 from packages.crafting.unravel import tooltip
 from packages.events import Emit, Status
+from packages.resume import run_with_resume
 from packages.selling import GOLD_TYPE, _hidden_bags, _item_name
 
 CATEGORIES = {
@@ -384,21 +385,14 @@ class Tidy:
             len(self._moves),
             moves=[[hex(i.serial), hex(d.serial)] for i, d in self._moves],
         )
-        inventory.forget_unconfirmed_moves()
-        try:
-            reason, detail = self._attempt()
-            while reason == "disconnected" and self._reconnector is not None:
-                reason, detail = self._reconnector.wait(
-                    self._stop_event, "Tidy", check=self._missing
-                )
-                if self._stop_event.is_set():
-                    reason = self._requested
-                if reason:
-                    break  # A refusal is also a disconnect, but a final one.
-                reason, detail = self._attempt(resumed=True)
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("Tidying failed.")
-            reason, detail = "error", f"unexpected error ({type(exc).__name__})"
+        reason, detail = run_with_resume(
+            self._attempt,
+            name="Tidy",
+            stop_event=self._stop_event,
+            reconnector=self._reconnector,
+            check=self._missing,
+            stop_reason=lambda: self._requested,
+        )
         self.stop_reason, self.stop_detail = reason, detail
         for item, _target in self._moves[len(self.results) :]:
             self.results.append(ItemResult(item, "not reached"))

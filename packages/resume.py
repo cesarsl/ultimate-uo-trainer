@@ -197,3 +197,29 @@ class Reconnector:
         if state.target_id and not IsObjectExists(state.target_id):
             return "the picked target is not in view"
         return ""
+
+
+def run_with_resume(
+    attempt: Callable[..., tuple[str, str]],
+    *,
+    name: str,
+    stop_event,
+    reconnector: Reconnector | None,
+    check: Callable[[], str] | None = None,
+    stop_reason: Callable[[], str] = lambda: "manual",
+) -> tuple[str, str]:
+    """Run *attempt* and retry after disconnects while *reconnector* allows it."""
+    inventory.forget_unconfirmed_moves()
+    try:
+        reason, detail = attempt()
+        while reason == "disconnected" and reconnector is not None:
+            reason, detail = reconnector.wait(stop_event, name, check=check)
+            if stop_event.is_set():
+                reason = stop_reason()
+            if reason:
+                break  # A refusal is also a disconnect, but a final one.
+            reason, detail = attempt(resumed=True)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("%s failed.", name)
+        return "error", f"unexpected error ({type(exc).__name__})"
+    return reason, detail
