@@ -17,6 +17,7 @@ from stealth import (
 )
 
 from logger import log_event, logger
+from packages.base.options import ResumeState
 from packages.client import character, inventory
 from packages.events import Emit, Status
 from packages.registry import supports_containers, supports_output_container
@@ -179,13 +180,12 @@ class Reconnector:
             return "the backpack is still loading"
         if check is not None:
             return check()
+        state = previous.resume_state() if previous is not None else ResumeState()
         containers = []
         if supports_containers(skill):
             containers.append(("resource container", self._resources))
         # A gatherer may be too far away to see the container it walks back to.
-        if supports_output_container(skill) and not getattr(
-            previous, "_container_position", None
-        ):
+        if supports_output_container(skill) and not state.has_container_position:
             containers.append(("output container", self._output))
         for label, serial in containers:
             if not serial:
@@ -194,7 +194,6 @@ class Reconnector:
                 return f"the {label} is not available (a bank must be opened again)"
             if on_character(serial):
                 return f"the {label} is in the bank, which closes on logout"
-        target = getattr(previous, "_custom_target_id", 0)
-        if target and not IsObjectExists(target):
+        if state.target_id and not IsObjectExists(state.target_id):
             return "the picked target is not in view"
         return ""

@@ -57,8 +57,10 @@ class SkillQueueTests(TrainerTestCase):
 
             def run(self):
                 """Record the step and complete at its target."""
+                from packages.base.options import SessionResult
+
                 ran.append((self.options.stop_at, self.options.stat_limits))
-                self._stop_reason = "skill_target"
+                return SessionResult("skill_target", goal_reached=True)
 
         queue = SkillQueue(
             emit,
@@ -94,8 +96,10 @@ class SkillQueueTests(TrainerTestCase):
 
             def run(self):
                 """Stop due to low HP."""
+                from packages.base.options import SessionResult
+
                 ran.append("ran")
-                self._stop_reason = "low_hp"
+                return SessionResult("low_hp")
 
         queue = SkillQueue(
             emit,
@@ -205,13 +209,15 @@ class SkillQueueTests(TrainerTestCase):
 
         def _record(trainer):
             """Record options and complete at cap."""
+            from packages.base.options import SessionResult
+
             seen.append((
                 getattr(trainer, "_walk_radius", None),
                 getattr(trainer, "_resource_container_id", None),
                 trainer._output_container_id,
                 trainer._custom_target_id,
             ))
-            trainer._stop_reason = "skill_cap"
+            return SessionResult("skill_cap", goal_reached=True)
 
         queue = SkillQueue(
             emit,
@@ -447,9 +453,13 @@ class SkillQueueTests(TrainerTestCase):
 
             def run(self):
                 """Record the attempt and stop."""
-                self._stop_reason, self._goal_reached = pending.pop(0)
-                self._stop_detail = f"{self._stop_reason} detail"
-                ran.append(self._stop_reason)
+                from packages.base.options import SessionResult
+
+                reason, goal_reached = pending.pop(0)
+                ran.append(reason)
+                return SessionResult(
+                    reason, f"{reason} detail", goal_reached=goal_reached
+                )
 
         skills = ["Hiding", "Stealth", "Magery"][: len(reasons)]
         steps = [QueueStep(name, 50.0) for name in skills]

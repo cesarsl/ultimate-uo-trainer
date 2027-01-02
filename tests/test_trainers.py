@@ -2,6 +2,7 @@
 
 import ast
 import json
+import threading
 import time
 from unittest.mock import patch
 
@@ -138,12 +139,13 @@ class TrainerTests(TrainerTestCase):
         emit, elements = _make_mock_events()
         trainer = Hiding(emit)
         trainer._poll_interval = 0.02
-        trainer.start()
+        worker = threading.Thread(target=trainer.run, daemon=True)
+        worker.start()
         time.sleep(0.08)
         trainer.terminate()
-        trainer.join(timeout=1.0)
+        worker.join(timeout=1.0)
 
-        self.assertFalse(trainer.is_alive())
+        self.assertFalse(worker.is_alive())
         self.stealth_mock.UseSkill.assert_any_call("Hiding")
         elements["toggle"].Update.assert_not_called()
 
@@ -155,27 +157,25 @@ class TrainerTests(TrainerTestCase):
 
         self.stealth_mock.GetSkillValue.return_value = 100.0
         trainer = Hiding(emit)
-        trainer.start()
-        trainer.join(timeout=1.0)
-        self.assertFalse(trainer.is_alive())
+        result = trainer.run()
+        self.assertEqual(result.reason, "skill_cap")
+        self.assertTrue(result.goal_reached)
         last_msg = elements["status_bar"].Update.call_args.args[0]
         self.assertTrue(last_msg.startswith("Hiding reached cap (100.0) (+"))
 
         self.stealth_mock.GetSkillValue.return_value = 50.0
         self.stealth_mock.Connected.return_value = False
         trainer = Hiding(emit)
-        trainer.start()
-        trainer.join(timeout=1.0)
-        self.assertFalse(trainer.is_alive())
+        result = trainer.run()
+        self.assertEqual(result.reason, "disconnected")
         last_msg = elements["status_bar"].Update.call_args.args[0]
         self.assertTrue(last_msg.startswith("Disconnected (+"))
 
         self.stealth_mock.Connected.return_value = True
         self.stealth_mock.Dead.return_value = True
         trainer = Hiding(emit)
-        trainer.start()
-        trainer.join(timeout=1.0)
-        self.assertFalse(trainer.is_alive())
+        result = trainer.run()
+        self.assertEqual(result.reason, "dead")
         last_msg = elements["status_bar"].Update.call_args.args[0]
         self.assertTrue(last_msg.startswith("Character is dead (+"))
 
@@ -204,12 +204,11 @@ class TrainerTests(TrainerTestCase):
         )
         try:
             trainer = StealthSkill(emit)
-            trainer.start()
-            trainer.join(timeout=1.0)
+            result = trainer.run()
         finally:
             self.stealth_mock.GetSkillValue.side_effect = None
 
-        self.assertFalse(trainer.is_alive())
+        self.assertEqual(result.reason, "prerequisite")
         self.stealth_mock.UseSkill.assert_not_called()
         elements["status_bar"].Update.assert_any_call(
             "Stealth requires Hiding >= 30.0 (10.0)"
@@ -640,14 +639,12 @@ class TrainerTests(TrainerTestCase):
 
         emit, elements = _make_mock_events()
         trainer = FailingTrainer(emit)
-        trainer.start()
-        trainer.join(timeout=1.0)
+        result = trainer.run()
 
-        self.assertFalse(trainer.is_alive())
         elements["status_bar"].Update.assert_any_call(
             "Failing Skill: error (intentional failure)"
         )
-        self.assertEqual(trainer._stop_reason, "error")
+        self.assertEqual(result.reason, "error")
 
     def test_pep8_and_pep257_conformance(self):
         """Verify module/public docstrings and <=88 char line lengths."""
@@ -697,9 +694,8 @@ class TrainerTests(TrainerTestCase):
         self.stealth_mock.MaxHP.return_value = 100
         self.stealth_mock.Attack.reset_mock()
         sword = Swordsmanship(emit)
-        sword.start()
-        sword.join(timeout=1.0)
-        self.assertFalse(sword.is_alive())
+        result = sword.run()
+        self.assertEqual(result.reason, "low_hp")
         self.stealth_mock.Attack.assert_not_called()
         last_msg = elements["status_bar"].Update.call_args.args[0]
         self.assertTrue(last_msg.startswith("Swordsmanship: low HP (20/100) (+"))
