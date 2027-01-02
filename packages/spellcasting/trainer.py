@@ -41,10 +41,15 @@ class SpellCasterTrainer(BaseSkillTrainer):
     def _activity(self) -> str:
         return self._status or super()._activity()
 
-    def _select_spell(self) -> SpellBracket | None:
-        if self._effective < self._MIN_TRAINING_SKILL:
+    @classmethod
+    def select_spell(cls, effective: float) -> SpellBracket | None:
+        """Return the spell bracket for *effective* skill, or None."""
+        if effective < cls._MIN_TRAINING_SKILL:
             return None
-        return next((s for s in self._SPELLS if self._effective < s.max_skill), None)
+        return next((s for s in cls._SPELLS if effective < s.max_skill), None)
+
+    def _select_spell(self) -> SpellBracket | None:
+        return self.select_spell(self._effective)
 
     def _stop_spell(self, detail: str) -> None:
         self._stop_with_status("spell", f"{self._skill}: {detail}")

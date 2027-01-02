@@ -50,16 +50,7 @@ def _check_char_read_only() -> int:
     from packages import combat
     from packages.client import character, inventory, movement
     from packages.items import Item
-    from packages.spellcasting import (
-        Bushido,
-        Chivalry,
-        Magery,
-        Mysticism,
-        Necromancy,
-        Ninjitsu,
-        ResistingSpells,
-        Spellweaving,
-    )
+    from packages.registry import SKILL_TRAINERS
 
     failures = 0
     print(
@@ -115,20 +106,21 @@ def _check_char_read_only() -> int:
             f"problem={combat._equipment_problem(skill)!r}"
         )
 
-    for cls in (
-        Bushido,
-        Chivalry,
-        Magery,
-        Mysticism,
-        Necromancy,
-        Ninjitsu,
-        ResistingSpells,
-        Spellweaving,
+    for skill in (
+        "Bushido",
+        "Chivalry",
+        "Magery",
+        "Mysticism",
+        "Necromancy",
+        "Ninjitsu",
+        "Resisting Spells",
+        "Spellweaving",
     ):
-        trainer = cls(emit=lambda event: None)
-        spell = trainer._select_spell()
+        cls = SKILL_TRAINERS[skill]
+        effective = character.skill_stats(skill).current
+        spell = cls.select_spell(effective)
         print(
-            f"[spell plan    ] {cls.__name__:16s} eff={trainer._effective:5.1f} "
+            f"[spell plan    ] {cls.__name__:16s} eff={effective:5.1f} "
             f"next={spell.name if spell else None!r}"
         )
     return failures

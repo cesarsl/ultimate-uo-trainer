@@ -180,6 +180,33 @@ def _make_mock_window():
     return window, elements
 
 
+class EventCollector:
+    """Plain event listener for trainer tests that do not need mock widgets."""
+
+    def __init__(self) -> None:
+        self.events = []
+
+    def __call__(self, event) -> None:
+        self.events.append(event)
+
+    def of_type(self, event_type) -> list:
+        """Return emitted events that are instances of *event_type*."""
+        return [event for event in self.events if isinstance(event, event_type)]
+
+    @property
+    def statuses(self) -> list:
+        """Return all emitted Status messages in order."""
+        from packages.events import Status
+
+        return [event.message for event in self.of_type(Status)]
+
+    @property
+    def last_status(self) -> str:
+        """Return the latest emitted Status message, or empty string."""
+        messages = self.statuses
+        return messages[-1] if messages else ""
+
+
 def _make_mock_events():
     """Return an ``emit`` that shows events in a mock window, and its elements."""
     from functools import partial

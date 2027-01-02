@@ -207,6 +207,14 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         current = character.identity()
         return bool(current and current == self.character_id)
 
+    @classmethod
+    def select_recipe(cls, effective: float) -> CraftRecipe | None:
+        """Return the recipe bracket for *effective* skill, or None."""
+        for bracket in cls._RECIPES:
+            if effective < bracket.max_skill:
+                return None if effective < bracket.min_skill else bracket
+        return None
+
     def _select_recipe(self) -> CraftRecipe | None:
         for bracket in self._RECIPES:
             if self._effective < bracket.max_skill:
