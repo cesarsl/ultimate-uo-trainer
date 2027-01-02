@@ -210,7 +210,10 @@ class TidyWindow:
         """List items and check the saved containers, off the Tk thread."""
         items, found, problems = [], {}, []
         try:
-            if character.identity() != self._character_id:
+            current = character.identity()
+            if not current:
+                raise ConnectionError("Stealth disconnected")
+            if current != self._character_id:
                 raise TidyStopped("Your character changed. Close this window")
             items, bags, closed = scan(self._stop)
             found = {bag.serial: bag for bag in bags}
@@ -267,7 +270,10 @@ class TidyWindow:
         target, error = None, ""
         try:
             target = pick_destination(self._stop)
-            if character.identity() != self._character_id:
+            current = character.identity()
+            if not current:
+                target, error = None, "Stealth disconnected"
+            elif current != self._character_id:
                 target, error = None, "the character changed"
         except TidyStopped as exc:
             error = str(exc)

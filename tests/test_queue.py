@@ -361,6 +361,46 @@ class SkillQueueTests(TrainerTestCase):
         self.assertTrue(trainer._can_continue())
         self.assertIsNone(trainer._stop_reason)
 
+    def test_zero_cap_retries_without_acting_then_recovers(self):
+        """A transient zero cap waits without acting and trains once cap loads."""
+        from packages.hiding import Hiding
+
+        emit, _ = _make_mock_events()
+        acted = []
+        with patch.object(
+            self.stealth_mock,
+            "GetSkillCap",
+            side_effect=[0.0, 0.0, 100.0, 100.0, 100.0],
+        ):
+            trainer = Hiding(emit)
+            trainer._SKILL_READY_POLL = 0.0
+            trainer._SKILL_READY_TIMEOUT = 5.0
+
+            def act():
+                """Record one action and stop cleanly."""
+                acted.append(trainer._cap)
+                trainer.terminate()
+
+            trainer.perform_skill = act
+            trainer.run()
+        self.assertEqual(acted, [100.0])
+        self.assertEqual(trainer._stop_reason, "manual")
+
+    def test_zero_cap_times_out_as_skill_unavailable_without_acting(self):
+        """A persistent zero cap stops without performing any skill action."""
+        from packages.hiding import Hiding
+
+        emit, _ = _make_mock_events()
+        self.stealth_mock.GetSkillCap.return_value = 0.0
+        trainer = Hiding(emit)
+        trainer._SKILL_READY_POLL = 0.0
+        trainer._SKILL_READY_TIMEOUT = 0.0
+        acted = []
+        trainer.perform_skill = lambda: acted.append(True)
+        trainer.run()
+        self.assertEqual(acted, [])
+        self.assertEqual(trainer._stop_reason, "skill_unavailable")
+
     def test_queue_records_completed_step_when_final_deposit_fails(self):
         """A deposit failure at cap still marks the skill done and halts the queue."""
         from packages.hiding import Hiding

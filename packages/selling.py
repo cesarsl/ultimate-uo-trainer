@@ -191,25 +191,40 @@ def _hidden_bags() -> list:
     return hidden
 
 
-def reveal_backpack(stop_event) -> None:
+def _check_character(character_id: str) -> None:
+    """Stop before opening bags if Stealth disconnected or switched character."""
+    if not character_id:
+        return
+    current = character.identity()
+    if not current:
+        raise ConnectionError("Stealth disconnected")
+    if current != character_id:
+        raise SaleStopped("Your character changed. Close this window.")
+
+
+def reveal_backpack(stop_event, *, character_id: str = "") -> None:
     """Open closed bags, since the server sells their contents too."""
     for _ in range(4):
+        _check_character(character_id)
         hidden = _hidden_bags()
         if not hidden:
             return
         for serial in hidden:
+            _check_character(character_id)
             UseObject(serial)
             if stop_event.wait(0.6):
                 raise SaleStopped("stopped", "manual")
+    _check_character(character_id)
     hidden = _hidden_bags()
     if hidden:
         raise HiddenContents(_item_name(hidden[0]))
 
 
-def scan(container: int, stop_event) -> list[ItemGroup]:
+def scan(container: int, stop_event, *, character_id: str = "") -> list[ItemGroup]:
     """Group the backpack and container contents by type and colour."""
-    reveal_backpack(stop_event)
+    reveal_backpack(stop_event, character_id=character_id)
     if container and container != ObjAtLayer(BankLayer()):
+        _check_character(character_id)
         UseObject(container)
         if stop_event.wait(0.6):
             return []
