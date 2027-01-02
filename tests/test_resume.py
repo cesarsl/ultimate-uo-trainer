@@ -121,6 +121,21 @@ class ReconnectorTests(TrainerTestCase):
         self.character = "TestShard:1"
         self.assertEqual(self._wait()[0], "character_changed")
 
+    def test_other_work_brings_its_own_check(self):
+        """Work that is not a skill is asked what it is missing instead."""
+        for problem, expected in (
+            ("", ("", "")),
+            ("no chest", ("disconnected", "reconnected, but no chest")),
+        ):
+            with self.subTest(problem=problem), patch(
+                "packages.resume.character.skill_stats", side_effect=AssertionError
+            ):
+                reconnector = self.resume.Reconnector(self.emit, CHARACTER)
+                result = reconnector.wait(
+                    _StopEvent(self.clock), "Tidy", check=lambda p=problem: p
+                )
+                self.assertEqual(result, expected)
+
     def test_stop_ends_the_wait(self):
         """Report a user's stop without waiting for the limit."""
         self.offline_for = 1e9

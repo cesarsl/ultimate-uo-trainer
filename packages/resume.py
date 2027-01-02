@@ -1,9 +1,10 @@
-"""Wait for Stealth to reconnect, then restart training where it is safe."""
+"""Wait for Stealth to reconnect, then let a run go on where it is safe."""
 
 from __future__ import annotations
 
 import logging
 from time import monotonic
+from typing import Callable
 
 from stealth import (
     Backpack,
@@ -56,13 +57,22 @@ class Reconnector:
         self._output = output_container_id
         self._resumes = 0
 
-    def wait(self, stop_event, skill: str, previous=None) -> tuple[str, str]:
-        """Return an empty reason once training may restart, or why it may not.
+    def wait(
+        self,
+        stop_event,
+        skill: str,
+        previous=None,
+        *,
+        check: Callable[[], str] | None = None,
+    ) -> tuple[str, str]:
+        """Return an empty reason once the run may go on, or why it may not.
 
-        ``previous`` is the trainer that dropped. Callers check ``stop_event``
-        first, because a user's Stop also ends the wait.
+        ``previous`` is the trainer that dropped. Work that is not a skill
+        passes its name and a ``check`` that names anything it is missing.
+        Callers check ``stop_event`` first, because a user's Stop also ends
+        the wait.
         """
-        reason, detail = self._wait(stop_event, skill, previous)
+        reason, detail = self._wait(stop_event, skill, previous, check)
         if stop_event.is_set():
             return "manual", "stopped while waiting to reconnect"
         if reason:
@@ -89,7 +99,7 @@ class Reconnector:
             )
         return reason, detail
 
-    def _wait(self, stop_event, skill: str, previous) -> tuple[str, str]:
+    def _wait(self, stop_event, skill: str, previous, check) -> tuple[str, str]:
         # A fresh trainer would not know about the move and could send it again.
         if inventory.unconfirmed_moves():
             return (
@@ -121,7 +131,7 @@ class Reconnector:
             elif now - online_since >= SETTLE_SECONDS:
                 waited = now - online_since >= READY_SECONDS
                 try:
-                    problem = self._problem(skill, previous, waited)
+                    problem = self._problem(skill, previous, waited, check)
                 except ConnectionError:
                     problem = "the character could not be read"
                 if not problem:
@@ -154,12 +164,12 @@ class Reconnector:
         except ConnectionError:
             pass  # The next poll sees the drop.
 
-    def _problem(self, skill: str, previous, waited: bool) -> str:
-        """Name the first thing the skill needs that is not available.
+    def _problem(self, skill: str, previous, waited: bool, check) -> str:
+        """Name the first thing the run needs that is not available.
 
         ``waited`` means the client had its full time to load everything.
         """
-        if character.skill_stats(skill).cap <= 0:
+        if check is None and character.skill_stats(skill).cap <= 0:
             return f"{skill} could not be read"
         backpack = Backpack()
         if not backpack:
@@ -167,6 +177,8 @@ class Reconnector:
         # It looks empty until its contents arrive, but it may really be empty.
         if not waited and not inventory.find_ids(backpack):
             return "the backpack is still loading"
+        if check is not None:
+            return check()
         containers = []
         if supports_containers(skill):
             containers.append(("resource container", self._resources))

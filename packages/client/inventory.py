@@ -212,6 +212,11 @@ def unconfirmed_moves() -> frozenset:
     return frozenset(getattr(_moves, "unconfirmed", ()))
 
 
+def settle_move(serial: int) -> None:
+    """Record that the caller saw where an unconfirmed move ended up."""
+    _moves.unconfirmed = set(unconfirmed_moves()) - {serial}
+
+
 def forget_unconfirmed_moves() -> None:
     """Start tracking afresh for a new trainer on this thread."""
     _moves.unconfirmed = set()

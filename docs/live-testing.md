@@ -177,6 +177,8 @@ def run_live(cls, *, custom_target=0, settle=1.5, wait_after=0.0):
   actual Z matches the floor. A chest five units below the character refused
   every drop.
 - At floor level, drops work within two tiles and stop at three.
+- A tile can still refuse every drop without a message, so drop one item by hand
+  first. Move the chest to another tile if the item bounces back.
 - Avoid `[set parent null`. Using it and then changing the item's location
   crashed ServUO and rolled back the world.
 
@@ -203,7 +205,9 @@ window. Run the trainer from that character's Stealth tab.
    moved, and nothing else may be lifted.
 4. Run it again to move the rest, then compare every serial and quantity with
    your record. Merged stacks lose their serial, so compare their totals.
-5. Remove the test items, confirm the backpack is as it was and save the world.
+5. To check resuming, tick **Resume after a disconnect**, start a run to a chest
+   and drop the connection partway. The run must continue with the items left.
+6. Remove the test items, confirm the backpack is as it was and save the world.
 
 ## 6. Safety and wrap-up
 

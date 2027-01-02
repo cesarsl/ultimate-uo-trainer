@@ -51,9 +51,9 @@ were completed, already at target, failed or not finished.
 
 ### Resume after a disconnect
 
-Tick **Resume after a disconnect** in the **Setup** panel to continue a skill or
-queue once Stealth is back online. The choice is off by default and saved per
-character. The trainer does not log in for you, so turn on auto-reconnect in Stealth.
+Tick **Resume after a disconnect** in the **Setup** panel to continue a skill,
+queue or Tidy run once Stealth is back online. The choice is off by default and
+saved per character. The trainer does not log in for you, so turn on auto-reconnect in Stealth.
 
 After a drop, the trainer waits up to 10 minutes, checks your character, containers
 and picked target, then starts the skill again. It stops instead if:
@@ -79,8 +79,8 @@ stays where it is. The status bar says what happened. It does not resume after t
 
 ### Alerts
 
-The trainer plays the system alert sound when a session or queue ends on its own,
-or when a skill has not gained for 10 minutes. If you are in another window, its
+The trainer plays the system alert sound when a session, queue or Tidy run ends
+on its own, or when a skill has not gained for 10 minutes. If you are in another window, its
 title also shows what happened until you return, and on Windows its taskbar
 button flashes. Clicking **Stop** does not trigger an alert.
 
@@ -125,6 +125,8 @@ stay, then click **Tidy**. Your choices are saved for each character.
   or quest items.
 - **Bags don't free weight or item slots.** Only a chest or your bank box does.
   To list the bank box, open it in the game, then click **Refresh**.
+- **It can resume after a disconnect** if you turned on
+  [that option](#resume-after-a-disconnect), but not into your bank box.
 - **Trainers can't use items in a chest** unless you pick that chest for training.
 - **Containers that look like trash are refused.** Every move is checked, and the
   run stops if an item doesn't arrive or return to your backpack.

@@ -5,7 +5,7 @@ import tempfile
 import threading
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 from tests.trainer_support import TrainerTestCase, _make_mock_window
 
@@ -305,7 +305,7 @@ class TidyTests(TidyingCase):
         ingots = self.world.add(INGOT, BAG, quantity=20)
         tool = self.world.add(PICKAXE)
         run = self.tidy(ingots, tool)
-        self.assertEqual((run.moved, run.reason), (2, ""))
+        self.assertEqual((run.moved, run.stop_detail), (2, ""))
         self.assertEqual(self.world.count(CHEST, INGOT), 25)
         self.assertEqual(self.world.opened, [CHEST])
 
@@ -340,7 +340,7 @@ class TidyTests(TidyingCase):
         moves = []
         self.world.on_move = moves.append
         run = self.tidy(*items)
-        self.assertEqual((run.moved, len(moves), run.reason), (0, 2, ""))
+        self.assertEqual((run.moved, len(moves), run.stop_detail), (0, 2, ""))
         self.assertIn("not accepting", run.results[-1].reason)
 
     def test_vanished_item_stops_everything(self):
@@ -348,7 +348,7 @@ class TidyTests(TidyingCase):
         first, second = self.world.add(PICKAXE), self.world.add(0x1234)
         self.world.on_move = self.world.items.pop
         run = self.tidy(first, second)
-        self.assertIn("did not arrive", run.reason)
+        self.assertIn("did not arrive", run.stop_detail)
         self.assertIn(second, self.world.items)
         self.assertEqual(run.results[-1].reason, "not reached")
 
@@ -358,7 +358,7 @@ class TidyTests(TidyingCase):
         self.world.on_move = lambda _serial: setattr(self.world, "distance", 5)
         run = self.tidy(first, second)
         self.assertEqual(run.moved, 1)
-        self.assertIn("tiles away", run.reason)
+        self.assertIn("tiles away", run.stop_detail)
 
     def test_stop_during_move_pause_preserves_confirmed_result(self):
         """The confirmed count is visible before the next lift is allowed."""
@@ -380,7 +380,7 @@ class TidyTests(TidyingCase):
         with patch.object(run._stop_event, "wait", stop_during_pause):
             run.run()
         self.assertEqual(counts, [1])
-        self.assertEqual(run.reason, "stopped")
+        self.assertEqual(run.stop_detail, "stopped")
         self.assertEqual(self.world.items[items[1]].holder, PACK)
 
     def test_stop_during_second_progress_message(self):
@@ -397,10 +397,10 @@ class TidyTests(TidyingCase):
         run = self.tidying.Tidy(
             [(listed[serial], target) for serial in items],
             character_id="TestShard:1",
-            report=stop_after_first,
+            emit=stop_after_first,
         )
         run.run()
-        self.assertEqual(run.reason, "stopped")
+        self.assertEqual(run.stop_detail, "stopped")
         self.assertEqual(run.moved, 1)
         self.assertEqual(run.results[1].reason, "not reached")
         self.assertEqual(self.world.items[items[1]].holder, PACK)
@@ -408,10 +408,23 @@ class TidyTests(TidyingCase):
     def test_stop_and_character_problems_end_the_run(self):
         """Nothing else moves after a stop, death, switch or disconnect."""
         for change, expected in (
-            (lambda: setattr(self.identity, "return_value", "TestShard:2"), "changed"),
-            (lambda: setattr(self.dead, "return_value", True), "died"),
-            (lambda: setattr(self.connected, "return_value", False), "disconnected"),
-            (lambda: self.run_.terminate(), "stopped"),
+            (
+                lambda: setattr(self.identity, "return_value", "TestShard:2"),
+                ("character_changed", "the character changed"),
+            ),
+            (
+                lambda: setattr(self.dead, "return_value", True),
+                ("dead", "the character died"),
+            ),
+            (
+                lambda: setattr(self.connected, "return_value", False),
+                ("disconnected", "Stealth disconnected"),
+            ),
+            (lambda: self.run_.terminate(), ("manual", "stopped")),
+            (
+                lambda: self.run_.terminate("window_closed"),
+                ("window_closed", "stopped"),
+            ),
         ):
             with self.subTest(expected=expected):
                 self.identity.return_value = "TestShard:1"
@@ -427,8 +440,123 @@ class TidyTests(TidyingCase):
                 self.world.on_move = lambda _serial, change=change: change()
                 self.run_.run()
                 self.assertEqual(self.run_.moved, 1)
-                self.assertIn(expected, self.run_.reason)
+                self.assertEqual(
+                    (self.run_.stop_reason, self.run_.stop_detail), expected
+                )
                 self.assertEqual(self.world.items[items[1]].holder, PACK)
+
+
+class TidyResumeTests(TidyingCase):
+    """A reconnected run moves only what is left, and only when it is safe."""
+
+    def drop_after_first(self, *serials, to=CHEST, wait=None):
+        """Lose the connection after the first move, then ask to resume."""
+        listed = self.listed()
+        target = self.tidying.destination(to)
+        reconnector = MagicMock()
+
+        def back_online(_stop_event, _name, *, check):
+            """Reconnect, then report what the run says is missing."""
+            self.connected.return_value = True
+            problem = check()
+            return ("disconnected", problem) if problem else ("", "")
+
+        reconnector.wait.side_effect = wait or back_online
+        run = self.tidying.Tidy(
+            [(listed[serial], target) for serial in serials],
+            character_id="TestShard:1",
+            reconnector=reconnector,
+        )
+
+        def drop(_serial):
+            """Disconnect once, after this move."""
+            self.connected.return_value = False
+            self.world.on_move = None
+
+        self.world.on_move = drop
+        return run, reconnector
+
+    def test_resumes_with_the_remaining_items(self):
+        """Moved items keep their result and the chest is opened again."""
+        items = [self.world.add(0x1234 + n) for n in range(3)]
+        run, reconnector = self.drop_after_first(*items)
+        self.assertEqual(run.run(), "completed")
+        reconnector.wait.assert_called_once()
+        self.assertEqual((run.moved, len(run.results)), (3, 3))
+        self.assertEqual(self.world.opened, [CHEST, CHEST])
+        self.assertEqual(run.alert(), "Tidy finished")
+        self.assertEqual(run.summary(), "Tidy: moved 3 of 3")
+
+    def test_closed_bank_is_not_resumed(self):
+        """Anything carried outside the backpack is behind the closed bank."""
+        items = [self.world.add(0x1234 + n) for n in range(2)]
+        run, reconnector = self.drop_after_first(*items)
+        original = self.tidying.holders
+
+        def in_bank(serial):
+            """Put the chest in the bank."""
+            return (0xB0B, SELF) if serial == CHEST else original(serial)
+
+        with patch.object(self.tidying, "holders", in_bank):
+            self.assertEqual(run.run(), "disconnected")
+        reconnector.wait.assert_called_once()  # A refusal is never retried.
+        self.assertIn("in the bank", run.stop_detail)
+        self.assertEqual(run.results[1].reason, "not reached")
+        self.assertEqual(run.alert(), "Tidy stopped")
+
+    def test_unreachable_chest_is_not_resumed(self):
+        """The chest is checked again before anything else moves."""
+        items = [self.world.add(0x1234 + n) for n in range(2)]
+        run, _reconnector = self.drop_after_first(*items)
+        drop = self.world.on_move
+
+        def drop_and_drift(serial):
+            """Come back online too far from the chest."""
+            drop(serial)
+            self.world.distance = 9
+
+        self.world.on_move = drop_and_drift
+        self.assertEqual(run.run(), "disconnected")
+        self.assertIn("tiles away", run.stop_detail)
+        self.assertEqual(self.world.items[items[1]].holder, PACK)
+
+    def test_stop_while_offline_is_the_users_stop(self):
+        """Stop ends the wait and is not reported as a disconnect."""
+        items = [self.world.add(0x1234 + n) for n in range(2)]
+
+        def stop(_stop_event, _name, **_options):
+            """Click Stop while waiting."""
+            run.terminate()
+            return "manual", "stopped while waiting to reconnect"
+
+        run, _reconnector = self.drop_after_first(*items, wait=stop)
+        self.assertEqual(run.run(), "manual")
+        self.assertEqual(run.moved, 1)
+
+    def test_only_moves_with_a_known_result_are_settled(self):
+        """A refused item was seen to stay; a vanished one remains in doubt."""
+        inventory = self.tidying.inventory
+        self.addCleanup(inventory.forget_unconfirmed_moves)
+        for on_move, full, in_doubt in (
+            (None, True, False),
+            (None, False, False),
+            (self.world.items.pop, False, True),
+        ):
+            with self.subTest(full=full, in_doubt=in_doubt):
+                item = self.world.add(0x1234)
+                self.world.full = {CHEST} if full else set()
+
+                def sent(serial, on_move=on_move):
+                    """Leave the move unconfirmed, as a slow server would."""
+                    inventory._moves.unconfirmed = {serial}
+                    if on_move:
+                        on_move(serial)
+
+                self.world.on_move = sent
+                self.tidy(item)
+                self.assertEqual(
+                    inventory.unconfirmed_moves(), {item} if in_doubt else set()
+                )
 
 
 class TidyWindowTests(TidyingCase):
@@ -454,10 +582,44 @@ class TidyWindowTests(TidyingCase):
         app, window, _elements = self.make_app()
         app._on_tidy()
         window.open_tidy_window.assert_called_once_with(
-            app.selection.character_id, app._settings
+            app.selection.character_id, app._settings, ANY
         )
         app._on_close()
         window.open_tidy_window.return_value.abandon.assert_called_once_with()
+
+    def run_from_window(self, app, window):
+        """Start one move as the Tidy window does and wait for its end."""
+        serial = self.world.add(PICKAXE)
+        item = self.listed()[serial]
+        app._on_tidy()
+        start = window.open_tidy_window.call_args.args[2]
+        events, ended = [], []
+        target = self.tidying.destination(BAG)
+        tidy = start([(item, target)], events.append, ended.append)
+        app._thread.join(timeout=2)
+        self.assertEqual(ended, [tidy])
+        return tidy, [event.message for event in events]
+
+    def test_moves_run_as_the_trainers_own_run(self):
+        """Both windows see progress, and the end unlocks and alerts."""
+        app, window, elements = self.make_app()
+        window.get_resume.return_value = False
+        tidy, messages = self.run_from_window(app, window)
+        self.assertIs(app._run, tidy)
+        self.assertIsNone(tidy._reconnector)
+        self.assertEqual(messages, ["Moving Thing (1 of 1)…"])
+        shown = [call.args[0] for call in elements["status_bar"].Update.call_args_list]
+        self.assertEqual(shown[-2:], [*messages, "Tidy: moved 1 of 1"])
+        locks = [call.kwargs for call in elements["tidy"].Update.call_args_list]
+        self.assertEqual(locks[-2:], [{"disabled": True}, {"disabled": False}])
+        elements["alert"].Update.assert_called_once_with("Tidy finished")
+
+    def test_moves_resume_only_when_opted_in(self):
+        """The Setup option also covers tidying."""
+        app, window, _elements = self.make_app()
+        window.get_resume.return_value = True
+        tidy, _messages = self.run_from_window(app, window)
+        self.assertIsNotNone(tidy._reconnector)
 
     def test_button_refuses_while_running_or_disconnected(self):
         """Training and tidying must never share the client."""
@@ -494,7 +656,7 @@ class TidyWindowTests(TidyingCase):
         self.assertEqual(item_note(item, BAG, "Bag", True), "Already there")
         kept = item._replace(problem="blessed")
         self.assertEqual(item_note(kept, CHEST, "Chest", True), "Stays: blessed")
-        run = SimpleNamespace(moved=1, results=[1, 2], reason="stopped")
+        run = SimpleNamespace(moved=1, results=[1, 2], stop_detail="stopped")
         self.assertEqual(tidy_summary(run), "Moved 1 of 2. Ended early: stopped.")
 
     def test_only_ticked_items_with_a_usable_destination_move(self):
