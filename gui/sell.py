@@ -149,7 +149,13 @@ class SellWindow:
     def _start(self, target, *args) -> None:
         self.worker = threading.Thread(target=target, args=args, daemon=True)
         self._sync()
-        self.worker.start()
+        try:
+            self.worker.start()
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Could not start Sell background task.")
+            self.worker = None
+            self._status.set(f"Could not start ({type(exc).__name__}). Try again.")
+            self._sync()
 
     def _refresh(self, *, keep_notes: bool = False) -> None:
         if self.busy:
@@ -194,6 +200,8 @@ class SellWindow:
             self._show_event,
             partial(self._updates.post, "sold"),
         )
+        if self._sale is None:
+            self._status.set("Could not start the sale. Try again.")
         self._sync()
 
     def _show_event(self, event) -> None:
