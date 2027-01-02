@@ -171,12 +171,24 @@ class ContainerRuleTests(TrainerTestCase):
                 self.trainer._can_finalize_action.return_value = same_character
                 self.trainer._stop_event.set()
                 self.trainer._stop_reason = "manual"
-                with patch("packages.crafting.imbuing.sleep"):
+                with patch.object(self.trainer, "_wait_for_cleanup", return_value=True):
                     self.trainer._finish_session()
                 self.assertEqual(move.called, same_character)
                 if same_character:
                     self.assertEqual(move.call_args.args, (7, 1, SOURCE))
                     self.assertTrue(move.call_args.kwargs["allow_after_stop"])
+
+    def test_stop_then_close_skips_imbuing_store(self):
+        """Closing after Stop skips waiting for and storing the current item."""
+        move = self._moves()
+        self._backpack_holds(7)
+        self.trainer._item_started = True
+        self.trainer._current_item = 7
+        self.trainer.terminate()
+        self.trainer.terminate("window_closed")
+        self.trainer._finish_session()
+        move.assert_not_called()
+        self.assertEqual(self.trainer._current_item, 7)
 
     def test_stop_leaves_an_item_the_trainer_did_not_select(self):
         """Never move an item the player imbued by hand."""
@@ -210,7 +222,9 @@ class ContainerRuleTests(TrainerTestCase):
                 trainer._craft_stats.begin("Decode Treasure Map", {})
                 trainer._stop_event.set()
                 trainer._stop_reason = "manual"
-                with patch("packages.crafting.trainer.sleep") as pause, \
+                with patch.object(
+                    trainer, "_wait_for_cleanup", return_value=True
+                ) as pause, \
                         patch(
                             "packages.crafting.trainer.level_four_map_state",
                             return_value=state,

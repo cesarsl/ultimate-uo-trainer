@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, replace
-from time import sleep
 
 from stealth import CancelTarget
 
@@ -436,13 +435,14 @@ class ItemRotation(BulkUnravel):
         try:
             if (
                 self._stop_reason == "manual"
+                and not self._close_event.is_set()
                 and self._item_started
                 and self._current_item
-            ):
                 # ServUO finishes a submitted imbue 1.5 seconds later.
-                sleep(self._FINAL_RESULT_SECONDS)
-                if self._can_finalize_action():
-                    self._store_started_item(allow_after_stop=True)
+                and self._wait_for_cleanup(self._FINAL_RESULT_SECONDS)
+                and self._can_finalize_action()
+            ):
+                self._store_started_item(allow_after_stop=True)
         finally:
             super()._finish_session()
 

@@ -213,6 +213,8 @@ class HaulMixin:
     def _deposit(self, *, allow_after_stop: bool = False) -> bool:
         """Move gathered items once per stack, stopping at the first doubt."""
         for stack, amount in self._surplus():
+            if self._close_event.is_set():
+                return False
             if stack.serial in self._attempted_moves:
                 return False
             self._attempted_moves.add(stack.serial)
@@ -230,7 +232,11 @@ class HaulMixin:
         return True
 
     def _can_finalize(self) -> bool:
-        return character.identity() == self.character_id and not character.dead()
+        return (
+            not self._close_event.is_set()
+            and character.identity() == self.character_id
+            and not character.dead()
+        )
 
     def _on_skill_cap(self) -> None:
         self._flush_yield()
@@ -257,6 +263,6 @@ class HaulMixin:
             or not IsContainer(self._output_container_id)
         ):
             return
-        if not self._deposit(allow_after_stop=True):
+        if not self._deposit(allow_after_stop=True) and not self._close_event.is_set():
             logger.warning("%s: could not confirm the final deposit.", self._skill)
             self._set_status("Stopped; could not confirm the final deposit.")
