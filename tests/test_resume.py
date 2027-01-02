@@ -202,16 +202,22 @@ class ReconnectorTests(TrainerTestCase):
 
     def test_distant_gathering_container_is_accepted(self):
         """A gatherer rechecks its container when it walks back."""
+        from packages.base.options import ResumeState
+
         self.is_container.return_value = False
-        previous = MagicMock(_container_position=(1, 2, 3), _custom_target_id=0)
+        previous = MagicMock()
+        previous.resume_state.return_value = ResumeState(has_container_position=True)
         self.assertEqual(
             self._wait("Mining", previous, output_container_id=CONTAINER), ("", "")
         )
 
     def test_missing_target_is_refused(self):
         """Do not restart on a picked target that is gone."""
+        from packages.base.options import ResumeState
+
         self.exists.return_value = False
-        previous = MagicMock(_custom_target_id=0x123, _container_position=None)
+        previous = MagicMock()
+        previous.resume_state.return_value = ResumeState(target_id=0x123)
         self.assertIn("target", self._wait(previous=previous)[1])
 
     def test_really_empty_backpack_is_accepted(self):
@@ -259,8 +265,12 @@ def _scripted(reasons, made, goal_reached=False):
 
         def run(self):
             """End at once with the next reason."""
+            from packages.base.options import SessionResult
+
+            reason = reasons.pop(0)
             self._goal_reached = goal_reached
-            self._stop_with_status(reasons.pop(0), "ended")
+            self._stop_with_status(reason, "ended")
+            return SessionResult(reason, "ended", goal_reached=goal_reached)
 
     return _Scripted
 

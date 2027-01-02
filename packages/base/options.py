@@ -17,3 +17,20 @@ class RunOptions:
     walk_radius: int = 20
     health_limit: int = 50
     stat_limits: Mapping[str, int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class SessionResult:
+    """Outcome of one synchronous trainer run."""
+
+    reason: str
+    detail: str = ""
+    goal_reached: bool = False
+
+
+@dataclass(frozen=True)
+class ResumeState:
+    """Public state needed to verify and resume a session after a drop."""
+
+    target_id: int = 0
+    has_container_position: bool = False

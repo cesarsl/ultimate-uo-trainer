@@ -246,9 +246,10 @@ class SkillQueue:
         if self._expected_character_id and current != self._expected_character_id:
             result = StepResult(step, "", "character_changed", "character changed")
             return result, previous
-        trainer.configure(self._step_options(step))
         if previous is not None:
             trainer.resume_from(previous)
+        else:
+            trainer.configure(self._step_options(step))
         with self._lock:
             if self._stop_event.is_set():
                 return StepResult(step, "", self.stop_reason or "manual"), previous
@@ -271,15 +272,15 @@ class SkillQueue:
         try:
             inventory.forget_unconfirmed_moves()
             self._trained = True
-            trainer.run()
+            session = trainer.run()
         finally:
             with self._lock:
                 self._active = None
-        reason = trainer._stop_reason or "interrupted"
+        reason = session.reason or "interrupted"
         if reason in _COMPLETED_REASONS:
             return StepResult(step, "completed", reason), trainer
-        detail = getattr(trainer, "_stop_detail", "") or step.skill
-        if getattr(trainer, "_goal_reached", False):
+        detail = session.detail or step.skill
+        if session.goal_reached:
             status = "completed"
         else:
             status = "" if reason in USER_STOP_REASONS else "failed"

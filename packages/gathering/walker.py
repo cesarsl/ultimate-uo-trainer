@@ -7,7 +7,7 @@ from stealth import CancelTarget, TargetToTile, TargetToXYZ, UseObject, WorldNum
 
 from logger import log_event, logger
 from packages.base import BaseSkillTrainer, format_duration
-from packages.base.options import RunOptions
+from packages.base.options import ResumeState, RunOptions
 from packages.client import character, journal, movement
 from packages.client.gumps import localized_text
 from packages.gathering.danger import DangerMixin
@@ -101,6 +101,13 @@ class WalkingGatherer(DangerMixin, ToolMixin, HaulMixin, BaseSkillTrainer):
             "_first_harvest",
         ):
             setattr(self, name, getattr(previous, name))
+
+    def resume_state(self) -> ResumeState:
+        """Include whether the unload container's position is already known."""
+        return ResumeState(
+            target_id=self._custom_target_id,
+            has_container_position=self._container_position is not None,
+        )
 
     def _reset_clock(self) -> None:
         super()._reset_clock()

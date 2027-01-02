@@ -382,7 +382,9 @@ class HealthLimitOptionTests(TrainerTestCase):
 
             def run(self):
                 """Stop beside an attacker."""
-                self._stop_reason = "danger"
+                from packages.base.options import SessionResult
+
+                return SessionResult("danger")
 
         queue = SkillQueue(
             emit,

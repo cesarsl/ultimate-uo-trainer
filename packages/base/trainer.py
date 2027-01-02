@@ -15,7 +15,7 @@ from stealth import (
 )
 
 from logger import log_event, logger, training_session
-from packages.base.options import RunOptions
+from packages.base.options import ResumeState, RunOptions, SessionResult
 from packages.base.progress import ProgressMixin
 from packages.client import character, inventory, journal
 from packages.events import Emit, Status
@@ -24,8 +24,8 @@ from packages.events import Emit, Status
 USER_STOP_REASONS = frozenset(("manual", "window_closed"))
 
 
-class BaseSkillTrainer(ProgressMixin, threading.Thread):
-    """Base thread for training a UO skill with periodic UI updates."""
+class BaseSkillTrainer(ProgressMixin):
+    """Base trainer for a UO skill with periodic UI updates."""
 
     _PROGRESS_SECONDS = 60
     _STALL_SECONDS = 600
@@ -57,7 +57,6 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         poll_interval: float = 0.5,
         target_id: int = 0,
     ) -> None:
-        super().__init__(daemon=True)
         self.character_id = character.identity()
         self._character_name = character.name() if self.character_id else ""
         self._skill = skill_name
@@ -330,11 +329,16 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         """Execute one skill-training action."""
         UseSkill(self._skill)
 
-    def run(self) -> None:
+    def run(self) -> SessionResult:
         """Run the skill training loop until stopped or cap is reached."""
         self._reset_clock()
         with training_session(self._skill):
             self._run_session()
+        return SessionResult(
+            reason=self._stop_reason or "interrupted",
+            detail=self._stop_detail or "",
+            goal_reached=self._goal_reached,
+        )
 
     def _run_session(self) -> None:
         try:
@@ -407,6 +411,10 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
     def resume_from(self, previous) -> None:
         """Take over the options of a session that ended with a disconnect."""
         self.configure(previous._options)
+
+    def resume_state(self) -> ResumeState:
+        """Return the public state needed to verify and resume after a drop."""
+        return ResumeState(target_id=self._custom_target_id)
 
     def _wait_for_cleanup(self, seconds: float) -> bool:
         """Wait for a pending action during stop cleanup; False if closed."""
