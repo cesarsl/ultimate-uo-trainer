@@ -14,7 +14,6 @@ from stealth import (
     WaitForTarget,
 )
 
-from gui.controls import set_training
 from logger import log_event, logger, training_session
 from packages.base.options import RunOptions
 from packages.base.progress import ProgressMixin
@@ -71,7 +70,6 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         self._gain = 0.0
         self._cap = skill.cap
         self._stop_at = None
-        self._reset_controls = True
         self._stop_lock = threading.Lock()
         self._stop_event = threading.Event()
         self._stop_reason = None
@@ -361,11 +359,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         finally:
             try:
                 self._finish_session()
-            except Exception:  # noqa: BLE001 - always release the GUI controls
+            except Exception:  # noqa: BLE001 - always log the session's end
                 logger.exception("Could not finalize %s session", self._skill)
-            if self._reset_controls:
-                set_training(self._window, False)
-                self._alert_ended()
             log_event(
                 "session.end",
                 "%s: %s",
@@ -377,14 +372,6 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
                 character_name=self._character_name,
                 **self._session_fields(monotonic()),
             )
-
-    def _alert_ended(self) -> None:
-        """Tell an absent user that the session ended without them."""
-        if self._stop_reason in USER_STOP_REASONS:
-            return
-        reached = self._stop_reason in ("skill_cap", "skill_target")
-        outcome = "finished" if reached else "stopped"
-        self._window.Element("alert").Update(f"{self._skill} {outcome}")
 
     def configure(self, options: RunOptions) -> None:
         """Apply the run's options before it starts.
@@ -399,7 +386,6 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
     def resume_from(self, previous) -> None:
         """Take over the options of a session that ended with a disconnect."""
         self.configure(previous._options)
-        self._reset_controls = previous._reset_controls
 
     def _finish_session(self) -> None:
         """Finalize skill-specific counters before writing the session summary."""

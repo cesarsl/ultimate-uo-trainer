@@ -11,7 +11,10 @@ names to trainers and loads skill metadata. `gui/selection.py` handles in-game
 targeting and container choices, while `gui/controls.py` manages shared button
 states. The controller passes the user's choices to a trainer or queue as one
 `RunOptions` (`packages/base/options.py`); each trainer's `configure()` takes the
-options it uses. `gui/settings.py` persists preferences in `.uuot_state.json`.
+options it uses. `packages/queue.py` runs both: a single skill is a queue of one
+step (`SingleSkill`). Every run has one worker thread in the controller, and only
+that thread unlocks the window at the end. `gui/settings.py` persists preferences
+in `.uuot_state.json`.
 
 `gui/model.py` owns the Tk window, event bindings and resizing. Edit
 `gui/widgets.py` for panel layout, `gui/styles.py` for the palette and ttk theme,
@@ -92,9 +95,10 @@ Crafting stops before the next attempt if any of these conditions apply.
 Check the status bar or the `craft.stopped` log entry before restarting.
 A lost connection records `session.disconnected` and ends that session. With
 **Resume after a disconnect** on, `packages/resume.py` then waits for the same
-character, checks what the skill needs and starts a fresh trainer. It records
-`resume.ready` or `resume.refused` with the reason. Any item move without a
-confirmed result in the dropped session prevents resuming.
+character and checks what the skill needs, and the runner in `packages/queue.py`
+starts a fresh trainer. The log records `resume.ready` or `resume.refused` with
+the reason. Any item move without a confirmed result in the dropped session
+prevents resuming.
 Each `session.end` includes a `stop_reason` such as `manual`, `window_closed`,
 `skill_cap`, `character_changed`, `disconnected`, `low_hp`, `danger` or `crafting`. Read
 `stop_detail` for the specific status message.

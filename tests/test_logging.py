@@ -271,28 +271,6 @@ class LoggingTests(TrainerTestCase):
             ["Tinkering: no skill gain"] * 2,
         )
 
-    def test_alert_when_session_ends_on_its_own(self):
-        """Stay quiet for user stops and for sessions run by a queue."""
-        from packages.hiding import Hiding
-
-        for reason, standalone, expected in (
-            ("skill_cap", True, ["Hiding finished"]),
-            ("disconnected", True, ["Hiding stopped"]),
-            ("manual", True, []),
-            ("window_closed", True, []),
-            ("skill_cap", False, []),
-        ):
-            with self.subTest(reason=reason, standalone=standalone):
-                window, elements = _make_mock_window()
-                trainer = Hiding(window)
-                trainer._reset_controls = standalone
-                trainer._stop_with_status(reason, "detail")
-                trainer.run()
-                self.assertEqual(
-                    [c.args[0] for c in elements["alert"].Update.call_args_list],
-                    expected,
-                )
-
     def test_live_craft_summary(self):
         """Include all clicks in pace and only confirmed results in success."""
         from packages.crafting import Inscription

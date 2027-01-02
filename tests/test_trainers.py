@@ -131,8 +131,8 @@ class TrainerTests(TrainerTestCase):
             self.assertTrue(flag_path.is_file(), f"Missing flag image: {flag_path}")
         self.assertEqual(skill_names, set(uuot.SKILL_TRAINERS.keys()))
 
-    def test_hiding_stops_on_terminate_and_resets_buttons(self):
-        """Test hiding stops on terminate and resets buttons."""
+    def test_hiding_stops_on_terminate(self):
+        """Stop promptly and leave the controls to the runner."""
         from packages.hiding import Hiding
 
         window, elements = _make_mock_window()
@@ -145,7 +145,7 @@ class TrainerTests(TrainerTestCase):
 
         self.assertFalse(trainer.is_alive())
         self.stealth_mock.UseSkill.assert_any_call("Hiding")
-        elements["toggle"].Update.assert_called_with(running=False)
+        elements["toggle"].Update.assert_not_called()
 
     def test_hiding_stops_at_cap_disconnect_and_death(self):
         """Test hiding stops at cap disconnect and death."""
@@ -624,8 +624,8 @@ class TrainerTests(TrainerTestCase):
             "Lumberjacking: no tree within 20 tiles of the start"
         )
 
-    def test_trainer_exception_is_reported_and_controls_reset(self):
-        """Report a trainer exception and restore the UI controls."""
+    def test_trainer_exception_is_reported(self):
+        """Report a trainer exception and end the session."""
         from packages.base import BaseSkillTrainer
 
         class FailingTrainer(BaseSkillTrainer):
@@ -647,9 +647,7 @@ class TrainerTests(TrainerTestCase):
         elements["status_bar"].Update.assert_any_call(
             "Failing Skill: error (intentional failure)"
         )
-        elements["skill_combo"].Update.assert_called_with(disabled=False)
-        elements["pick_target"].Update.assert_called_with(disabled=False)
-        elements["toggle"].Update.assert_called_with(running=False)
+        self.assertEqual(trainer._stop_reason, "error")
 
     def test_pep8_and_pep257_conformance(self):
         """Verify module/public docstrings and <=88 char line lengths."""

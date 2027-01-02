@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import threading
 from time import monotonic
 
 from stealth import (
@@ -16,9 +15,7 @@ from stealth import (
     UseObject,
 )
 
-from gui.controls import set_training
 from logger import log_event, logger
-from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character, inventory
 from packages.registry import supports_containers, supports_output_container
 
@@ -188,78 +185,3 @@ class Reconnector:
         if target and not IsObjectExists(target):
             return "the picked target is not in view"
         return ""
-
-
-class ResumingSession(threading.Thread):
-    """Run one skill, restarting it with a fresh trainer after a disconnect."""
-
-    def __init__(self, window, trainer, reconnector: Reconnector) -> None:
-        super().__init__(daemon=True)
-        self._window = window
-        self._trainer = trainer
-        self._reconnector = reconnector
-        self._stop_event = threading.Event()
-        self._lock = threading.Lock()
-        self._stop_reason = None
-        trainer._reset_controls = False
-
-    def terminate(self, reason: str = "manual") -> None:
-        """Stop the active trainer, or the wait for a connection."""
-        with self._lock:
-            self._stop_event.set()
-            if self._stop_reason is None:
-                self._stop_reason = reason
-            trainer = self._trainer
-        trainer.terminate(reason)
-
-    def run(self) -> None:
-        """Train until the session ends for any reason other than a drop."""
-        try:
-            while True:
-                inventory.forget_unconfirmed_moves()
-                self._trainer.run()
-                if (
-                    self._trainer._stop_reason != "disconnected"
-                    or self._trainer._goal_reached
-                    or not self._reconnect()
-                ):
-                    break
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("Could not resume training.")
-            self._show(f"could not resume ({type(exc).__name__})")
-        finally:
-            set_training(self._window, False)
-            if self._stop_reason not in USER_STOP_REASONS:
-                self._trainer._alert_ended()
-
-    def _show(self, message: str) -> None:
-        self._window.Element("status_bar").Update(
-            f"{self._trainer._skill}: {message}"
-        )
-
-    def _reconnect(self) -> bool:
-        """Replace the dropped trainer; return False when the run is over."""
-        previous = self._trainer
-        while not self._stop_event.is_set():
-            reason, detail = self._reconnector.wait(
-                self._stop_event, previous._skill, previous
-            )
-            if self._stop_event.is_set():
-                break
-            if reason:
-                self._show(f"stopped after a disconnect; {detail}")
-                return False
-            try:
-                trainer = type(previous)(self._window)
-                if trainer.character_id != previous.character_id:
-                    continue  # Dropped or switched again; wait() tells which.
-                trainer.resume_from(previous)
-            except ConnectionError:
-                continue
-            with self._lock:
-                if self._stop_event.is_set():
-                    break
-                self._trainer = trainer
-            return True
-        self._show("stopped while waiting to reconnect")
-        return False
