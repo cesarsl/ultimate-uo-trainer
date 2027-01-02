@@ -598,7 +598,7 @@ class SaleResumeTests(SellingCase):
                 app, window, elements = make_app()
                 window.get_resume.return_value = resume
                 app._on_sell()
-                start = window.open_sell_window.call_args.args[1]
+                start = window.open_sell_window.call_args.args[2]
                 events, ended = [], []
                 sale = start(
                     partial(Sale, groups, vendor, 0), events.append, ended.append
@@ -621,7 +621,7 @@ class SaleResumeTests(SellingCase):
         groups, vendor = self.scan(), self.selling.Vendor(VENDOR, "Lars", 2)
         app, window, elements = make_app()
         app._on_sell()
-        start = window.open_sell_window.call_args.args[1]
+        start = window.open_sell_window.call_args.args[2]
 
         dialog = SellWindow.__new__(SellWindow)
         dialog._container = 0
@@ -667,6 +667,46 @@ class SaleResumeTests(SellingCase):
         self.assertEqual(dialog._sync.call_count, 2)
         self.assertIn("Could not start", dialog._status.set.call_args.args[0])
 
+    def test_scan_guards_character_identity_and_disconnect(self):
+        """Sell refresh must not open bags on another character or keep stale rows."""
+        from gui import sell
+
+        self.world.add(DAGGER, PACK)
+        dialog = sell.SellWindow.__new__(sell.SellWindow)
+        dialog._character_id = "TestShard:1"
+        dialog._container = CHEST
+        dialog._scan_stop = threading.Event()
+        dialog._updates = MagicMock()
+
+        # Disconnected before scanning -> reports disconnect, no container opened.
+        self.world.used = []
+        with patch.object(sell.character, "identity", return_value=""):
+            dialog._scan()
+        groups, vendors, error = dialog._updates.post.call_args.args[1]
+        self.assertEqual((groups, vendors, error), ([], [], "Stealth disconnected."))
+
+        # Character changed before scanning -> no bags opened, error shown.
+        with patch.object(sell.character, "identity", return_value="Other:2"), patch(
+            "gui.sell.scan"
+        ) as scan_mock:
+            dialog._scan()
+        scan_mock.assert_not_called()
+        groups, vendors, error = dialog._updates.post.call_args.args[1]
+        self.assertEqual((groups, vendors), ([], []))
+        self.assertIn("character changed", error.casefold())
+
+        # Character changed mid-scan -> stale scan results discarded.
+        vendor = self.selling.Vendor(VENDOR, "Lars", 2)
+        with patch.object(
+            sell.character, "identity", side_effect=["TestShard:1", "Other:2"]
+        ), patch("gui.sell.nearby_vendors", return_value=[vendor]), patch(
+            "gui.sell.scan", return_value=self.scan()
+        ):
+            dialog._scan()
+        groups, vendors, error = dialog._updates.post.call_args.args[1]
+        self.assertEqual((groups, vendors), ([], []))
+        self.assertIn("character changed", error.casefold())
+
 
 class SellButtonTests(TrainerTestCase):
     """Check when the window may open and how it closes."""
@@ -676,7 +716,8 @@ class SellButtonTests(TrainerTestCase):
         app, window, _elements = make_app()
         app._on_sell()
         window.open_sell_window.assert_called_once()
-        self.assertEqual(window.open_sell_window.call_args.args[0], CHEST)
+        self.assertEqual(window.open_sell_window.call_args.args[0], "TestShard:99999")
+        self.assertEqual(window.open_sell_window.call_args.args[1], CHEST)
         app._on_close()
         window.open_sell_window.return_value.abandon.assert_called_once_with()
 

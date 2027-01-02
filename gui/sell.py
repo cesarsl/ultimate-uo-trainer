@@ -10,6 +10,7 @@ from tkinter import ttk
 from gui.styles import PALETTE
 from gui.updates import UpdateQueue
 from logger import logger
+from packages.client import character
 from packages.events import Status
 from packages.selling import (
     VENDOR_RANGE,
@@ -53,7 +54,8 @@ def result_note(result) -> str:
 class SellWindow:
     """Modal item list; sales run as the trainer's own run."""
 
-    def __init__(self, parent, container: int, start_run) -> None:
+    def __init__(self, parent, character_id: str, container: int, start_run) -> None:
+        self._character_id = character_id
         self._start_run = start_run
         self._container = container
         self._groups = {}
@@ -168,16 +170,33 @@ class SellWindow:
     def _scan(self) -> None:
         groups, vendors, error = [], [], ""
         try:
+            current = character.identity()
+            if not current:
+                raise ConnectionError("Stealth disconnected")
+            if current != self._character_id:
+                raise SaleStopped("Your character changed. Close this window.")
             vendors = nearby_vendors()
-            groups = scan(self._container, self._scan_stop)
-        except SaleStopped:
-            pass
+            groups = scan(
+                self._container, self._scan_stop, character_id=self._character_id
+            )
+            current = character.identity()
+            if not current:
+                groups, vendors = [], []
+                raise ConnectionError("Stealth disconnected")
+            if current != self._character_id:
+                groups, vendors = [], []
+                raise SaleStopped("Your character changed. Close this window.")
+        except SaleStopped as exc:
+            groups, vendors = [], []
+            if exc.reason != "manual":
+                error = str(exc)
         except HiddenContents as exc:
             error = (
                 f"Could not see inside {exc} in your backpack. "
                 "Open it or move it out, then refresh."
             )
         except ConnectionError:
+            groups, vendors = [], []
             error = "Stealth disconnected."
         except Exception as exc:  # noqa: BLE001
             logger.exception("Could not list items to sell.")

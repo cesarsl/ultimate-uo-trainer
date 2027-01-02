@@ -46,6 +46,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
     _REFUSAL_SECONDS = 600.0
     _RETRY_SECONDS = 60.0
     _SKIP_SECONDS = 2.0
+    _SKILL_READY_TIMEOUT = 10.0
+    _SKILL_READY_POLL = 0.5
 
     def __init__(
         self,
@@ -293,6 +295,21 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
             return False
         return self._can_continue()
 
+    def _wait_for_skill_cap(self) -> bool:
+        """Wait briefly for an unloaded client to report a positive skill cap."""
+        deadline = monotonic() + self._SKILL_READY_TIMEOUT
+        while self._cap <= 0 and not self._stop_event.is_set():
+            if monotonic() >= deadline:
+                return self._stop_with_status(
+                    "skill_unavailable",
+                    f"{self._skill} cap unavailable ({self._cap:.1f})",
+                )
+            if self._stop_event.wait(self._SKILL_READY_POLL):
+                return False
+            if not self._poll_session():
+                return False
+        return not self._stop_event.is_set()
+
     def _cooldown_seconds(self) -> float:
         """Return the wait before the next skill action."""
         if self._skipped:
@@ -332,6 +349,8 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
             skill_checked = False
             while not self._stop_event.is_set():
                 if not self._poll_session():
+                    break
+                if self._cap <= 0 and not self._wait_for_skill_cap():
                     break
                 if not skill_checked:
                     if not self._ensure_skill_up():

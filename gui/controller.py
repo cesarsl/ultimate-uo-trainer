@@ -465,9 +465,11 @@ class UltimateUOTrainer:
             return
         output = self.selection.output
         output.resolve()
+        character_id = self.selection.character_id
         self._sell_window = self._window.open_sell_window(
+            character_id,
             output.serial,
-            partial(self._start_from_window, self.selection.character_id, "sale"),
+            partial(self._start_from_window, character_id, "sale"),
         )
 
     def _on_tidy(self) -> None:

@@ -782,3 +782,16 @@ class TidyWindowTests(TidyingCase):
         self.assertFalse(dialog.busy)
         self.assertEqual(dialog._sync.call_count, 2)
         self.assertIn("Could not start", dialog._status.set.call_args.args[0])
+
+    def test_disconnected_refresh_reports_disconnect(self):
+        """Refreshing Tidy while disconnected reports disconnect, not char switch."""
+        from gui import tidy
+
+        dialog = tidy.TidyWindow.__new__(tidy.TidyWindow)
+        dialog._character_id = "TestShard:1"
+        dialog._stop = threading.Event()
+        dialog._updates = MagicMock()
+        with patch.object(tidy.character, "identity", return_value=""):
+            dialog._scan({})
+        items, found, problems = dialog._updates.post.call_args.args[1]
+        self.assertEqual((items, found, problems), ([], {}, "Stealth disconnected."))
