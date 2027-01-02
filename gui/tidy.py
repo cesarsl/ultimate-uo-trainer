@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
+from functools import partial
 from tkinter import ttk
 
 from stealth import BankLayer, ObjAtLayer
@@ -12,9 +13,9 @@ from gui.styles import PALETTE
 from gui.updates import UpdateQueue
 from logger import logger
 from packages.client import character
+from packages.events import Status
 from packages.tidying import (
     CATEGORIES,
-    Tidy,
     TidyStopped,
     destination,
     pick_destination,
@@ -59,17 +60,21 @@ def item_note(item, target: int, label: str, ticked: bool) -> str:
 def tidy_summary(tidy) -> str:
     """Summarize a finished run in one line."""
     text = f"Moved {tidy.moved} of {len(tidy.results)}."
-    if tidy.reason:
-        return f"{text} Ended early: {tidy.reason}."
+    if tidy.stop_detail:
+        return f"{text} Ended early: {tidy.stop_detail}."
     left = tidy.moved < len(tidy.results)
     return f"{text} See Notes for what stayed." if left else text
 
 
 class TidyWindow:
-    """Modal item list whose client work runs on a worker thread."""
+    """Modal item list; ``start_run`` moves items as the trainer's own run.
 
-    def __init__(self, parent, character_id: str, settings) -> None:
+    Listing the backpack and picking a container use a worker thread here.
+    """
+
+    def __init__(self, parent, character_id: str, settings, start_run) -> None:
         self._character_id = character_id
+        self._start_run = start_run
         self._settings = settings
         # Saved containers stay chosen here even while they are out of reach.
         saved = settings.tidy(character_id)
@@ -179,7 +184,7 @@ class TidyWindow:
     @property
     def busy(self) -> bool:
         """Report whether client work is still running."""
-        return self.worker is not None
+        return self.worker is not None or self._tidy is not None
 
     def _start(self, target, *args) -> None:
         self.worker = threading.Thread(target=target, args=args, daemon=True)
@@ -288,16 +293,15 @@ class TidyWindow:
         if self.busy or not moves:
             return
         self._notes = {}
-        self._tidy = Tidy(
-            moves,
-            character_id=self._character_id,
-            report=lambda text: self._updates.post("status", text),
+        self._tidy = self._start_run(
+            moves, self._show_event, partial(self._updates.post, "tidied")
         )
-        self._start(self._run_tidy, self._tidy)
+        self._sync()
 
-    def _run_tidy(self, tidy) -> None:
-        tidy.run()
-        self._updates.post("tidied", tidy)
+    def _show_event(self, event) -> None:
+        """Queue the run's progress from its worker thread."""
+        if isinstance(event, Status):
+            self._updates.post("status", event.message)
 
     def _apply(self, key: str, value, _kwargs) -> None:
         if key == "status":
@@ -306,6 +310,8 @@ class TidyWindow:
                 self._status.set(value)
             return
         self.worker = None
+        if key == "tidied":
+            self._tidy = None
         if self._closing:
             self._destroy()
         elif key == "scanned":
@@ -313,7 +319,6 @@ class TidyWindow:
         elif key == "picked":
             self._show_pick(*value)
         elif key == "tidied":
-            self._tidy = None
             self._notes = {
                 result.item.serial: f"Stayed: {result.reason}"
                 for result in value.results
@@ -455,9 +460,7 @@ class TidyWindow:
         self._dialog.destroy()
 
     def abandon(self) -> None:
-        """Stop client work when the main window closes; Tk is going away."""
+        """Stop reading when the main window closes, which also ends the run."""
         self._closing = True
         self._updates.close()
         self._stop.set()
-        if self._tidy is not None:
-            self._tidy.terminate()

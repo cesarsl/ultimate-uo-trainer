@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
 from time import sleep
 from typing import NamedTuple
 
@@ -34,6 +33,7 @@ from logger import log_event, logger
 from packages.bard import INSTRUMENT_TYPES
 from packages.client import character, inventory
 from packages.crafting.unravel import tooltip
+from packages.events import Emit, Status
 from packages.selling import GOLD_TYPE, _hidden_bags, _item_name
 
 CATEGORIES = {
@@ -48,6 +48,7 @@ CATEGORIES = {
 REACH = 2  # ServUO's limit for dropping items into a container on the ground.
 MOVE_PAUSE_SECONDS = 0.8  # Added to the check after a move; servers limit lifts.
 MAX_REFUSALS = 2
+_DISCONNECTED = "Stealth disconnected"
 _PICK_WAIT_MS = 15000
 _READ_ERRORS = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
 
@@ -158,7 +159,11 @@ class ItemResult(NamedTuple):
 
 
 class TidyStopped(Exception):
-    """Work ended early, with a reason to show the user."""
+    """Work ended early, with text to show the user and a stop reason."""
+
+    def __init__(self, detail: str, reason: str = "unavailable") -> None:
+        super().__init__(detail)
+        self.reason = reason
 
 
 def categorize(graphic: int, lines) -> str:
@@ -257,7 +262,7 @@ def open_bags(stop_event) -> list[str]:
         for serial in closed:
             UseObject(serial)
             if stop_event.wait(0.6):
-                raise TidyStopped("stopped")
+                raise TidyStopped("stopped", "manual")
     return [_item_name(serial) for serial in _hidden_bags()]
 
 
@@ -275,7 +280,7 @@ def scan(stop_event) -> tuple[list[Item], list[Destination], list[str]]:
     items = []
     for serial in serials:
         if stop_event.is_set():
-            raise TidyStopped("stopped")
+            raise TidyStopped("stopped", "manual")
         if serial in bags:
             continue
         try:
@@ -313,19 +318,25 @@ class Tidy:
         moves,
         *,
         character_id: str,
-        report: Callable[[str], None] = lambda _text: None,
+        emit: Emit = lambda _event: None,
+        reconnector=None,
     ) -> None:
         self._moves = list(moves)
         self._character_id = character_id
-        self._report = report
+        self._emit = emit
+        self._reconnector = reconnector
         self._stop_event = threading.Event()
+        self._requested = "manual"
         self._refusals = {}
         self.results: list[ItemResult] = []
-        self.reason = ""
+        self.stop_reason = None
+        self.stop_detail = ""
 
-    def terminate(self) -> None:
+    def terminate(self, reason: str = "manual") -> None:
         """Stop before the next move."""
-        self._stop_event.set()
+        if not self._stop_event.is_set():
+            self._requested = reason
+            self._stop_event.set()
 
     @property
     def stopping(self) -> bool:
@@ -337,6 +348,16 @@ class Tidy:
         """Count the items and stacks that arrived."""
         return sum(not result.reason for result in self.results)
 
+    def summary(self) -> str:
+        """Describe a finished run in one line."""
+        text = f"Tidy: moved {self.moved} of {len(self._moves)}"
+        return f"{text} — {self.stop_detail}" if self.stop_detail else text
+
+    def alert(self) -> str:
+        """Return the text that tells an absent user the run is over."""
+        outcome = "finished" if self.stop_reason == "completed" else "stopped"
+        return f"Tidy {outcome}"
+
     def _can_act(self) -> bool:
         return (
             character.identity() == self._character_id and not character.dead()
@@ -344,57 +365,102 @@ class Tidy:
 
     def _check(self) -> None:
         if self._stop_event.is_set():
-            raise TidyStopped("stopped")
+            raise TidyStopped("stopped", self._requested)
         if not character.connected():
-            raise TidyStopped("Stealth disconnected")
-        if character.identity() != self._character_id:
-            raise TidyStopped("the character changed")
+            raise TidyStopped(_DISCONNECTED, "disconnected")
+        current = character.identity()
+        if not current:  # It can also drop between the two reads.
+            raise TidyStopped(_DISCONNECTED, "disconnected")
+        if current != self._character_id:
+            raise TidyStopped("the character changed", "character_changed")
         if character.dead():
-            raise TidyStopped("the character died")
+            raise TidyStopped("the character died", "dead")
 
-    def run(self) -> None:
-        """Move every item, recording results and any early stop."""
+    def run(self) -> str:
+        """Move every item, recording results and why the run ended."""
         log_event(
             "tidy.start",
             "Tidying %d item(s)",
             len(self._moves),
             moves=[[hex(i.serial), hex(d.serial)] for i, d in self._moves],
         )
+        inventory.forget_unconfirmed_moves()
         try:
-            self._check()
-            self._open_destinations()
-            for number, (item, target) in enumerate(self._moves, 1):
-                self._check()
-                self._report(f"Moving {item.name} ({number} of {len(self._moves)})…")
-                self._check()
-                reason = self._move(item, target)
-                self.results.append(ItemResult(item, reason))
-                if not reason and number < len(self._moves):
-                    self._pause(MOVE_PAUSE_SECONDS)
-        except TidyStopped as exc:
-            self.reason = str(exc)
-        except ConnectionError:
-            self.reason = "Stealth disconnected"
+            reason, detail = self._attempt()
+            while reason == "disconnected" and self._reconnector is not None:
+                reason, detail = self._reconnector.wait(
+                    self._stop_event, "Tidy", check=self._missing
+                )
+                if self._stop_event.is_set():
+                    reason = self._requested
+                if reason:
+                    break  # A refusal is also a disconnect, but a final one.
+                reason, detail = self._attempt(resumed=True)
         except Exception as exc:  # noqa: BLE001
             logger.exception("Tidying failed.")
-            self.reason = f"unexpected error ({type(exc).__name__})"
+            reason, detail = "error", f"unexpected error ({type(exc).__name__})"
+        self.stop_reason, self.stop_detail = reason, detail
         for item, _target in self._moves[len(self.results) :]:
             self.results.append(ItemResult(item, "not reached"))
+        completed = reason == "completed"
         log_event(
             "tidy.end",
             "Tidying finished: %d of %d moved%s",
             self.moved,
             len(self._moves),
-            f" ({self.reason})" if self.reason else "",
-            level=logging.WARNING if self.reason else logging.INFO,
-            stop_reason=self.reason or "completed",
+            "" if completed else f" ({detail})",
+            level=logging.INFO if completed else logging.WARNING,
+            stop_reason=reason,
+            stop_detail=detail,
             results=[[hex(r.item.serial), r.reason] for r in self.results],
         )
+        return reason
+
+    def _attempt(self, *, resumed: bool = False) -> tuple[str, str]:
+        """Move the items without a result yet; return why this ended."""
+        total = len(self._moves)
+        try:
+            self._check()
+            if resumed:
+                # Items in bags are unknown after a login until the bags open.
+                open_bags(self._stop_event)
+            self._open_destinations()
+            for item, target in self._moves[len(self.results) :]:
+                number = len(self.results) + 1
+                self._check()
+                self._emit(Status(f"Moving {item.name} ({number} of {total})…"))
+                self._check()
+                reason = self._move(item, target)
+                self.results.append(ItemResult(item, reason))
+                if not reason and number < total:
+                    self._pause(MOVE_PAUSE_SECONDS)
+        except TidyStopped as exc:
+            if self._stop_event.is_set() and exc.reason == "manual":
+                return self._requested, str(exc)
+            return exc.reason, str(exc)
+        except ConnectionError:
+            return "disconnected", _DISCONNECTED
+        return "completed", ""
+
+    def _missing(self) -> str:
+        """Name a remaining destination that a reconnected run cannot use."""
+        left = self._moves[len(self.results) :]
+        for target in {target.serial: target for _, target in left}.values():
+            if target.in_backpack:
+                continue  # Its bag may still be closed; each move checks it.
+            if Self() in holders(target.serial):
+                return f"{target.name} is in the bank, which closes on logout"
+            try:
+                destination(target.serial)
+            except TidyStopped as exc:
+                return f"{target.name} can't be used: {exc}"
+        return ""
 
     def _open_destinations(self) -> None:
         """Open outside containers so arriving stacks can be counted."""
         bank = int(ObjAtLayer(BankLayer()) or 0)
-        for target in {target.serial: target for _, target in self._moves}.values():
+        left = self._moves[len(self.results) :]
+        for target in {target.serial: target for _, target in left}.values():
             if not target.in_backpack and target.serial != bank:
                 destination(target.serial)
                 UseObject(target.serial)
@@ -402,7 +468,7 @@ class Tidy:
 
     def _pause(self, seconds: float) -> None:
         if self._stop_event.wait(seconds):
-            raise TidyStopped("stopped")
+            raise TidyStopped("stopped", "manual")
 
     def _move(self, item: Item, target: Destination) -> str:
         """Move one item; return why it stayed, or an empty string."""
@@ -438,11 +504,15 @@ class Tidy:
                 or self._stored(item, target) >= before + quantity
             )
         if arrived:
+            inventory.settle_move(serial)
             self._refusals.pop(target.serial, None)
             return ""
         if Backpack() not in holders(serial):
-            raise TidyStopped(f"{item.name} left your backpack but did not arrive")
+            raise TidyStopped(
+                f"{item.name} left your backpack but did not arrive", "item_lost"
+            )
         self._check()
+        inventory.settle_move(serial)
         self._refusals[target.serial] = self._refusals.get(target.serial, 0) + 1
         self._stop_event.wait(MOVE_PAUSE_SECONDS)
         return f"refused by {target.name}"
