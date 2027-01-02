@@ -42,7 +42,7 @@ from packages.crafting.materials import (
 )
 from packages.crafting.unravel import PLAIN_DAGGER_CLILOCS, tooltip
 from packages.events import Emit, Status
-from packages.resume import on_character
+from packages.resume import on_character, run_with_resume
 
 GOLD_TYPE = 0x0EED
 VENDOR_RANGE = 8  # ServUO offers the Sell entry within 8 tiles.
@@ -371,21 +371,14 @@ class Sale:
             vendor=hex(self._vendor.serial),
             groups=[[hex(g.graphic), g.hue, g.units] for g in self._groups],
         )
-        inventory.forget_unconfirmed_moves()
-        try:
-            reason, detail = self._attempt()
-            while reason == "disconnected" and self._reconnector is not None:
-                reason, detail = self._reconnector.wait(
-                    self._stop_event, "Sell", check=self._missing
-                )
-                if self._stop_event.is_set():
-                    reason = self._requested
-                if reason:
-                    break  # A refusal is also a disconnect, but a final one.
-                reason, detail = self._attempt(resumed=True)
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("Sale failed.")
-            reason, detail = "error", f"unexpected error ({type(exc).__name__})"
+        reason, detail = run_with_resume(
+            self._attempt,
+            name="Sell",
+            stop_event=self._stop_event,
+            reconnector=self._reconnector,
+            check=self._missing,
+            stop_reason=lambda: self._requested,
+        )
         if self._original is not None:
             self._abandon_group(self._groups[len(self.results)], detail)
         for group in self._groups[len(self.results) :]:
