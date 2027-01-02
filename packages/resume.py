@@ -28,7 +28,7 @@ POLL_SECONDS = 1.0
 MAX_RESUMES = 10
 
 
-def _on_character(serial: int) -> bool:
+def on_character(serial: int) -> bool:
     """Whether a container is the bank box or is carried, following its parents."""
     me = Self()
     visited = set()
@@ -192,7 +192,7 @@ class Reconnector:
                 continue
             if not IsContainer(serial):
                 return f"the {label} is not available (a bank must be opened again)"
-            if _on_character(serial):
+            if on_character(serial):
                 return f"the {label} is in the bank, which closes on logout"
         target = getattr(previous, "_custom_target_id", 0)
         if target and not IsObjectExists(target):

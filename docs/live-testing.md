@@ -209,7 +209,21 @@ window. Run the trainer from that character's Stealth tab.
    and drop the connection partway. The run must continue with the items left.
 6. Remove the test items, confirm the backpack is as it was and save the world.
 
-## 6. Safety and wrap-up
+## 6. Testing Sell
+
+1. Add a temporary vendor with GM `[add Weaponsmith` and `[set CantWalk true`, so
+   that no real vendor's stock changes. Add a chest as for Tidy.
+2. Fill the chest with `[AddToPack Dagger`, `Cutlass` and `Robe`, and put two
+   daggers in the backpack. Weaponsmiths refuse robes.
+3. Tick **Resume after a disconnect**, sell everything and disconnect right after
+   the first sale is sent. Units and gold must match the backpack, and the robes
+   must return to the chest.
+4. Sell again and click **Stop** while it is collecting. Borrowed daggers must
+   return to the chest and the backpack's own must stay.
+5. A disconnect during a move must end the run with a warning, not resume it.
+6. Delete the gold, leftovers, chest and vendor.
+
+## 7. Safety and wrap-up
 
 - Record the trainer character's starting position, `rawint`, `hits`, `mana`,
   and backpack weight before testing; restore stats in a `try ... finally`.

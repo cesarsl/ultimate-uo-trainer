@@ -25,19 +25,25 @@ one for its widgets. Those updates go through `gui/updates.py`, and only the Tk
 event loop changes widgets. Run `python3 -m unittest tests.test_gui`
 to check these interactions without opening a window.
 
-`gui/sell.py` is the Sell window and `packages/selling.py` does the work on its
-own thread. Stealth's `AutoSell` matches type and hue, never a serial, so one
-item worth keeping blocks its whole group. Each batch stays under 100 stacks
-because ServUO silently drops larger sales. `ClearShopList()` does not remove
-sell rules; only a zero quantity does, so every batch ends with one. A sale
-counts only when the items leave the backpack and gold arrives.
+`gui/sell.py` is the Sell window. It lists items on its own thread, but
+`packages/selling.py` sells them as a run of the main window, on the same worker
+as skills and queues. A resumed sale first counts any batch the drop interrupted,
+from the items and gold in the backpack before it was sent, and remembers how many
+units the backpack held before it borrowed from the container.
+
+Stealth's `AutoSell` matches type and hue, never a serial, so one item worth
+keeping blocks its whole group. Each batch stays under 100 stacks because ServUO
+silently drops larger sales. `ClearShopList()` does not remove sell rules; only a
+zero quantity does, so every batch ends with one. A sale counts only when the
+items leave the backpack and gold arrives.
 
 `gui/tidy.py` is the Tidy window. It lists the backpack on its own thread, but
-`packages/tidying.py` moves the items as a run of the main window, on the same
-worker as skills and queues, so Stop, resuming and alerts work the same way. A
-resumed run moves only the items without a result yet. Categories come from item graphics, then tooltip lines, then the
-tile's wearable flag. A merged stack loses its serial, so a move also counts when
-the destination's quantity rises. ServUO trash containers share ordinary chest
+`packages/tidying.py` moves the items as a run of the main window, like a sale. A
+resumed run moves only the items without a result yet. Categories come from item
+graphics, then tooltip lines, then the tile's wearable flag.
+
+A merged stack loses its serial, so a move also counts when the destination's
+quantity rises. ServUO trash containers share ordinary chest
 and barrel graphics; their tooltip reports a weight limit of 0, so `destination()`
 refuses those. Only soft bags are opened automatically, because boxes can be
 trapped.

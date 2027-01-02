@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable
 from time import monotonic, sleep
 from typing import NamedTuple
 
@@ -42,6 +41,8 @@ from packages.crafting.materials import (
     unit_weight,
 )
 from packages.crafting.unravel import PLAIN_DAGGER_CLILOCS, tooltip
+from packages.events import Emit, Status
+from packages.resume import on_character
 
 GOLD_TYPE = 0x0EED
 VENDOR_RANGE = 8  # ServUO offers the Sell entry within 8 tiles.
@@ -50,6 +51,7 @@ MAX_SALE_UNITS = 30000
 SALE_WAIT_SECONDS = 4.0
 MENU_WAIT_SECONDS = 2.0
 MOVE_SETTLE_SECONDS = 1.0  # Longer than the server's delay between moves.
+_DISCONNECTED = "Stealth disconnected"
 _VENDOR_NOTORIETY = 7
 _SELL_CLILOCS = (6104, 3006104)
 _READ_ERRORS = (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError)
@@ -112,7 +114,20 @@ class GroupResult(NamedTuple):
 
 
 class SaleStopped(Exception):
-    """End the sale with a reason to show the player."""
+    """The sale ended early, with text to show the user and a stop reason."""
+
+    def __init__(self, detail: str, reason: str = "unavailable") -> None:
+        super().__init__(detail)
+        self.reason = reason
+
+
+class _SentSale(NamedTuple):
+    """The backpack before a sale whose result has not been counted yet."""
+
+    requested: int
+    units: int
+    gold: int
+    others: set
 
 
 class HiddenContents(Exception):
@@ -185,7 +200,7 @@ def reveal_backpack(stop_event) -> None:
         for serial in hidden:
             UseObject(serial)
             if stop_event.wait(0.6):
-                raise SaleStopped("stopped")
+                raise SaleStopped("stopped", "manual")
     hidden = _hidden_bags()
     if hidden:
         raise HiddenContents(_item_name(hidden[0]))
@@ -253,24 +268,31 @@ class Sale:
         container: int,
         *,
         character_id: str,
-        report: Callable[[str], None] = lambda _text: None,
+        emit: Emit = lambda _event: None,
+        reconnector=None,
     ) -> None:
         self._groups = list(groups)
         self._vendor = vendor
         self._container = container
         self._character_id = character_id
-        self._report = report
+        self._emit = emit
+        self._reconnector = reconnector
         self._stop_event = threading.Event()
-        self._closing = False
+        self._requested = "manual"
         self.results: list[GroupResult] = []
         self.gold = 0
-        self.reason = ""
+        self.stop_reason = None
+        self.stop_detail = ""
+        # Kept for the current group, which a disconnect can interrupt.
+        self._original = None
         self._sold = 0
         self._borrowed = False
+        self._sent = None
 
-    def terminate(self, *, closing: bool = False) -> None:
+    def terminate(self, reason: str = "manual") -> None:
         """Stop before the next step; closing also skips returning leftovers."""
-        self._closing = self._closing or closing
+        if not self.stopping or reason == "window_closed":
+            self._requested = reason
         self._stop_event.set()
 
     @property
@@ -278,30 +300,54 @@ class Sale:
         """Report whether a stop was requested."""
         return self._stop_event.is_set()
 
-    def _same_character(self) -> bool:
-        return character.identity() == self._character_id
+    @property
+    def _closing(self) -> bool:
+        return self.stopping and self._requested == "window_closed"
+
+    @property
+    def sold(self) -> int:
+        """Count the units sold."""
+        return sum(result.sold for result in self.results)
+
+    def summary(self) -> str:
+        """Describe a finished run in one line."""
+        items = f"{self.sold} item{'' if self.sold == 1 else 's'}"
+        text = f"Sell: sold {items} for {self.gold} gold"
+        return f"{text} — {self.stop_detail}" if self.stop_detail else text
+
+    def alert(self) -> str:
+        """Return the text that tells an absent user the run is over."""
+        outcome = "finished" if self.stop_reason == "completed" else "stopped"
+        return f"Sale {outcome}"
 
     def _can_act(self) -> bool:
-        return self._same_character() and not character.dead()
+        return character.identity() == self._character_id and not character.dead()
+
+    def _check_character(self) -> None:
+        current = character.identity()
+        if not current:
+            raise SaleStopped(_DISCONNECTED, "disconnected")
+        if current != self._character_id:
+            raise SaleStopped("the character changed", "character_changed")
 
     def _check(self) -> None:
         if self._stop_event.is_set():
-            raise SaleStopped("stopped")
-        if not character.connected():
-            raise SaleStopped("Stealth disconnected")
-        if not self._same_character():
-            raise SaleStopped("the character changed")
+            raise SaleStopped("stopped", "manual")
+        self._check_character()
         if character.dead():
-            raise SaleStopped("the character died")
-        if not 0 <= int(GetDistance(self._vendor.serial)) <= VENDOR_RANGE:
+            raise SaleStopped("the character died", "dead")
+        if not self._vendor_near():
             raise SaleStopped(f"{self._vendor.name} is too far away")
+
+    def _vendor_near(self) -> bool:
+        return 0 <= int(GetDistance(self._vendor.serial)) <= VENDOR_RANGE
 
     def _pause(self, seconds: float) -> None:
         if self._stop_event.wait(seconds):
-            raise SaleStopped("stopped")
+            raise SaleStopped("stopped", "manual")
 
-    def run(self) -> None:
-        """Sell every group, recording results, gold and any early stop."""
+    def run(self) -> str:
+        """Sell every group, recording results, gold and why the run ended."""
         log_event(
             "sale.start",
             "Selling %d group(s) to %s",
@@ -310,73 +356,139 @@ class Sale:
             vendor=hex(self._vendor.serial),
             groups=[[hex(g.graphic), g.hue, g.units] for g in self._groups],
         )
+        inventory.forget_unconfirmed_moves()
         try:
-            self._check()
-            reveal_backpack(self._stop_event)
-            for group in self._groups:
-                self._check()
-                self._sell_group(group)
-        except SaleStopped as exc:
-            self.reason = str(exc)
-        except HiddenContents as exc:
-            self.reason = f"could not see inside {exc} in your backpack"
-        except ConnectionError:
-            self.reason = "Stealth disconnected"
+            reason, detail = self._attempt()
+            while reason == "disconnected" and self._reconnector is not None:
+                reason, detail = self._reconnector.wait(
+                    self._stop_event, "Sell", check=self._missing
+                )
+                if self._stop_event.is_set():
+                    reason = self._requested
+                if reason:
+                    break  # A refusal is also a disconnect, but a final one.
+                reason, detail = self._attempt(resumed=True)
         except Exception as exc:  # noqa: BLE001
             logger.exception("Sale failed.")
-            self.reason = f"unexpected error ({type(exc).__name__})"
-        done = len(self.results)
-        for group in self._groups[done:]:
+            reason, detail = "error", f"unexpected error ({type(exc).__name__})"
+        if self._original is not None:
+            self._abandon_group(self._groups[len(self.results)], detail)
+        for group in self._groups[len(self.results) :]:
             self.results.append(GroupResult(group, 0, "not reached"))
+        self.stop_reason, self.stop_detail = reason, detail
+        completed = reason == "completed"
         log_event(
             "sale.end",
             "Sale finished: %d gold%s",
             self.gold,
-            f" ({self.reason})" if self.reason else "",
-            level=logging.WARNING if self.reason else logging.INFO,
+            "" if completed else f" ({detail})",
+            level=logging.INFO if completed else logging.WARNING,
             gold=self.gold,
-            stop_reason=self.reason or "completed",
+            stop_reason=reason,
+            stop_detail=detail,
             results=[
                 [hex(r.group.graphic), r.group.hue, r.sold, r.reason]
                 for r in self.results
             ],
         )
+        return reason
+
+    def _attempt(self, *, resumed: bool = False) -> tuple[str, str]:
+        """Sell the groups without a result yet; return why this ended."""
+        try:
+            self._check()
+            reveal_backpack(self._stop_event)
+            if resumed:
+                self._recover()
+            for group in self._groups[len(self.results) :]:
+                self._check()
+                self._sell_group(group)
+        except SaleStopped as exc:
+            reason, detail = exc.reason, str(exc)
+        except HiddenContents as exc:
+            reason = "unavailable"
+            detail = f"could not see inside {exc} in your backpack"
+        except ConnectionError:
+            return "disconnected", _DISCONNECTED
+        else:
+            return "completed", ""
+        if reason == "manual":
+            reason = self._requested
+        elif reason == "unavailable" and not character.connected():
+            # Vendors and items also become unreadable when the client drops.
+            return "disconnected", _DISCONNECTED
+        return reason, detail
+
+    def _missing(self) -> str:
+        """Name what a reconnected run needs but cannot use."""
+        if not self._vendor_near():
+            return f"{self._vendor.name} is too far away"
+        if self._needs_container():
+            if not IsContainer(self._container):
+                return "the container is not available"
+            if on_character(self._container):
+                return "the container is in the bank, which closes on logout"
+        return ""
+
+    def _needs_container(self) -> bool:
+        left = self._groups[len(self.results) :]
+        return bool(self._container) and any(group.in_container for group in left)
+
+    def _recover(self) -> None:
+        """Read what a login hides, then count a sale the drop interrupted."""
+        if self._needs_container():
+            UseObject(self._container)
+            self._pause(0.6)
+        if self._sent is not None:
+            group = self._groups[len(self.results)]
+            self._clear_rule(group)
+            self._count_sale(group)
 
     def _count(self, group, holder=None) -> int:
         holder = Backpack() if holder is None else holder
         return inventory.count_units(holder, group.graphic, hue=group.hue)
 
     def _sell_group(self, group: ItemGroup) -> None:
-        original = self._count(group)
-        self._sold = 0
-        self._borrowed = False
-        reason = ""
-        try:
-            while True:
-                self._check()
-                reason = self._load(group)
-                if not self._count(group):
-                    break
-                self._report(f"Selling {group.name}…")
-                if not self._sell_loaded(group):
-                    reason = "refused by the vendor"
-                    break
-                if reason:
-                    break
-        except SaleStopped as exc:
-            reason = str(exc)
-            raise
-        except ConnectionError:
-            reason = "Stealth disconnected"
-            raise
-        except Exception as exc:
-            reason = f"unexpected error ({type(exc).__name__})"
-            raise
-        finally:
-            left = self._return_leftovers(group, original)
-            if left:
-                reason = f"{reason or 'unsold'}; {left} left in backpack"
-            self.results.append(GroupResult(group, self._sold, reason))
+        """Sell one group; an interrupted one continues where it was."""
+        if self._original is None:
+            original = self._count(group)
+            self._check()  # An offline backpack looks empty.
+            self._original, self._sold, self._borrowed = original, 0, False
+        while True:
+            self._check()
+            reason = self._load(group)
+            loaded = self._count(group)
+            self._check()
+            if not loaded:
+                break
+            self._emit(Status(f"Selling {group.name}…"))
+            if not self._sell_loaded(group):
+                reason = "refused by the vendor"
+                break
+            if reason:
+                break
+        left = self._return_leftovers(group)
+        if left != 0:
+            self._check()  # After a drop, try again once back online.
+        lost = group.units - self._sold
+        if not reason and not left and lost > 0:
+            reason = f"{lost} not found"
+        self._record(group, reason, left)
+
+    def _abandon_group(self, group: ItemGroup, detail: str) -> None:
+        """Record a group that was still being sold when the run ended."""
+        if self._sent is not None:
+            detail += "; the last sale was not confirmed, so check your gold"
+        self._record(group, detail, self._return_leftovers(group))
+
+    def _record(self, group: ItemGroup, reason: str, left: int | None) -> None:
+        """Save a group's result; ``left`` is None when it is unknown."""
+        if left is None:
+            reason += "; items from the container may still be in your backpack"
+        elif left:
+            reason = f"{reason or 'unsold'}; {left} left in backpack"
+        self.results.append(GroupResult(group, self._sold, reason))
+        self._original = self._sent = None
 
     def _plain_ids(self, group: ItemGroup, holder: int) -> tuple:
         """List matching items, or stop if one is no longer plain."""
@@ -403,7 +515,7 @@ class Sale:
             if quantity <= 0 or full:
                 # Sell this load first; only an empty load is a real problem.
                 return "" if self._count(group) else "backpack too full or heavy"
-            self._report(f"Collecting {group.name}…")
+            self._emit(Status(f"Collecting {group.name}…"))
             self._borrowed = True
             if not inventory.move_stack(
                 serial,
@@ -417,8 +529,8 @@ class Sale:
                 return "could not take it from the container"
         return ""
 
-    def _return_leftovers(self, group: ItemGroup, original: int) -> int:
-        """Put borrowed items back; return how many stayed in the backpack."""
+    def _return_leftovers(self, group: ItemGroup) -> int | None:
+        """Put borrowed items back; return how many stayed, or None if unknown."""
         if not self._borrowed:
             return 0
         try:
@@ -427,18 +539,19 @@ class Sale:
                 # Stop can interrupt a move whose items are still on their way.
                 if not self._closing:
                     sleep(MOVE_SETTLE_SECONDS)
+                excess = max(0, self._count(group) - self._original)
                 if not self._can_act():
-                    return 0
-                excess = max(0, self._count(group) - original)
+                    return None
                 if not excess or self._closing:
                     break
-                self._report(f"Returning {group.name}…")
+                self._emit(Status(f"Returning {group.name}…"))
                 excess = self._return_units(group, excess)
                 if not excess:
                     break
             return excess
-        except ConnectionError:
-            return 0
+        except _READ_ERRORS:
+            logger.exception("Could not return %s.", group.name)
+            return None
 
     def _return_units(self, group: ItemGroup, excess: int) -> int:
         """Move units to the container; return how many could not be moved."""
@@ -490,6 +603,8 @@ class Sale:
         gold = inventory.count_units(backpack, GOLD_TYPE)
         before = self._count(group)
         others = self._other_items(group)
+        self._check()  # These counts must not come from an offline backpack.
+        self._sent = _SentSale(quantity, before, gold, others)
         try:
             AutoSell(group.graphic, group.hue, quantity)
             SetContextMenuHook(self._vendor.serial, entry)
@@ -503,45 +618,58 @@ class Sale:
                 ):
                     break
         finally:
-            # ClearShopList() leaves sell rules active; a zero quantity ends one.
-            AutoSell(group.graphic, group.hue, 0)
-            SetContextMenuHook(0, 0)
+            self._clear_rule(group)
         sleep(0.3)  # Let a sale already sent reach the backpack.
-        if not self._same_character():
-            raise SaleStopped("the character changed")
-        sold, earned, missing = self._sale_effect(group, before, gold, others)
+        return self._count_sale(group)
+
+    @staticmethod
+    def _clear_rule(group: ItemGroup) -> None:
+        # ClearShopList() leaves sell rules active; a zero quantity ends one.
+        AutoSell(group.graphic, group.hue, 0)
+        SetContextMenuHook(0, 0)
+
+    def _count_sale(self, group: ItemGroup) -> int:
+        """Add up the sent sale and return how many units the vendor took."""
+        sent = self._sent
+        sold, earned, missing = self._sale_effect(group, sent)
+        self._check_character()
         if missing or (sold and not earned):
             # One scan can be wrong. Believe a loss only when it lasts.
             sleep(inventory.SCAN_CONFIRM_SECONDS)
-            sold, earned, missing = self._sale_effect(group, before, gold, others)
+            sold, earned, missing = self._sale_effect(group, sent)
+            self._check_character()
+        self._sent = None
         self.gold += earned
         self._sold += sold
         log_event(
             "sale.batch",
             "Sold %d of %d for %d gold",
             sold,
-            quantity,
+            sent.requested,
             earned,
             graphic=hex(group.graphic),
             hue=group.hue,
-            requested=quantity,
+            requested=sent.requested,
             sold=sold,
             gold=earned,
         )
         if missing:
             raise SaleStopped(
-                "other items left your backpack; check Stealth's own sell rules"
+                "other items left your backpack; check Stealth's own sell rules",
+                "item_lost",
             )
         if sold and not earned:
-            raise SaleStopped("items left your backpack but no gold arrived")
+            raise SaleStopped(
+                "items left your backpack but no gold arrived", "item_lost"
+            )
         return sold
 
-    def _sale_effect(self, group: ItemGroup, before: int, gold: int, others: set):
+    def _sale_effect(self, group: ItemGroup, sent: _SentSale):
         """Return units sold, gold earned and other items that disappeared."""
         return (
-            max(0, before - self._count(group)),
-            max(0, inventory.count_units(Backpack(), GOLD_TYPE) - gold),
-            others - self._other_items(group),
+            max(0, sent.units - self._count(group)),
+            max(0, inventory.count_units(Backpack(), GOLD_TYPE) - sent.gold),
+            sent.others - self._other_items(group),
         )
 
     def _other_items(self, group: ItemGroup) -> set:

@@ -220,11 +220,11 @@ class TrainerWindow:
         """Bind a callback for the Sell button."""
         self._view.widgets["sell"].configure(command=callback)
 
-    def open_sell_window(self, character_id: str, container: int):
+    def open_sell_window(self, container: int, start_run):
         """Open the modal selling window and return it."""
         from gui.sell import SellWindow
 
-        return SellWindow(self.root, character_id, container)
+        return SellWindow(self.root, container, start_run)
 
     def bind_tidy(self, callback: Callable[[], None]) -> None:
         """Bind a callback for the Tidy button."""
