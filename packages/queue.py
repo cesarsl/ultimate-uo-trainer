@@ -4,17 +4,14 @@ from __future__ import annotations
 
 import logging
 import threading
+from dataclasses import replace
 from typing import NamedTuple
 
 from logger import log_event, logger
+from packages.base.options import RunOptions
 from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character, inventory
-from packages.registry import (
-    SKILL_TRAINERS,
-    supports_containers,
-    supports_output_container,
-    supports_walk_radius,
-)
+from packages.registry import SKILL_TRAINERS
 
 _COMPLETED_REASONS = frozenset(("skill_cap", "skill_target"))
 # These end the queue even when it may continue past failed steps.
@@ -100,11 +97,7 @@ class SkillQueue:
         steps: list[QueueStep],
         *,
         expected_character_id: str = "",
-        stat_limits: dict | None = None,
-        walk_radius: int | None = None,
-        health_limit: int | None = None,
-        resource_container_id: int = 0,
-        output_container_id: int = 0,
+        options: RunOptions | None = None,
         continue_on_failure: bool = False,
         on_step=None,
         reconnector=None,
@@ -119,11 +112,7 @@ class SkillQueue:
         self._window = window
         self._steps = list(steps)
         self._expected_character_id = expected_character_id
-        self._stat_limits = dict(stat_limits or {})
-        self._walk_radius = walk_radius
-        self._health_limit = health_limit
-        self._resource_container_id = resource_container_id
-        self._output_container_id = output_container_id
+        self._options = options or RunOptions()
         self._continue_on_failure = continue_on_failure
         self._on_step = on_step
         self._reconnector = reconnector
@@ -189,19 +178,11 @@ class SkillQueue:
         return "", ""
 
     def _apply_options(self, trainer, step: QueueStep) -> None:
-        trainer._stop_at = step.target
+        # A picked target belongs to one skill, so queued steps never use it.
+        trainer.configure(
+            replace(self._options, stop_at=step.target, target_id=0)
+        )
         trainer._reset_controls = False
-        if self._stat_limits:
-            trainer.set_stat_limits(self._stat_limits)
-        if supports_walk_radius(step.skill):
-            if self._walk_radius is not None:
-                trainer._walk_radius = self._walk_radius
-            if self._health_limit is not None:
-                trainer._health_limit = self._health_limit
-        if supports_containers(step.skill):
-            trainer._resource_container_id = self._resource_container_id
-        if supports_output_container(step.skill):
-            trainer._output_container_id = self._output_container_id
 
     def _record_failure(self, step: QueueStep, reason: str, detail: str) -> None:
         self.results.append(StepResult(step, "failed", reason, detail))

@@ -15,6 +15,7 @@ from stealth import (
 
 from logger import log_event, logger
 from packages.base import BaseSkillTrainer
+from packages.base.options import RunOptions
 from packages.client import character, gumps, inventory, journal, poll_until
 from packages.servuo_data import CraftRecipe
 
@@ -91,6 +92,12 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
         self._watchdog = CraftWatchdog()
         self._pending_feedback = None
         self._submitted_at = None
+
+    def configure(self, options: RunOptions) -> None:
+        """Also apply the crafting source and destination."""
+        super().configure(options)
+        self._resource_container_id = options.resource_container_id
+        self._output_container_id = options.output_container_id
 
     def _activity(self) -> str:
         if self._recovering_mana:

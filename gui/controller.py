@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
 from gui.controls import lock_state_name, set_training, stat_rows
@@ -16,6 +17,7 @@ from gui.settings import (
     Settings,
 )
 from logger import logger
+from packages.base.options import RunOptions
 from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character
 from packages.crafting import materials
@@ -237,6 +239,32 @@ class UltimateUOTrainer:
                 "Could not save the resume option for %s", self.selection.character_id
             )
 
+    def _read_limits(self, *, walks: bool) -> RunOptions | None:
+        """Validate the limits; return None after showing what is wrong."""
+        stat_limits = self._read_stat_limits()
+        if stat_limits is None:
+            return None
+        if not walks:
+            return RunOptions(stat_limits=stat_limits)
+        walk_radius = self._read_walk_radius()
+        if walk_radius is None:
+            return None
+        health_limit = self._read_health_limit()
+        if health_limit is None:
+            return None
+        return RunOptions(
+            stat_limits=stat_limits,
+            walk_radius=walk_radius,
+            health_limit=health_limit,
+        )
+
+    def _with_containers(self, options: RunOptions) -> RunOptions:
+        return replace(
+            options,
+            resource_container_id=self.selection.resources.serial,
+            output_container_id=self.selection.output.serial,
+        )
+
     def _reconnector(self) -> Reconnector | None:
         """Prepare to resume this run after a drop, when the user opted in."""
         if self._window.get_resume() is not True:
@@ -320,17 +348,10 @@ class UltimateUOTrainer:
         try:
             if not self.selection.validate_start(choice):
                 return
-            stat_limits = self._read_stat_limits()
-            if stat_limits is None:
+            walks = supports_walk_radius(choice)
+            options = self._read_limits(walks=walks)
+            if options is None:
                 return
-            walk_radius = health_limit = None
-            if supports_walk_radius(choice):
-                walk_radius = self._read_walk_radius()
-                if walk_radius is None:
-                    return
-                health_limit = self._read_health_limit()
-                if health_limit is None:
-                    return
             trainer = trainer_cls(self._window)
             if trainer.character_id != self.selection.character_id:
                 self.selection.sync_character(choice, current=trainer.character_id)
@@ -339,26 +360,29 @@ class UltimateUOTrainer:
                 )
                 return
             if not self._settings.save_stat_limits(
-                self.selection.character_id, stat_limits
+                self.selection.character_id, options.stat_limits
             ):
                 logger.warning(
                     "Could not save stat limits for %s", self.selection.character_id
                 )
-            trainer.set_stat_limits(stat_limits)
-            if walk_radius is not None:
-                trainer._walk_radius = walk_radius
+            if walks:
                 if not self._settings.save_walk_radius(
-                    self.selection.character_id, walk_radius
+                    self.selection.character_id, options.walk_radius
                 ):
                     logger.warning(
                         "Could not save walk radius for %s",
                         self.selection.character_id,
                     )
-            if health_limit is not None:
-                trainer._health_limit = health_limit
-                self._store_health_limit(self.selection.character_id, health_limit)
+                self._store_health_limit(
+                    self.selection.character_id, options.health_limit
+                )
             set_training(self._window, True)
-            self.selection.apply_to(trainer)
+            trainer.configure(
+                replace(
+                    self._with_containers(options),
+                    target_id=self.selection.target_id,
+                )
+            )
             self._queue = None
             reconnector = self._reconnector()
             self._thread = (
@@ -467,25 +491,18 @@ class UltimateUOTrainer:
             expected_char, steps, plan.continue_on_failure
         ):
             logger.warning("Could not save the queue for %s", expected_char)
-        stat_limits = self._read_stat_limits()
-        if stat_limits is None:
+        walks = any(supports_walk_radius(step.skill) for step in steps)
+        options = self._read_limits(walks=walks)
+        if options is None:
             return
-        walk_radius = health_limit = None
-        if any(supports_walk_radius(step.skill) for step in steps):
-            walk_radius = self._read_walk_radius()
-            if walk_radius is None:
-                return
-            health_limit = self._read_health_limit()
-            if health_limit is None:
-                return
-        if not self._settings.save_stat_limits(expected_char, stat_limits):
+        if not self._settings.save_stat_limits(expected_char, options.stat_limits):
             logger.warning("Could not save stat limits for %s", expected_char)
-        if walk_radius is not None and not self._settings.save_walk_radius(
-            expected_char, walk_radius
-        ):
-            logger.warning("Could not save walk radius for %s", expected_char)
-        if health_limit is not None:
-            self._store_health_limit(expected_char, health_limit)
+        if walks:
+            if not self._settings.save_walk_radius(
+                expected_char, options.walk_radius
+            ):
+                logger.warning("Could not save walk radius for %s", expected_char)
+            self._store_health_limit(expected_char, options.health_limit)
         if not self.selection.resolve_for_queue(steps):
             return
 
@@ -503,11 +520,7 @@ class UltimateUOTrainer:
             self._window,
             steps,
             expected_character_id=expected_char,
-            stat_limits=stat_limits,
-            walk_radius=walk_radius,
-            health_limit=health_limit,
-            resource_container_id=self.selection.resources.serial,
-            output_container_id=self.selection.output.serial,
+            options=self._with_containers(options),
             continue_on_failure=plan.continue_on_failure,
             on_step=_on_step,
             reconnector=self._reconnector(),

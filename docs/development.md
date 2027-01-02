@@ -9,7 +9,9 @@ Stealth runs `scripts/uuot.py`. The launcher starts `gui/controller.py`, which
 coordinates the window and the active trainer. `packages/registry.py` maps skill
 names to trainers and loads skill metadata. `gui/selection.py` handles in-game
 targeting and container choices, while `gui/controls.py` manages shared button
-states. `gui/settings.py` persists preferences in `.uuot_state.json`.
+states. The controller passes the user's choices to a trainer or queue as one
+`RunOptions` (`packages/base/options.py`); each trainer's `configure()` takes the
+options it uses. `gui/settings.py` persists preferences in `.uuot_state.json`.
 
 `gui/model.py` owns the Tk window, event bindings and resizing. Edit
 `gui/widgets.py` for panel layout, `gui/styles.py` for the palette and ttk theme,

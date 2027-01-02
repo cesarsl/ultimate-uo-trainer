@@ -29,6 +29,7 @@ class SkillQueueTests(TrainerTestCase):
 
     def test_queue_skips_met_steps_and_advances_on_target(self):
         """Skip satisfied steps and proceed after reaching a step target."""
+        from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
         window, _ = _make_mock_window()
@@ -47,24 +48,22 @@ class SkillQueueTests(TrainerTestCase):
 
             def __init__(self, _window):
                 self.character_id = "TestShard:99999"
-                self._stop_at = None
-                self._reset_controls = True
                 self._stop_reason = None
-                self.limits = None
+                self.options = None
 
-            def set_stat_limits(self, limits):
-                """Record configured stat limits."""
-                self.limits = limits
+            def configure(self, options):
+                """Record the configured options."""
+                self.options = options
 
             def run(self):
                 """Record the step and complete at its target."""
-                ran.append((self._stop_at, self.limits))
+                ran.append((self.options.stop_at, self.options.stat_limits))
                 self._stop_reason = "skill_target"
 
         queue = SkillQueue(
             window,
             [QueueStep("Hiding", 30.0), QueueStep("Stealth", 80.0)],
-            stat_limits={"int": 100},
+            options=RunOptions(stat_limits={"int": 100}),
         )
         with patch.dict(
             "packages.queue.SKILL_TRAINERS", {"Stealth": _FakeTrainer}
@@ -88,8 +87,10 @@ class SkillQueueTests(TrainerTestCase):
 
             def __init__(self, _window):
                 self.character_id = "TestShard:99999"
-                self._stop_at = None
                 self._stop_reason = None
+
+            def configure(self, options):
+                """Accept the options."""
 
             def run(self):
                 """Stop due to low HP."""
@@ -194,6 +195,7 @@ class SkillQueueTests(TrainerTestCase):
 
     def test_queue_propagates_containers_and_walk_radius_only(self):
         """Apply containers and radius to matching skills, never custom target."""
+        from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
         window, _ = _make_mock_window()
@@ -201,53 +203,30 @@ class SkillQueueTests(TrainerTestCase):
         self.stealth_mock.GetSkillCap.return_value = 100.0
         seen = []
 
-        class _FakeStep:
-            """Capture applied queue options."""
-
-            def __init__(self, _window):
-                self.character_id = "TestShard:99999"
-                self._stop_at = None
-                self._reset_controls = True
-                self._walk_radius = 20
-                self._resource_container_id = 0
-                self._output_container_id = 0
-                self._custom_target_id = 0
-                self._stop_reason = None
-                self._stop_detail = ""
-
-            def run(self):
-                """Record options and complete at cap."""
-                seen.append((
-                    self._walk_radius,
-                    self._resource_container_id,
-                    self._output_container_id,
-                    self._custom_target_id,
-                ))
-                self._stop_reason = "skill_cap"
+        def _record(trainer):
+            """Record options and complete at cap."""
+            seen.append((
+                getattr(trainer, "_walk_radius", None),
+                getattr(trainer, "_resource_container_id", None),
+                trainer._output_container_id,
+                trainer._custom_target_id,
+            ))
+            trainer._stop_reason = "skill_cap"
 
         queue = SkillQueue(
             window,
             [QueueStep("Carpentry", 50.0), QueueStep("Lumberjacking", 50.0)],
             expected_character_id="TestShard:99999",
-            walk_radius=8,
-            resource_container_id=0x111,
-            output_container_id=0x222,
+            options=RunOptions(
+                target_id=0x333,
+                walk_radius=8,
+                resource_container_id=0x111,
+                output_container_id=0x222,
+            ),
         )
-        with patch.dict(
-                    "packages.queue.SKILL_TRAINERS",
-                    {"Carpentry": _FakeStep, "Lumberjacking": _FakeStep},
-                ), \
-                patch(
-                    "packages.queue.supports_containers",
-                    side_effect=lambda s: s == "Carpentry",
-                ), \
-                patch("packages.queue.supports_output_container", return_value=True), \
-                patch(
-                    "packages.queue.supports_walk_radius",
-                    side_effect=lambda s: s == "Lumberjacking",
-                ):
+        with patch("packages.base.trainer.BaseSkillTrainer.run", _record):
             self.assertEqual(queue.run(), "completed")
-        self.assertEqual(seen, [(20, 0x111, 0x222, 0), (8, 0, 0x222, 0)])
+        self.assertEqual(seen, [(None, 0x111, 0x222, 0), (8, None, 0x222, 0)])
 
     def test_minutes_to_cap_uses_stop_at_goal(self):
         """ETA targets _stop_at when queued below the character cap."""
@@ -422,6 +401,9 @@ class SkillQueueTests(TrainerTestCase):
 
             def __init__(self, _window):
                 self.character_id = "TestShard:99999"
+
+            def configure(self, options):
+                """Accept the options."""
 
             def run(self):
                 """Record the attempt and stop."""
