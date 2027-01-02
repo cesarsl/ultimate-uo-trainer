@@ -53,6 +53,7 @@ class UltimateUOTrainer:
         self._window.Element("status_bar").Update("Ready")
         self._thread = None
         self._run = None
+        self._start_skill = CHOOSE_SKILL
         self._active_skill = CHOOSE_SKILL
         self._sell_window = None
         self._tidy_window = None
@@ -394,6 +395,7 @@ class UltimateUOTrainer:
     ) -> None:
         """Lock the window and run on a worker, which unlocks it at the end."""
         self._run = run
+        self._start_skill = skill
         self._active_skill = skill
         set_training(self._window, True)
         self._thread = threading.Thread(
@@ -430,6 +432,8 @@ class UltimateUOTrainer:
                 False,
                 can_start=self._active_skill in SKILL_TRAINERS,
             )
+            if self._active_skill != self._start_skill:
+                self.selection.sync_controls(self._active_skill, locked=False)
             if run.stop_reason not in USER_STOP_REASONS:
                 self._window.Element("alert").Update(run.alert())
             if on_end is not None:
@@ -588,6 +592,9 @@ class UltimateUOTrainer:
         self._update_requirements(skill, current)
         self._window.Element("skill_flag").Update(
             filename=self._skills_info[skill.casefold()].get("flag")
+        )
+        self.selection.sync_controls(
+            skill, locked=True, reset_target=skill != self._start_skill
         )
 
     def _on_close(self) -> None:

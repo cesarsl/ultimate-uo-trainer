@@ -536,6 +536,8 @@ class SkillQueueTests(TrainerTestCase):
             window, _ = _make_mock_window()
             window.get_skill_choice.return_value = "Hiding"
             window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
+            window.get_walk_radius.return_value = "20"
+            window.get_health_limit.return_value = "40"
             window.prompt_queue_steps.return_value = QueuePlan(
                 [QueueStep("Stealth", None)], False
             )
@@ -551,4 +553,89 @@ class SkillQueueTests(TrainerTestCase):
             self.assertEqual(
                 settings.queue("TestShard:99999", {"Stealth"}),
                 ([("Stealth", None)], False),
+            )
+
+    def test_queue_switching_skill_clears_picked_target_and_reconciles_controls(self):
+        """A → queue B → Start B must not forward A's target or leave A's controls."""
+        from gui.controller import UltimateUOTrainer
+        from gui.settings import Settings
+        from packages.queue import QueuePlan, QueueStep
+
+        with tempfile.TemporaryDirectory() as folder:
+            window, elements = _make_mock_window()
+            selected = ["Anatomy"]
+            window.get_skill_choice.side_effect = lambda: selected[0]
+            window.get_stat_limits.return_value = {"str": "0", "dex": "0", "int": "0"}
+            window.get_walk_radius.return_value = "20"
+            window.get_health_limit.return_value = "40"
+
+            def update_combo(value=None, **_kwargs):
+                """Mirror skill_combo updates back into get_skill_choice."""
+                if value is not None:
+                    selected[0] = value
+
+            elements["skill_combo"].Update.side_effect = update_combo
+            app = UltimateUOTrainer(
+                window=window, settings=Settings(Path(folder) / "state.json")
+            )
+            app._on_skill_selected("Anatomy")
+            app.selection.target_id = 0xCAFE
+
+            window.prompt_queue_steps.return_value = QueuePlan(
+                [QueueStep("Arms Lore", 60.0)], False
+            )
+
+            def run_queue(queue):
+                """Advance the queue to step B, then stop."""
+                queue._on_step("Arms Lore", 50.0, 1, 0)
+                queue.stop_reason = "completed"
+
+            with patch("gui.controller.SkillQueue.run", run_queue):
+                app._on_queue()
+                app._thread.join(timeout=5)
+
+            self.assertEqual(selected[0], "Arms Lore")
+            self.assertEqual(app.selection.target_id, 0)
+            elements["pick_target"].Update.assert_any_call(
+                visible=True, disabled=True, text="Pick Target"
+            )
+            elements["pick_target"].Update.assert_called_with(
+                visible=True, disabled=False
+            )
+
+            captured = {}
+
+            def run_single(single):
+                """Record the single-skill run's options without training."""
+                captured["options"] = single._options
+                single.stop_reason = "manual"
+
+            with patch("gui.controller.SkillQueue.run", run_single):
+                app._on_start()
+                app._thread.join(timeout=5)
+
+            self.assertEqual(captured["options"].target_id, 0)
+
+            # Switching to a gathering skill also reconciles non-target controls.
+            window.prompt_queue_steps.return_value = QueuePlan(
+                [QueueStep("Mining", 60.0)], False
+            )
+
+            def run_mining(queue):
+                """Advance the queue to Mining, then stop."""
+                queue._on_step("Mining", 50.0, 1, 0)
+                queue.stop_reason = "completed"
+
+            with patch("gui.controller.SkillQueue.run", run_mining):
+                app._on_queue()
+                app._thread.join(timeout=5)
+
+            elements["pick_target"].Update.assert_called_with(
+                visible=False, disabled=True
+            )
+            elements["walk_radius"].Update.assert_called_with(
+                visible=True, disabled=False
+            )
+            elements["output_container"].Update.assert_called_with(
+                visible=True, disabled=False, text="Pick Output"
             )
