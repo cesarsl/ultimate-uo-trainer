@@ -1,4 +1,4 @@
-"""Sequential multi-skill training queue using standard trainer sessions."""
+"""Run one skill, or several in order, using standard trainer sessions."""
 
 from __future__ import annotations
 
@@ -118,6 +118,7 @@ class SkillQueue:
         self._reconnector = reconnector
         self._stop_event = threading.Event()
         self._active = None
+        self._trained = False  # The last attempt got as far as training.
         self._lock = threading.Lock()
         self.results: list[StepResult] = []
         self.stop_reason = None
@@ -156,6 +157,16 @@ class SkillQueue:
             text += f" — {self.stop_detail}"
         return text
 
+    def alert(self) -> str:
+        """Return the text that tells an absent user the run is over."""
+        return "Queue finished"
+
+    def _log(self, event: str, message: str, *args, **fields) -> None:
+        log_event(event, message, *args, **fields)
+
+    def _may_resume(self, result: StepResult) -> bool:
+        return self._reconnector is not None and result.reason == "disconnected"
+
     def _may_continue(self, reason: str) -> bool:
         return self._continue_on_failure and reason not in _FINAL_REASONS
 
@@ -177,16 +188,30 @@ class SkillQueue:
             return "character_changed", "character changed"
         return "", ""
 
-    def _apply_options(self, trainer, step: QueueStep) -> None:
+    def _step_options(self, step: QueueStep) -> RunOptions:
         # A picked target belongs to one skill, so queued steps never use it.
-        trainer.configure(
-            replace(self._options, stop_at=step.target, target_id=0)
-        )
-        trainer._reset_controls = False
+        return replace(self._options, stop_at=step.target, target_id=0)
+
+    def _check_goal(self, index: int, step: QueueStep, stats, goal: float):
+        """Return the step's result when there is nothing to train."""
+        if stats.cap <= 0:
+            detail = f"{step.skill} cap unavailable ({stats.cap:.1f})"
+            return StepResult(step, "failed", "skill_unavailable", detail)
+        if stats.real >= goal:
+            logger.info(
+                "Queue step %d/%d skipped: %s already at %.1f (goal %.1f)",
+                index,
+                len(self._steps),
+                step.skill,
+                stats.real,
+                goal,
+            )
+            return StepResult(step, "skipped")
+        return None
 
     def _record_failure(self, step: QueueStep, reason: str, detail: str) -> None:
         self.results.append(StepResult(step, "failed", reason, detail))
-        log_event(
+        self._log(
             "queue.step_failed",
             "Queue step failed: %s (%s)",
             step.skill,
@@ -203,24 +228,15 @@ class SkillQueue:
         A result without a status ended before any training. ``previous`` is
         the trainer that dropped when the step is being resumed.
         """
+        self._trained = False
         reason, detail = self._check_character()
         if reason:
             return StepResult(step, "", reason, detail), previous
         stats = character.skill_stats(step.skill)
-        if stats.cap <= 0:
-            detail = f"{step.skill} cap unavailable ({stats.cap:.1f})"
-            return StepResult(step, "failed", "skill_unavailable", detail), previous
         goal = stats.cap if step.target is None else min(stats.cap, step.target)
-        if stats.real >= goal:
-            logger.info(
-                "Queue step %d/%d skipped: %s already at %.1f (goal %.1f)",
-                index,
-                len(self._steps),
-                step.skill,
-                stats.real,
-                goal,
-            )
-            return StepResult(step, "skipped"), previous
+        result = self._check_goal(index, step, stats, goal)
+        if result is not None:
+            return result, previous
         trainer = SKILL_TRAINERS[step.skill](self._window)
         current = getattr(trainer, "character_id", "")
         if not current:
@@ -229,14 +245,14 @@ class SkillQueue:
         if self._expected_character_id and current != self._expected_character_id:
             result = StepResult(step, "", "character_changed", "character changed")
             return result, previous
-        self._apply_options(trainer, step)
+        trainer.configure(self._step_options(step))
         if previous is not None:
             trainer.resume_from(previous)
         with self._lock:
             if self._stop_event.is_set():
                 return StepResult(step, "", self.stop_reason or "manual"), previous
             self._active = trainer
-        log_event(
+        self._log(
             "queue.step",
             "Queue step %d/%d: %s -> %.1f",
             index,
@@ -253,6 +269,7 @@ class SkillQueue:
             self._on_step(step.skill, stats.current, index, len(self.problems))
         try:
             inventory.forget_unconfirmed_moves()
+            self._trained = True
             trainer.run()
         finally:
             with self._lock:
@@ -276,8 +293,9 @@ class SkillQueue:
                 result, previous = self._attempt(index, step, previous)
             except ConnectionError:
                 result = StepResult(step, "", "disconnected", "client disconnected")
-            if result.reason != "disconnected" or self._reconnector is None:
+            if not self._may_resume(result):
                 break
+            self._trained = False
             reason, detail = self._reconnector.wait(
                 self._stop_event, step.skill, previous
             )
@@ -303,9 +321,12 @@ class SkillQueue:
             return "", ""
         return result.reason, result.detail
 
+    def _error_detail(self, exc: Exception) -> str:
+        return str(exc).strip() or type(exc).__name__
+
     def run(self) -> str:
         """Execute queued steps sequentially and return the final stop reason."""
-        log_event(
+        self._log(
             "queue.start",
             "Queue started with %d step(s)",
             len(self._steps),
@@ -332,13 +353,14 @@ class SkillQueue:
                 else:
                     final_reason, detail = "completed", ""
         except Exception as exc:  # noqa: BLE001
-            logger.exception("Skill queue failed.")
+            logger.exception("Training run failed.")
+            self._trained = False
             final_reason = "error"
-            detail = str(exc).strip() or type(exc).__name__
+            detail = self._error_detail(exc)
         finally:
             self.stop_reason = final_reason
             self.stop_detail = detail
-            log_event(
+            self._log(
                 "queue.end",
                 "Queue finished (%s): %d/%d completed",
                 final_reason,
@@ -360,3 +382,59 @@ class SkillQueue:
                 total=len(self._steps),
             )
         return final_reason
+
+
+class SingleSkill(SkillQueue):
+    """Run the selected skill as a queue of one step.
+
+    The trainer's own status, log records and picked target are kept, so this
+    only reports an end that no trainer could explain.
+    """
+
+    def __init__(self, window, skill: str, **options) -> None:
+        super().__init__(window, [QueueStep(skill)], **options)
+        self._skill = skill
+        self._started = False
+
+    def summary(self) -> str:
+        """Explain the end, or return nothing to keep the trainer's status."""
+        if self._trained:
+            return ""
+        if self.stop_reason in USER_STOP_REASONS:
+            return f"{self._skill}: {self.stop_detail or 'stopped'}"
+        if not self._started:
+            return f"Could not start {self._skill} ({self.stop_detail})."
+        if self.stop_reason == "error":
+            return f"{self._skill}: could not resume ({self.stop_detail})"
+        return f"{self._skill}: stopped after a disconnect; {self.stop_detail}"
+
+    def alert(self) -> str:
+        """Say whether the skill reached its goal."""
+        outcome = "finished" if self.stop_reason == "completed" else "stopped"
+        return f"{self._skill} {outcome}"
+
+    def _log(self, event: str, message: str, *args, **fields) -> None:
+        """Leave out queue records; the session's own cover a single skill."""
+
+    def _step_options(self, step: QueueStep) -> RunOptions:
+        return self._options
+
+    def _check_goal(self, index: int, step: QueueStep, stats, goal: float):
+        """Let the trainer itself report a skill that is already at its cap."""
+
+    def _may_resume(self, result: StepResult) -> bool:
+        # Nothing is left to do after the goal, or to resume before a start.
+        return (
+            super()._may_resume(result)
+            and self._started
+            and result.status != "completed"
+        )
+
+    def _attempt(self, index: int, step: QueueStep, previous) -> tuple:
+        try:
+            return super()._attempt(index, step, previous)
+        finally:
+            self._started = self._started or self._trained
+
+    def _error_detail(self, exc: Exception) -> str:
+        return type(exc).__name__

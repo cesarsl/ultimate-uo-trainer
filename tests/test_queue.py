@@ -150,7 +150,7 @@ class SkillQueueTests(TrainerTestCase):
             def perform_skill(self):
                 """Advance mocked skill to target."""
                 self.test_mock.return_value = 30.0
-                calls.append(self._reset_controls)
+                calls.append(self)
 
         _CappingHiding.test_mock = self.stealth_mock.GetSkillValue
         queue = SkillQueue(
@@ -162,7 +162,7 @@ class SkillQueueTests(TrainerTestCase):
                 patch.object(_CappingHiding, "_wait_cooldown", return_value=True):
             reason = queue.run()
         self.assertEqual(reason, "completed")
-        self.assertEqual(calls, [False])
+        self.assertEqual(len(calls), 1)
         for call in elements["toggle"].Update.call_args_list:
             self.assertNotEqual(call.kwargs.get("running"), False)
 
@@ -290,7 +290,7 @@ class SkillQueueTests(TrainerTestCase):
         # Character changes while dialog is open -> queue never starts.
         with patch("gui.controller.character.identity", return_value="Other:1"):
             app._on_queue()
-        self.assertIsNone(app._queue)
+        self.assertIsNone(app._run)
         self.assertIn(
             "Character changed", elements["status_bar"].Update.call_args[0][0]
         )
@@ -299,7 +299,7 @@ class SkillQueueTests(TrainerTestCase):
         app.selection.character_id = "TestShard:99999"
         with patch("gui.controller.threading.Thread.start", side_effect=RuntimeError):
             app._on_queue()
-        self.assertIsNone(app._queue)
+        self.assertIsNone(app._run)
         self.assertIsNone(app._thread)
         elements["toggle"].Update.assert_called_with(running=False)
 
@@ -339,7 +339,7 @@ class SkillQueueTests(TrainerTestCase):
         # Unavailable saved container blocks queue start.
         self.stealth_mock.IsContainer.return_value = False
         app._on_queue()
-        self.assertIsNone(app._queue)
+        self.assertIsNone(app._run)
         self.assertIn("unavailable", elements["status_bar"].Update.call_args[0][0])
 
         # Valid saved containers are resolved and passed to SkillQueue.

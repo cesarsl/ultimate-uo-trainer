@@ -263,13 +263,23 @@ class ResumeRunTests(TrainerTestCase):
         self.stealth_mock.GetSkillValue.return_value = 10.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
 
-    def _session(self, reasons, **options):
+    def _single(self, reasons, goal_reached=False, **options):
+        """Build a single-skill run that uses scripted trainers."""
         from packages.base.options import RunOptions
-        from packages.resume import ResumingSession
+        from packages.queue import SingleSkill
 
-        trainer = _scripted(reasons, self.made, **options)(self.window)
-        trainer.configure(RunOptions(stat_limits={"str": 50}, target_id=0x123))
-        return ResumingSession(self.window, trainer, self.reconnector)
+        trainer = _scripted(reasons, self.made, goal_reached)
+        patcher = patch.dict("packages.queue.SKILL_TRAINERS", {"Hiding": trainer})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        options.setdefault("reconnector", self.reconnector)
+        return SingleSkill(
+            self.window,
+            "Hiding",
+            expected_character_id=CHARACTER,
+            options=RunOptions(stat_limits={"str": 50}, target_id=0x123),
+            **options,
+        )
 
     def _queue(self, reasons, skills=("Hiding",), goal_reached=False, **options):
         from packages.base.options import RunOptions
@@ -290,60 +300,103 @@ class ResumeRunTests(TrainerTestCase):
             return queue, queue.run()
 
     def test_single_skill_restarts_with_the_same_options(self):
-        """Use a fresh trainer and unlock the controls only once."""
-        self._session(["disconnected", "skill_cap"]).run()
+        """Use a fresh trainer with the picked target and no queue records."""
+        run = self._single(["disconnected", "skill_cap"])
+        with patch("packages.queue.log_event") as log:
+            run.run()
+        log.assert_not_called()
         self.assertEqual(len(self.made), 2)
-        self.assertEqual(self.made[1]._stat_limits, {"str": 50})
-        self.assertEqual(self.made[1]._custom_target_id, 0x123)
-        self.assertFalse(self.made[1]._reset_controls)
-        self.elements["toggle"].Update.assert_called_once_with(running=False)
-        self.elements["alert"].Update.assert_called_once_with("Hiding finished")
+        for trainer in self.made:
+            self.assertEqual(trainer._stat_limits, {"str": 50})
+            self.assertEqual(trainer._custom_target_id, 0x123)
+        self.assertEqual((run.summary(), run.alert()), ("", "Hiding finished"))
+
+    def test_single_skill_at_cap_still_runs(self):
+        """Let the trainer report the cap instead of skipping silently."""
+        self.stealth_mock.GetSkillValue.return_value = 100.0
+        run = self._single(["skill_cap"])
+        run.run()
+        self.assertEqual(len(self.made), 1)
+        self.assertEqual((run.summary(), run.alert()), ("", "Hiding finished"))
 
     def test_single_skill_refusal_explains_and_alerts(self):
         """Keep the reason on screen when the run cannot go on."""
         self.reconnector.wait.return_value = ("disconnected", "the target is gone")
-        self._session(["disconnected"]).run()
+        run = self._single(["disconnected"])
+        run.run()
         self.assertEqual(len(self.made), 1)
-        self.assertIn(
-            "the target is gone", self.elements["status_bar"].Update.call_args[0][0]
+        self.assertEqual(
+            run.summary(), "Hiding: stopped after a disconnect; the target is gone"
         )
-        self.elements["alert"].Update.assert_called_once_with("Hiding stopped")
+        self.assertEqual(run.alert(), "Hiding stopped")
 
     def test_single_skill_other_stops_are_final(self):
-        """Only a disconnect is resumed."""
-        for options in (
-            {"reasons": ["low_hp"]},
-            {"reasons": ["disconnected"], "goal_reached": True},
+        """Only an unfinished skill is resumed, and only when opted in."""
+        for reasons, options in (
+            (["low_hp"], {}),
+            (["disconnected"], {"goal_reached": True}),
+            (["disconnected"], {"reconnector": None}),
         ):
-            with self.subTest(**options):
-                self._session(**options).run()
+            with self.subTest(reasons=reasons, **options):
+                run = self._single(list(reasons), **options)
+                self.assertEqual(run.run(), reasons[0])
                 self.reconnector.wait.assert_not_called()
+                self.assertEqual(
+                    (run.summary(), run.alert()), ("", "Hiding stopped")
+                )
 
     def test_single_skill_stop_while_waiting(self):
-        """Stop during the wait ends the run without an alert."""
-        session = self._session(["disconnected"])
+        """Report the user's stop, not a disconnect."""
+        run = self._single(["disconnected"])
 
         def _stop(*_args):
-            session.terminate()
-            return "manual", ""
+            run.terminate()
+            return "manual", "stopped while waiting to reconnect"
 
         self.reconnector.wait.side_effect = _stop
-        session.run()
+        self.assertEqual(run.run(), "manual")
         self.assertEqual(len(self.made), 1)
-        self.elements["toggle"].Update.assert_called_once_with(running=False)
-        self.elements["alert"].Update.assert_not_called()
+        self.assertEqual(
+            run.summary(), "Hiding: stopped while waiting to reconnect"
+        )
 
     def test_single_skill_drop_while_restarting_waits_again(self):
         """Do not start a trainer built while offline."""
-        session = self._session(["disconnected", "skill_cap"])
+        run = self._single(["disconnected", "skill_cap"])
         with patch(
             "packages.base.trainer.character.identity",
-            side_effect=["", CHARACTER],
+            side_effect=[CHARACTER, CHARACTER, CHARACTER, "", CHARACTER, CHARACTER],
         ):
-            session.run()
+            run.run()
         self.assertEqual(self.reconnector.wait.call_count, 2)
         self.assertIsNone(self.made[1]._stop_reason)
         self.assertEqual(self.made[2]._stop_reason, "skill_cap")
+        self.assertEqual(self.made[2]._custom_target_id, 0x123)
+
+    def test_single_skill_never_starts_while_offline(self):
+        """Explain a drop before the first trainer without waiting for it."""
+        run = self._single([])
+        with patch("packages.queue.character.identity", return_value=""):
+            self.assertEqual(run.run(), "disconnected")
+        self.reconnector.wait.assert_not_called()
+        self.assertEqual(
+            run.summary(), "Could not start Hiding (client disconnected)."
+        )
+
+    def test_single_skill_errors_are_explained(self):
+        """Name a failure to build the first or the replacement trainer."""
+        for dropped, text in (
+            (False, "Could not start Hiding (ValueError)."),
+            (True, "Hiding: could not resume (ValueError)"),
+        ):
+            with self.subTest(dropped=dropped):
+                run = self._single(["disconnected"])
+                target = "resume_from" if dropped else "configure"
+                with patch(
+                    f"packages.hiding.Hiding.{target}", side_effect=ValueError("bad")
+                ), self.assertLogs("stealth_scripts.uuot", "ERROR"):
+                    self.assertEqual(run.run(), "error")
+                self.assertEqual(run.summary(), text)
 
     def test_queue_retries_the_dropped_step(self):
         """Resume the same step, then go on to the next one."""
@@ -355,7 +408,6 @@ class ResumeRunTests(TrainerTestCase):
         self.assertEqual(len(queue.results), 2)
         self.assertEqual(queue.problems, [])
         self.assertEqual(self.made[1]._stop_at, 50.0)
-        self.assertFalse(self.made[1]._reset_controls)
 
     def test_queue_ends_when_resuming_is_refused(self):
         """Record the failure with its reason, once."""
@@ -447,25 +499,61 @@ class ResumeOptionTests(TrainerTestCase):
             self.assertFalse(settings.resume("A"))
             self.assertFalse(settings.save_resume("", True))
 
-    def test_controller_uses_the_choice_on_start(self):
-        """Wrap the trainer only when the option is ticked."""
+    def _app(self, folder):
         from gui.controller import UltimateUOTrainer
         from gui.settings import Settings
-        from packages.resume import ResumingSession
 
+        window, elements = _make_mock_window()
+        window.get_skill_choice.return_value = "Hiding"
+        window.get_stat_limits.return_value = dict.fromkeys(
+            ("str", "dex", "int"), "0"
+        )
+        app = UltimateUOTrainer(
+            window=window, settings=Settings(Path(folder) / "settings.json")
+        )
+        return app, window, elements
+
+    def test_controller_uses_the_choice_on_start(self):
+        """Prepare to resume only when the option is ticked."""
         for enabled in (True, False):
             with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as folder:
-                window, _ = _make_mock_window()
-                window.get_skill_choice.return_value = "Hiding"
-                window.get_stat_limits.return_value = dict.fromkeys(
-                    ("str", "dex", "int"), "0"
-                )
+                app, window, _ = self._app(folder)
                 window.get_resume.return_value = enabled
-                app = UltimateUOTrainer(
-                    window=window, settings=Settings(Path(folder) / "settings.json")
-                )
                 app._save_resume()
                 self.assertEqual(app._settings.resume(CHARACTER), enabled)
                 with patch("threading.Thread.start"):
                     app._on_start()
-                self.assertEqual(isinstance(app._thread, ResumingSession), enabled)
+                self.assertEqual(app._run._reconnector is not None, enabled)
+
+    def test_controller_unlocks_and_alerts_once(self):
+        """Only the runner unlocks the window, whatever ended the skill."""
+        for reasons, alerts in (
+            (["skill_cap"], ["Hiding finished"]),
+            (["disconnected", "skill_cap"], ["Hiding finished"]),
+            (["low_hp"], ["Hiding stopped"]),
+            (["manual"], []),
+            (["window_closed"], []),
+        ):
+            with self.subTest(reasons=reasons), tempfile.TemporaryDirectory() as folder:
+                app, _, elements = self._app(folder)
+                toggle = elements["toggle"].Update
+                toggle.reset_mock()
+                trainer = _scripted(list(reasons), [])
+                with patch.dict(
+                    "packages.queue.SKILL_TRAINERS", {"Hiding": trainer}
+                ), patch.object(app, "_reconnector") as reconnector:
+                    reconnector.return_value.wait.return_value = ("", "")
+                    app._on_start()
+                    app._thread.join(timeout=5)
+                self.assertFalse(app._thread.is_alive())
+                self.assertEqual(
+                    [call.kwargs for call in toggle.call_args_list],
+                    [{"running": True}, {"running": False}],
+                )
+                self.assertEqual(
+                    [c.args[0] for c in elements["alert"].Update.call_args_list],
+                    alerts,
+                )
+                self.assertEqual(
+                    elements["status_bar"].Update.call_args.args[0], "ended"
+                )

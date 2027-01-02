@@ -115,7 +115,7 @@ class ClientTests(TrainerTestCase):
             ):
                 self.assertEqual(character.identity(), "")
 
-    def test_connection_loss_ends_session_and_resets_controls(self):
+    def test_connection_loss_ends_session(self):
         """Handle a lost connection both during polling and during an action."""
         from packages.anatomy import Anatomy
 
@@ -138,7 +138,6 @@ class ClientTests(TrainerTestCase):
                 self.assertTrue(trainer._stop_event.is_set())
                 message = elements["status_bar"].Update.call_args.args[0]
                 self.assertTrue(message.startswith("Disconnected ("))
-                elements["toggle"].Update.assert_called_with(running=False)
                 self.stealth_mock.TargetToObject.assert_not_called()
 
     def test_progress_uses_real_skill_and_handles_missing_cap(self):

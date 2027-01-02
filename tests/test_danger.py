@@ -333,8 +333,8 @@ class HealthLimitOptionTests(TrainerTestCase):
             app = uuot.UltimateUOTrainer(window, settings)
             started = []
             with patch(
-                "packages.gathering.Lumberjacking.start",
-                lambda trainer: started.append(trainer._health_limit),
+                "gui.controller.SingleSkill.run",
+                lambda run: started.append(run._options.health_limit),
             ):
                 for text in ("", "-5", "96", "half"):
                     window.get_health_limit.return_value = text
@@ -346,6 +346,7 @@ class HealthLimitOptionTests(TrainerTestCase):
                 self.assertEqual(started, [])
                 window.get_health_limit.return_value = "35"
                 app._on_start()
+                app._thread.join(timeout=5)
             self.assertEqual(started, [35])
             self.assertEqual(settings.health_limit(app.selection.character_id), 35)
 

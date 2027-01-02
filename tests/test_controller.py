@@ -255,17 +255,10 @@ class ControllerTests(TrainerTestCase):
             "Output container set: Wandering Healer (0xBEEF)"
         )
 
-        from packages.crafting import Carpentry
-
-        old_trainer = Carpentry(window)
-        old_trainer._pending_outputs = {0xA001: 5}
-        app._thread = old_trainer
-        with patch.object(Carpentry, "start") as start_trainer:
+        with patch("gui.controller.threading.Thread.start") as start_trainer:
             app._on_start()
-        self.assertEqual(app._thread._pending_outputs, {})
-        self.assertEqual(old_trainer._pending_outputs, {0xA001: 5})
-        self.assertEqual(app._thread._resource_container_id, 0xCAFE)
-        self.assertEqual(app._thread._output_container_id, 0xBEEF)
+        self.assertEqual(app._run._options.resource_container_id, 0xCAFE)
+        self.assertEqual(app._run._options.output_container_id, 0xBEEF)
         start_trainer.assert_called_once()
 
     def test_crafting_can_select_bank_box_from_bank_layer(self):
@@ -332,8 +325,6 @@ class ControllerTests(TrainerTestCase):
         """Reject closed banks and moved bags, then recover without reselecting."""
         import uuot
 
-        from packages.crafting import Carpentry
-
         window, elements = _make_mock_window()
         window.get_skill_choice.return_value = "Carpentry"
         app = uuot.UltimateUOTrainer(window, self.settings)
@@ -343,7 +334,7 @@ class ControllerTests(TrainerTestCase):
         app.selection.worker.join(timeout=1)
         self.stealth_mock.ObjAtLayer.return_value = 0
         app = uuot.UltimateUOTrainer(window, self.settings)
-        with patch.object(Carpentry, "start") as start:
+        with patch("gui.controller.threading.Thread.start") as start:
             app._on_start()
             start.assert_not_called()
             self.assertIn(
@@ -356,8 +347,8 @@ class ControllerTests(TrainerTestCase):
                 self.assertEqual(app.selection.output.serial, 0)
             app._on_start()
             start.assert_called_once()
-            self.assertEqual(app._thread._resource_container_id, 0xBEEF)
-            self.assertEqual(app._thread._output_container_id, 0xCAFE)
+            self.assertEqual(app._run._options.resource_container_id, 0xBEEF)
+            self.assertEqual(app._run._options.output_container_id, 0xCAFE)
 
     def test_pending_target_blocks_start_and_is_ignored_on_close(self):
         """A pending target blocks Start; a response after Close is ignored."""
@@ -412,8 +403,6 @@ class ControllerTests(TrainerTestCase):
         """Review the new character before starting without the previous target."""
         import uuot
 
-        from packages.anatomy import Anatomy
-
         window, elements = _make_mock_window()
         window.get_skill_choice.return_value = "Anatomy"
         app = uuot.UltimateUOTrainer(window, self.settings)
@@ -424,7 +413,7 @@ class ControllerTests(TrainerTestCase):
             "packages.client.character.CharName", return_value="Second"
         ), patch(
             "packages.client.character.GetSkillValue", return_value=34.5
-        ), patch.object(Anatomy, "start") as start:
+        ), patch("gui.controller.threading.Thread.start") as start:
             app._on_start()
             start.assert_not_called()
             self.assertEqual(app.selection.target_id, 0)
@@ -433,7 +422,7 @@ class ControllerTests(TrainerTestCase):
             elements["skill_session"].Update.assert_called_with("+0.0")
             app._on_start()
             start.assert_called_once()
-            self.assertEqual(app._thread._custom_target_id, 0)
+            self.assertEqual(app._run._options.target_id, 0)
 
     def test_switch_during_picker_rejects_late_response(self):
         """A response from another shard cannot lock a target."""
@@ -457,8 +446,6 @@ class ControllerTests(TrainerTestCase):
         """Review the new profile even when its saved output is valid."""
         import uuot
 
-        from packages.crafting import Carpentry
-
         window, _ = _make_mock_window()
         window.get_skill_choice.return_value = "Carpentry"
         self.settings.save_container("Other:99999", "output_container", 0xBEEF)
@@ -467,14 +454,14 @@ class ControllerTests(TrainerTestCase):
         app.selection.use_bank(app.selection.resources)
         with patch(
             "packages.client.character.ShardName", return_value="Other"
-        ), patch.object(Carpentry, "start") as start:
+        ), patch("gui.controller.threading.Thread.start") as start:
             app._on_start()
             start.assert_not_called()
             self.assertEqual(app.selection.resources.serial, 0)
             self.assertEqual(app.selection.output.serial, 0xBEEF)
             app._on_start()
             start.assert_called_once()
-            self.assertEqual(app._thread._output_container_id, 0xBEEF)
+            self.assertEqual(app._run._options.output_container_id, 0xBEEF)
 
     def test_picked_target_updates_button_and_can_be_cleared(self):
         """Show the locked target on the picker button and allow clearing it."""
