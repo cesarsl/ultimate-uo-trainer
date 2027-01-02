@@ -1,7 +1,7 @@
 """Regression checks for the offline ServUO bracket audit."""
 
 from scripts.audit_training_plans import _gaps, _rows, _spell_window
-from tests.trainer_support import TrainerTestCase, _make_mock_events
+from tests.trainer_support import EventCollector, TrainerTestCase
 
 
 class TrainingAuditTests(TrainerTestCase):
@@ -56,23 +56,24 @@ class TrainingAuditTests(TrainerTestCase):
     def test_effective_selection_does_not_advance_base_progress(self):
         """Use bonuses and penalties for actions, keeping rates and cap on base."""
         from packages.crafting import Carpentry
+        from packages.events import SkillProgress
         from packages.spellcasting import Magery
 
         client = self.stealth_mock
         client.GetSkillValue.return_value = 20
         client.GetSkillCurrentValue.return_value = 25
 
-        emit, elements = _make_mock_events()
-        trainer = Carpentry(emit)
+        collector = EventCollector()
+        trainer = Carpentry(collector)
         self.assertEqual(trainer._select_recipe().name, "Foot Stool")
         client.GetSkillCurrentValue.return_value = 19
         trainer._update_stats()
         self.assertEqual(trainer._select_recipe().name, "Barrel Staves")
-        elements["training_plan"].Update.assert_called_with(skill_value=19)
-        elements["skill_progress"].Update.assert_called_with(20)
+        progress = collector.of_type(SkillProgress)[-1]
+        self.assertEqual((progress.real, progress.effective), (20, 19))
         self.assertEqual(trainer._gain, 0)
         client.GetSkillCurrentValue.return_value = 100
-        mage = Magery(emit)
+        mage = Magery(collector)
         self.assertTrue(mage._can_continue())
         self.assertEqual(mage._select_spell().name, "Air Elemental")
 
@@ -85,7 +86,7 @@ class TrainingAuditTests(TrainerTestCase):
         client.GetSkillValue.return_value = 0
         client.GetSkillCurrentValue.return_value = 0
         client.GetExtInfo.return_value = {"Race": 1}
-        trainer = Mysticism(_make_mock_events()[0])
+        trainer = Mysticism(EventCollector())
         self.assertEqual(trainer._select_spell().name, "Sleep")
         self.assertEqual(trainer._current, 0)
         client.GetExtInfo.return_value = {"Race": 2}
@@ -99,9 +100,10 @@ class TrainingAuditTests(TrainerTestCase):
         """Do not consume supplies when Magery is too low for the pentagram."""
         from packages.crafting import Carpentry
 
-        trainer = Carpentry(_make_mock_events()[0])
+        collector = EventCollector()
+        trainer = Carpentry(collector)
         trainer._effective = 103.9
         self.stealth_mock.GetSkillCurrentValue.return_value = 74.9
         trainer.perform_skill()
-        self.assertIn("75.0 effective Magery", trainer._stop_detail)
+        self.assertIn("75.0 effective Magery", collector.last_status)
         self.stealth_mock.UseObject.assert_not_called()

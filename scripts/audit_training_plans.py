@@ -116,8 +116,6 @@ def _rows(catalog):
         plan = training_plan(skill)
         if not plan:
             continue
-        trainer = cls(emit=lambda event: None)
-        trainer._cap = plan[-1][0]
         manual_kind = getattr(cls, "_TRAINING_PLAN_KIND", None)
         start = round(training_plan_minimum(skill) * 10)
         for limit, name in plan:
@@ -137,14 +135,16 @@ def _rows(catalog):
                 low, high = _spell_window(skill, spells[skill, name])
             if manual_kind is None:
                 select = (
-                    trainer._select_recipe
+                    cls.select_recipe
                     if (skill, name) in recipes
-                    else trainer._select_spell
+                    else cls.select_spell
                 )
                 for value in range(start, end):
-                    trainer._effective = value / 10
-                    action = select()
-                    if (action.name, action.max_skill) != (name, limit):
+                    action = select(value / 10)
+                    if action is None or (action.name, action.max_skill) != (
+                        name,
+                        limit,
+                    ):
                         raise ValueError(f"Plan disagrees with {skill} at {value / 10}")
             # First representable tenth at or above each exact server bound.
             low, high = math.ceil(low * 10), math.ceil(high * 10)

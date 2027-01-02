@@ -3,7 +3,12 @@
 import ast
 import unittest
 
-from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_events
+from tests.trainer_support import (
+    ROOT_DIR,
+    EventCollector,
+    TrainerTestCase,
+    _make_mock_events,
+)
 
 
 class RunEventTests(TrainerTestCase):
@@ -29,12 +34,12 @@ class RunEventTests(TrainerTestCase):
 
         self.stealth_mock.GetSkillValue.return_value = 48.9
         self.stealth_mock.GetSkillCurrentValue.return_value = 53.9
-        seen = []
-        trainer = Hiding(seen.append)
+        collector = EventCollector()
+        trainer = Hiding(collector)
         trainer._update_stats()
 
         self.assertEqual(
-            [type(event) for event in seen],
+            [type(event) for event in collector.events],
             [
                 events.SkillProgress,
                 events.StatTotal,
@@ -43,12 +48,12 @@ class RunEventTests(TrainerTestCase):
                 events.Status,
             ],
         )
-        progress = seen[0]
+        progress = collector.events[0]
         self.assertEqual((progress.real, progress.effective), (48.9, 53.9))
         self.assertIsNone(progress.gain_per_hour)
         self.assertIsNone(progress.minutes_left)
-        self.assertEqual(seen[2].values, (100, 80, 45))
-        self.assertIsNot(seen[2].lock_states, trainer._stat_states)
+        self.assertEqual(collector.events[2].values, (100, 80, 45))
+        self.assertIsNot(collector.events[2].lock_states, trainer._stat_states)
 
     def test_window_shows_every_event(self):
         """Each event reaches its widgets as the text the user reads."""
