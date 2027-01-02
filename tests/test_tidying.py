@@ -722,3 +722,63 @@ class TidyWindowTests(TidyingCase):
             self.assertFalse(settings.save_tidy("", "tools", BAG))
             path.write_text(json.dumps({"tidy": {"A": {"tools": "x", "food": True}}}))
             self.assertEqual(settings.tidy("A"), {})
+
+    def test_failed_tidy_launch_unlocks_both_windows(self):
+        """A worker launch failure rolls back both main and Tidy windows."""
+        from gui.controller import UltimateUOTrainer
+        from gui.settings import Settings
+        from gui.tidy import TidyWindow
+
+        self.world.add(PICKAXE)
+        with tempfile.TemporaryDirectory() as folder:
+            window, elements = _make_mock_window()
+            window.get_skill_choice.return_value = "Hiding"
+            app = UltimateUOTrainer(
+                window=window, settings=Settings(Path(folder) / "state.json")
+            )
+            app._on_tidy()
+            start = window.open_tidy_window.call_args.args[2]
+
+            dialog = TidyWindow.__new__(TidyWindow)
+            dialog._start_run = start
+            dialog._items = self.listed()
+            dialog._unticked = set()
+            dialog._targets = {"tools": CHEST}
+            dialog._destinations = {CHEST: self.tidying.destination(CHEST)}
+            dialog._notes = {}
+            dialog._tidy = None
+            dialog.worker = None
+            dialog._status = MagicMock()
+            dialog._updates = MagicMock()
+            dialog._sync = MagicMock()
+
+            with patch(
+                "gui.controller.threading.Thread.start", side_effect=RuntimeError
+            ):
+                dialog._on_tidy()
+
+            self.assertIsNone(app._run)
+            self.assertIsNone(app._thread)
+            self.assertIsNone(dialog._tidy)
+            self.assertFalse(dialog.busy)
+            locks = [c.kwargs for c in elements["tidy"].Update.call_args_list]
+            self.assertEqual(locks[-2:], [{"disabled": True}, {"disabled": False}])
+            self.assertIn("Could not start", dialog._status.set.call_args.args[0])
+
+    def test_failed_scan_launch_clears_worker(self):
+        """A scan thread launch failure must not leave Tidy stuck busy."""
+        from gui.tidy import TidyWindow
+
+        dialog = TidyWindow.__new__(TidyWindow)
+        dialog._tidy = None
+        dialog.worker = None
+        dialog._status = MagicMock()
+        dialog._sync = MagicMock()
+
+        with patch("gui.tidy.threading.Thread.start", side_effect=RuntimeError):
+            dialog._start(lambda: None)
+
+        self.assertIsNone(dialog.worker)
+        self.assertFalse(dialog.busy)
+        self.assertEqual(dialog._sync.call_count, 2)
+        self.assertIn("Could not start", dialog._status.set.call_args.args[0])

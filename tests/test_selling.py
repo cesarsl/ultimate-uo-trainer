@@ -613,6 +613,60 @@ class SaleResumeTests(SellingCase):
                 if not resume:
                     self.assertEqual(events[0].message, "Selling Dagger…")
 
+    def test_failed_sale_launch_unlocks_both_windows(self):
+        """A worker launch failure rolls back both main and Sell windows."""
+        from gui.sell import SellWindow
+
+        self.world.add(DAGGER, PACK)
+        groups, vendor = self.scan(), self.selling.Vendor(VENDOR, "Lars", 2)
+        app, window, elements = make_app()
+        app._on_sell()
+        start = window.open_sell_window.call_args.args[1]
+
+        dialog = SellWindow.__new__(SellWindow)
+        dialog._container = 0
+        dialog._start_run = start
+        dialog._groups = {"k": groups[0]}
+        dialog._ticked = {"k"}
+        dialog._vendors = [vendor]
+        dialog._vendor = MagicMock()
+        dialog._vendor.current.return_value = 0
+        dialog._notes = {}
+        dialog._sale = None
+        dialog.worker = None
+        dialog._status = MagicMock()
+        dialog._updates = MagicMock()
+        dialog._sync = MagicMock()
+
+        with patch("gui.controller.threading.Thread.start", side_effect=RuntimeError):
+            dialog._on_sell()
+
+        self.assertIsNone(app._run)
+        self.assertIsNone(app._thread)
+        self.assertIsNone(dialog._sale)
+        self.assertFalse(dialog.busy)
+        locks = [c.kwargs for c in elements["sell"].Update.call_args_list]
+        self.assertEqual(locks[-2:], [{"disabled": True}, {"disabled": False}])
+        self.assertIn("Could not start", dialog._status.set.call_args.args[0])
+
+    def test_failed_scan_launch_clears_worker(self):
+        """A scan thread launch failure must not leave Sell stuck busy."""
+        from gui.sell import SellWindow
+
+        dialog = SellWindow.__new__(SellWindow)
+        dialog._sale = None
+        dialog.worker = None
+        dialog._status = MagicMock()
+        dialog._sync = MagicMock()
+
+        with patch("gui.sell.threading.Thread.start", side_effect=RuntimeError):
+            dialog._start(lambda: None)
+
+        self.assertIsNone(dialog.worker)
+        self.assertFalse(dialog.busy)
+        self.assertEqual(dialog._sync.call_count, 2)
+        self.assertIn("Could not start", dialog._status.set.call_args.args[0])
+
 
 class SellButtonTests(TrainerTestCase):
     """Check when the window may open and how it closes."""

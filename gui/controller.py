@@ -386,14 +386,14 @@ class UltimateUOTrainer:
                 ),
                 reconnector=self._reconnector(),
             )
-            self._start_run(run, choice)
+            self._start_run(run, choice, choice)
         except Exception as exc:  # noqa: BLE001
             self._start_failed(choice, choice, exc)
 
     def _start_run(
-        self, run: SkillQueue | Tidy | Sale, skill: str, on_end=None
-    ) -> None:
-        """Lock the window and run on a worker, which unlocks it at the end."""
+        self, run: SkillQueue | Tidy | Sale, skill: str, name: str, on_end=None
+    ) -> bool:
+        """Lock the window and run on a worker, rolling back if launch fails."""
         self._run = run
         self._start_skill = skill
         self._active_skill = skill
@@ -401,7 +401,12 @@ class UltimateUOTrainer:
         self._thread = threading.Thread(
             target=self._work, args=(run, on_end), daemon=True
         )
-        self._thread.start()
+        try:
+            self._thread.start()
+        except Exception as exc:  # noqa: BLE001
+            self._start_failed(name, skill, exc)
+            return False
+        return True
 
     def _start_failed(self, name: str, skill: str, exc: Exception) -> None:
         logger.exception("Could not start %s.", name)
@@ -462,7 +467,7 @@ class UltimateUOTrainer:
         output.resolve()
         self._sell_window = self._window.open_sell_window(
             output.serial,
-            partial(self._start_from_window, self.selection.character_id),
+            partial(self._start_from_window, self.selection.character_id, "sale"),
         )
 
     def _on_tidy(self) -> None:
@@ -479,24 +484,32 @@ class UltimateUOTrainer:
             return
         character_id = self.selection.character_id
         self._tidy_window = self._window.open_tidy_window(
-            character_id, self._settings, partial(self._start_from_window, character_id)
+            character_id,
+            self._settings,
+            partial(self._start_from_window, character_id, "tidying"),
         )
 
-    def _start_from_window(self, character_id: str, create, emit, on_end):
+    def _start_from_window(
+        self, character_id: str, name: str, create, emit, on_end
+    ):
         """Start a Sell or Tidy run that also reports to the window asking for it."""
 
         def _report(event) -> None:
             self._emit(event)
             emit(event)
 
-        resume = self._window.get_resume() is True
-        run = create(
-            character_id=character_id,
-            emit=_report,
-            reconnector=Reconnector(_report, character_id) if resume else None,
-        )
-        self._start_run(run, self._window.get_skill_choice(), on_end)
-        return run
+        choice = self._window.get_skill_choice()
+        try:
+            resume = self._window.get_resume() is True
+            run = create(
+                character_id=character_id,
+                emit=_report,
+                reconnector=Reconnector(_report, character_id) if resume else None,
+            )
+        except Exception as exc:  # noqa: BLE001
+            self._start_failed(name, choice, exc)
+            return None
+        return run if self._start_run(run, choice, name, on_end) else None
 
     def _saved_queue(self, character_id: str) -> QueuePlan:
         """Return this character's last queue, or an empty one."""
@@ -581,7 +594,7 @@ class UltimateUOTrainer:
             self._window.Element("status_bar").Update(
                 f"Queue started ({len(steps)} step(s))"
             )
-            self._start_run(queue, choice)
+            self._start_run(queue, choice, "queue")
         except Exception as exc:  # noqa: BLE001
             self._start_failed("queue", choice, exc)
 
