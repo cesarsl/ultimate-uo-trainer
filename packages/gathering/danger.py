@@ -17,6 +17,7 @@ from stealth import (
 from logger import logger
 from packages.client import character, movement
 from packages.client.targeting import mobile_ids
+from packages.events import Alert
 
 
 class DangerMixin:
@@ -60,7 +61,7 @@ class DangerMixin:
         else:
             reason, cause = "danger", self._threat
         logger.warning("Stopping %s: %s.", self._skill, cause)
-        self._window.Element("alert").Update(f"{self._skill}: {cause}")
+        self._emit(Alert(f"{self._skill}: {cause}"))
         self._show(f"{cause}; getting away")
         try:
             CancelTarget()

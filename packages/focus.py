@@ -7,8 +7,8 @@ from packages.client import character
 class Focus(BaseSkillTrainer):
     """Focus Passive Skill Monitor Thread"""
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Focus", wait_time=2.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Focus", wait_time=2.0)
 
     def perform_skill(self) -> None:
         """Report when Focus, which gains only while regenerating, is idle."""

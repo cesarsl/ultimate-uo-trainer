@@ -1,5 +1,7 @@
 """Shared control updates for training and in-game selection."""
 
+from packages.events import lock_state_name
+
 # Key, label, row and column in the instructions panel.
 SELECTION_BUTTONS = (
     ("pick_target", "Pick Target", 1, 0),
@@ -9,11 +11,6 @@ SELECTION_BUTTONS = (
     ("bank_output", "Use Bank", 2, 1),
 )
 SELECTION_KEYS = tuple(key for key, *_ in SELECTION_BUTTONS)
-
-
-def lock_state_name(state) -> str:
-    """Name a skill or stat lock state; unknown values show a dash."""
-    return {0: "Up", 1: "Down", 2: "Locked"}.get(state, "—")
 
 
 def stat_rows(values=None, initial=None, states=None):

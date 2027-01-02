@@ -99,7 +99,7 @@ def _gaps(start, end, low, high):
 
 def _rows(catalog):
     # Load the same registered trainers as the GUI, without a Stealth connection.
-    from tests.trainer_support import _make_mock_window, _shared_stealth
+    from tests.trainer_support import _shared_stealth
 
     _shared_stealth()
     from packages.registry import SKILL_TRAINERS, training_plan, training_plan_minimum
@@ -112,12 +112,11 @@ def _rows(catalog):
     }
     # TreasureMap.Decode, AOS level 4, GetMinSkillLevel() == 91.
     recipes["Cartography", "Decode Treasure Map"] = (91 - 10, 91 + 30)
-    window, _ = _make_mock_window()
     for skill, cls in SKILL_TRAINERS.items():
         plan = training_plan(skill)
         if not plan:
             continue
-        trainer = cls(window)
+        trainer = cls(emit=lambda event: None)
         trainer._cap = plan[-1][0]
         manual_kind = getattr(cls, "_TRAINING_PLAN_KIND", None)
         start = round(training_plan_minimum(skill) * 10)

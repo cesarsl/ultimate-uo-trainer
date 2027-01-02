@@ -15,8 +15,8 @@ class StealthSkill(BaseSkillTrainer):
         (502727, "You could not hope to move quietly wearing this much armor."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Stealth", wait_time=11.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Stealth", wait_time=11.0)
 
     def _can_continue(self) -> bool:
         if not super()._can_continue():

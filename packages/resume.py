@@ -17,6 +17,7 @@ from stealth import (
 
 from logger import log_event, logger
 from packages.client import character, inventory
+from packages.events import Emit, Status
 from packages.registry import supports_containers, supports_output_container
 
 WAIT_SECONDS = 600.0  # Offline time allowed for each drop.
@@ -43,13 +44,13 @@ class Reconnector:
 
     def __init__(
         self,
-        window,
+        emit: Emit,
         character_id: str,
         *,
         resource_container_id: int = 0,
         output_container_id: int = 0,
     ) -> None:
-        self._window = window
+        self._emit = emit
         self._character_id = character_id
         self._resources = resource_container_id
         self._output = output_container_id
@@ -142,7 +143,7 @@ class Reconnector:
         self._show(message)
 
     def _show(self, message: str) -> None:
-        self._window.Element("status_bar").Update(message)
+        self._emit(Status(message))
 
     def _open_backpack(self) -> None:
         """Ask the server for the backpack's contents, unknown after a login."""

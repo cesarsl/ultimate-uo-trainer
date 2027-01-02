@@ -80,8 +80,8 @@ class Lumberjacking(WalkingGatherer):
         0x12C3, 0x12C4, 0x12C5, 0x12C6, 0x12C7,
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Lumberjacking")
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Lumberjacking")
 
     def _find_spots(self):
         return (

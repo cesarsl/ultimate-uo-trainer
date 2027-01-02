@@ -34,8 +34,8 @@ class Provocation(InstrumentMixin, TargetedMobileTrainer):
         (1008085, "You play your music and your target becomes angered."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Provocation", wait_time=10.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Provocation", wait_time=10.5)
         self._blamed_seconds = set()
 
     def _refused_serial(self, serials: tuple, lines: tuple) -> int:

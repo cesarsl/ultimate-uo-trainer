@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class InscriptionTests(TrainerTestCase):
@@ -13,8 +13,8 @@ class InscriptionTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Inscription
 
-        window, self.elements = _make_mock_window()
-        self.trainer = Inscription(window)
+        emit, self.elements = _make_mock_events()
+        self.trainer = Inscription(emit)
         self.trainer._effective = 0
         self.trainer._stop_event.wait = MagicMock(return_value=False)
         self.trainer._resource_container_id = 0xCAFE

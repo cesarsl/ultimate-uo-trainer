@@ -6,5 +6,5 @@ from packages.base import BaseSkillTrainer
 class Hiding(BaseSkillTrainer):
     """Hiding Skill Trainer Thread"""
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Hiding", wait_time=11.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Hiding", wait_time=11.0)

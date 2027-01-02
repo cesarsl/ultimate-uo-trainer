@@ -4,14 +4,22 @@ import logging
 from math import ceil
 from time import monotonic
 
-from gui.controls import lock_state_name, stat_rows
 from logger import log_event
 from packages.client import character
+from packages.events import (
+    Alert,
+    SessionTime,
+    SkillLock,
+    SkillProgress,
+    StatProgress,
+    StatTotal,
+    lock_state_name,
+)
 
 _STAT_LABELS = {"str": "Strength", "dex": "Dexterity", "int": "Intelligence"}
 
 
-def _format_duration(seconds: float) -> str:
+def format_duration(seconds: float) -> str:
     """Format elapsed seconds as a compact human-readable duration."""
     total = max(0, int(seconds))
     hours, rem = divmod(total, 3600)
@@ -24,7 +32,7 @@ def _format_duration(seconds: float) -> str:
 
 
 class ProgressMixin:
-    """Track skill gain rate, ETA, stat targets and GUI progress widgets."""
+    """Track skill gain rate, ETA, stat targets and report them as events."""
 
     def set_stat_limits(self, limits: dict) -> None:
         """Set positive STR, DEX and INT targets for this session."""
@@ -50,7 +58,7 @@ class ProgressMixin:
 
     def _session_summary(self) -> str:
         elapsed = monotonic() - self._time_start
-        return f"{self._gain:+.1f} in {_format_duration(elapsed)}"
+        return f"{self._gain:+.1f} in {format_duration(elapsed)}"
 
     def _gain_rate(self, elapsed: float) -> float:
         return self._gain * 3600 / elapsed if elapsed >= 1 else 0.0
@@ -182,7 +190,7 @@ class ProgressMixin:
             return self._stop_with_status(
                 "skill_lock", f"{self._skill}: could not set the skill to Up"
             )
-        self._window.Element("skill_state").Update(lock_state_name(state))
+        self._emit(SkillLock(state))
         previous_name = lock_state_name(previous).lower()
         log_event(
             "session.skill_lock",
@@ -204,11 +212,11 @@ class ProgressMixin:
                 "session.stalled",
                 "%s: no skill gain for %s. Training continues.",
                 self._skill,
-                _format_duration(now - self._last_gain),
+                format_duration(now - self._last_gain),
                 level=logging.WARNING,
                 **self._session_fields(now),
             )
-            self._window.Element("alert").Update(f"{self._skill}: no skill gain")
+            self._emit(Alert(f"{self._skill}: no skill gain"))
         self._stalled = stalled
         if now - self._last_report >= self._PROGRESS_SECONDS:
             self._last_report = now
@@ -233,45 +241,30 @@ class ProgressMixin:
         self._cap = skill.cap
         self._gain = round(self._current - self._initial, 1)
         elapsed = now - self._time_start
-        self._window.Element("skill_current").Update(f"{skill.current:.1f}")
-        self._window.Element("skill_real").Update(f"{self._current:.1f}")
-        self._window.Element("skill_cap").Update(f"{self._cap:.1f}")
-        self._window.Element("training_plan").Update(skill_value=self._effective)
-        self._window.Element("skill_progress").Update(skill.progress)
-        self._window.Element("skill_state").Update(
-            lock_state_name(character.shown_skill_lock_state(self._skill))
+        self._emit(
+            SkillProgress(
+                real=self._current,
+                effective=self._effective,
+                cap=self._cap,
+                percent=skill.progress,
+                lock_state=character.shown_skill_lock_state(self._skill),
+                gain=self._gain,
+                gain_per_hour=self._recent_rate(),
+                minutes_left=self._minutes_to_cap(),
+            )
         )
-
-        self._window.Element("skill_session").Update(f"{self._gain:+.1f}")
-        recent = self._recent_rate()
-        self._window.Element("skill_gain_rate").Update(
-            "—" if recent is None else f"{recent:.1f}"
-        )
-        minutes = self._minutes_to_cap()
-        eta = "—"
-        if minutes is not None:
-            hours, mins = divmod(minutes, 60)
-            eta = f"{hours}h {mins:02d}m" if hours else f"{mins}m"
-        self._window.Element("skill_eta").Update(eta)
-        s_val, d_val, i_val = character.attributes()
-        self._window.Element("stat_total").Update(
-            f"{s_val + d_val + i_val} / {character.stat_cap()}"
-        )
-        if not self._apply_stat_limits({"str": s_val, "dex": d_val, "int": i_val}):
+        stats = character.attributes()
+        self._emit(StatTotal(sum(stats), character.stat_cap()))
+        if not self._apply_stat_limits(dict(zip(_STAT_LABELS, stats))):
             return
         for key in _STAT_LABELS:
             if key not in self._stat_limits:
                 self._stat_states[key] = character.stat_lock_state(key)
-        self._window.Element("char_stats").Update(
-            stat_rows((s_val, d_val, i_val), self._initial_stats, self._stat_states)
-        )
+        # A copy, because the listener may read it after the next poll.
+        self._emit(StatProgress(stats, self._initial_stats, dict(self._stat_states)))
         self._report_progress(now)
-        self._window.Element("session_clock").Update(
-            f"Running {_format_duration(elapsed)}"
-        )
-        hint = "Rate estimates available after 1 minute" if elapsed < 60 else ""
-        self._window.Element("rate_hint").Update(hint)
+        self._emit(SessionTime(elapsed))
         status = self._activity()
         if self._stalled:
-            status += f" - No skill gain for {_format_duration(now - self._last_gain)}"
+            status += f" - No skill gain for {format_duration(now - self._last_gain)}"
         self._set_running_status(status)

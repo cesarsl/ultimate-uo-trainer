@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class CartographyDecodingTests(TrainerTestCase):
@@ -27,7 +27,7 @@ class CartographyDecodingTests(TrainerTestCase):
         """Switch at 99.5 and stop at the decoding ceiling."""
         from packages.crafting import Cartography
 
-        trainer = Cartography(_make_mock_window()[0])
+        trainer = Cartography(_make_mock_events()[0])
         trainer._cap = 130
         for skill, name in (
             (99.4, "World Map"),
@@ -46,7 +46,7 @@ class CartographyDecodingTests(TrainerTestCase):
         from packages.crafting import Cartography
         from packages.crafting import trainer as module
 
-        trainer = Cartography(_make_mock_window()[0])
+        trainer = Cartography(_make_mock_events()[0])
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         trainer._can_act = MagicMock(return_value=True)

@@ -268,8 +268,8 @@ class ItemRotation(BulkUnravel):
     # Imbuing has its own menus and result timing, so keep its full wait.
     _EARLY_RESULT = False
 
-    def __init__(self, window) -> None:
-        super().__init__(window)
+    def __init__(self, emit) -> None:
+        super().__init__(emit)
         self._item_started = False
         self._item_baseline = 0
         self._next_item = 0

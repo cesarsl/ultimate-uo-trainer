@@ -17,6 +17,7 @@ from logger import log_event, logger
 from packages.base import BaseSkillTrainer
 from packages.base.options import RunOptions
 from packages.client import character, gumps, inventory, journal, poll_until
+from packages.events import CraftProgress
 from packages.servuo_data import CraftRecipe
 
 from . import materials
@@ -65,8 +66,8 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
     _EARLY_RESULT = True
     _RECIPES: tuple[CraftRecipe, ...] = ()
 
-    def __init__(self, window, skill_name: str, wait_time: float = 2.5) -> None:
-        super().__init__(window, skill_name=skill_name, wait_time=wait_time)
+    def __init__(self, emit, skill_name: str, wait_time: float = 2.5) -> None:
+        super().__init__(emit, skill_name=skill_name, wait_time=wait_time)
         self._recovering_mana = False
         self._next_meditation = 0.0
         self._tool_id = 0
@@ -112,7 +113,7 @@ class CraftingTrainer(ResourceRefill, OutputTracking, BaseSkillTrainer):
 
     def _show_craft_summary(self, now):
         summary = self._craft_stats.summary(now - self._time_start)
-        self._window.Element("craft_summary").Update(summary)
+        self._emit(CraftProgress(summary))
 
     def _session_fields(self, now: float) -> dict:
         return {**super()._session_fields(now), **self._craft_stats.fields()}
@@ -807,8 +808,8 @@ def make_crafting_trainer(
         _USE_SKILL_TO_OPEN = use_skill_to_open
         _CONVERT_LOGS_TO_BOARDS = convert_logs_to_boards
 
-        def __init__(self, window) -> None:
-            super().__init__(window, skill_name=skill_name, wait_time=wait_time)
+        def __init__(self, emit) -> None:
+            super().__init__(emit, skill_name=skill_name, wait_time=wait_time)
 
     _SkillCraftingTrainer.__name__ = skill_name.replace(" ", "").replace("/", "")
     _SkillCraftingTrainer.__doc__ = f"{skill_name} Skill Trainer Thread"

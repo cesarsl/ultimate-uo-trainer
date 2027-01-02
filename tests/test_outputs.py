@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class OutputTests(TrainerTestCase):
@@ -13,8 +13,8 @@ class OutputTests(TrainerTestCase):
         super().setUp()
         from packages.crafting import Tinkering
 
-        window, self.elements = _make_mock_window()
-        self.trainer = Tinkering(window)
+        emit, self.elements = _make_mock_events()
+        self.trainer = Tinkering(emit)
         self.trainer._effective = 54.9
         self.trainer._output_container_id = 0xCAFE
         self.trainer._stop_event.wait = MagicMock(return_value=False)
@@ -87,7 +87,7 @@ class OutputTests(TrainerTestCase):
         """Start with one existing garment and simulate a late second one."""
         from packages.crafting import Tailoring
 
-        trainer = Tailoring(_make_mock_window()[0])
+        trainer = Tailoring(_make_mock_events()[0])
         trainer._output_container_id = 0xCAFE
         trainer._stop_event.wait = MagicMock(return_value=False)
         types = trainer._RECIPES[index].output_types
@@ -391,7 +391,7 @@ class OutputTests(TrainerTestCase):
         from packages.client.inventory import Stack
         from packages.crafting import Cartography
 
-        trainer = Cartography(_make_mock_window()[0])
+        trainer = Cartography(_make_mock_events()[0])
         trainer._resource_container_id = 0xBEEF
         trainer._last_output_types = (0x14EC,)
         self.stealth_mock.GetQuantity.return_value = 20
@@ -422,7 +422,7 @@ class OutputTests(TrainerTestCase):
 
         from packages.crafting import Cartography
 
-        trainer = Cartography(_make_mock_window()[0])
+        trainer = Cartography(_make_mock_events()[0])
         trainer._output_container_id = 0xCAFE
         trainer._resource_container_id = 0xBEEF
         trainer._last_output_types = (0x14EC,)

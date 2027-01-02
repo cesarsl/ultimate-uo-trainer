@@ -2,7 +2,7 @@
 
 from unittest.mock import call, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class TargetingTests(TrainerTestCase):
@@ -12,7 +12,7 @@ class TargetingTests(TrainerTestCase):
         """A picked item takes precedence over automatic equipment selection."""
         from packages.poisoning import Poisoning
 
-        trainer = Poisoning(_make_mock_window()[0])
+        trainer = Poisoning(_make_mock_events()[0])
         trainer._custom_target_id = 0xCAFE
         with patch.object(trainer, "_find_target_item") as find:
             trainer.perform_skill()
@@ -26,7 +26,7 @@ class TargetingTests(TrainerTestCase):
         """Skip the player and the selected mobile when choosing the second."""
         from packages.provocation import Provocation
 
-        trainer = Provocation(_make_mock_window()[0])
+        trainer = Provocation(_make_mock_events()[0])
         trainer._custom_target_id = 0xCAFE
         self.stealth_mock.GetFindedList.return_value = [0x99999, 0xBEEF, 0xCAFE]
         trainer.perform_skill()
@@ -39,7 +39,7 @@ class TargetingTests(TrainerTestCase):
         """A single selected mobile cannot be provoked against itself."""
         from packages.provocation import Provocation
 
-        trainer = Provocation(_make_mock_window()[0])
+        trainer = Provocation(_make_mock_events()[0])
         trainer._custom_target_id = 0xCAFE
         self.stealth_mock.GetFindedList.return_value = [0xCAFE]
         trainer.perform_skill()
@@ -51,7 +51,7 @@ class TargetingTests(TrainerTestCase):
         from packages.poisoning import Poisoning
 
         self.stealth_mock.GetType.return_value = 0x0F52  # Dagger
-        trainer = Poisoning(_make_mock_window()[0])
+        trainer = Poisoning(_make_mock_events()[0])
         with patch("packages.base.trainer.WaitForTarget", return_value=False) as wait:
             trainer.perform_skill()
             wait.assert_called_once_with(2000)
@@ -61,7 +61,7 @@ class TargetingTests(TrainerTestCase):
         """Check the shard again after the first target was already sent."""
         from packages.provocation import Provocation
 
-        trainer = Provocation(_make_mock_window()[0])
+        trainer = Provocation(_make_mock_events()[0])
         trainer._custom_target_id = 0xCAFE
         with patch(
             "packages.base.trainer.WaitForTarget", return_value=True
@@ -85,7 +85,7 @@ class TargetingTests(TrainerTestCase):
         client.TargetToXYZ.reset_mock()
         for cls in (Veterinary, Mining, Lumberjacking):
             with self.subTest(skill=cls.__name__):
-                trainer = cls(_make_mock_window()[0])
+                trainer = cls(_make_mock_events()[0])
 
                 with patch("packages.gathering.tools.equipped", return_value=0x88888):
                     self._stop_at_cursor(trainer, trainer.perform_skill)
@@ -98,7 +98,7 @@ class TargetingTests(TrainerTestCase):
         """A stop during the health check also cancels the next combat action."""
         from packages.combat import Swordsmanship
 
-        trainer = Swordsmanship(_make_mock_window()[0])
+        trainer = Swordsmanship(_make_mock_events()[0])
         self.stealth_mock.HP.return_value = 50
         self.assertFalse(self._stop_at_cursor(trainer, trainer._poll_session))
         self.stealth_mock.TargetToObject.assert_not_called()

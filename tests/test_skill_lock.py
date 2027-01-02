@@ -2,7 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events, _make_mock_window
 
 
 class SkillLockTests(TrainerTestCase):
@@ -12,8 +12,8 @@ class SkillLockTests(TrainerTestCase):
         """Run one session that stops after its first training action."""
         from packages.anatomy import Anatomy
 
-        window, elements = _make_mock_window()
-        trainer = Anatomy(window)
+        emit, elements = _make_mock_events()
+        trainer = Anatomy(emit)
         self.stealth_mock.GetSkillLockState.side_effect = states
         if on_set:
             self.stealth_mock.SetSkillLockState.side_effect = lambda *_: on_set(
@@ -98,8 +98,8 @@ class SkillLockTests(TrainerTestCase):
         """Show Up once confirmed and keep a later user change."""
         from packages.anatomy import Anatomy
 
-        window, elements = _make_mock_window()
-        trainer = Anatomy(window)
+        emit, elements = _make_mock_events()
+        trainer = Anatomy(emit)
         shown = elements["skill_state"].Update
         self.stealth_mock.GetSkillLockState.side_effect = [2, 2, 0]
         self.assertTrue(trainer._poll_session())

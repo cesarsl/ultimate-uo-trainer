@@ -10,8 +10,8 @@ from packages.client.inventory import find_first
 class Musicianship(BaseSkillTrainer):
     """Musicianship Skill Trainer Thread"""
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Musicianship", wait_time=7.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Musicianship", wait_time=7.5)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

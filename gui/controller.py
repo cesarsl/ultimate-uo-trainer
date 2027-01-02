@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import threading
 from dataclasses import replace
+from functools import partial
 
 from gui.config.window import CHOOSE_SKILL, IMAGES, TEXTS
-from gui.controls import lock_state_name, set_training, stat_rows
+from gui.controls import set_training, stat_rows
 from gui.history_window import show_history_window
 from gui.model import TrainerWindow
+from gui.run_events import show_event
 from gui.selection import ClientSelection
 from gui.settings import (
     MAX_HEALTH_LIMIT,
@@ -21,6 +23,7 @@ from packages.base.options import RunOptions
 from packages.base.trainer import USER_STOP_REASONS
 from packages.client import character
 from packages.crafting import materials
+from packages.events import lock_state_name
 from packages.queue import QueuePlan, QueueStep, SingleSkill, SkillQueue
 from packages.registry import (
     SKILL_TRAINERS,
@@ -40,6 +43,7 @@ class UltimateUOTrainer:
         self._settings = settings if settings is not None else Settings()
         self._skills_info = load_skill_info()
         self._window = window if window is not None else TrainerWindow()
+        self._emit = partial(show_event, self._window)
         choices = [CHOOSE_SKILL] + [
             self._skills_info[key]["name"] for key in sorted(self._skills_info)
         ]
@@ -271,7 +275,7 @@ class UltimateUOTrainer:
         if self._window.get_resume() is not True:
             return None
         return Reconnector(
-            self._window,
+            self._emit,
             self.selection.character_id,
             resource_container_id=self.selection.resources.serial,
             output_container_id=self.selection.output.serial,
@@ -377,7 +381,7 @@ class UltimateUOTrainer:
                     self.selection.character_id, options.health_limit
                 )
             run = SingleSkill(
-                self._window,
+                self._emit,
                 choice,
                 expected_character_id=self.selection.character_id,
                 options=replace(
@@ -543,7 +547,7 @@ class UltimateUOTrainer:
 
         try:
             queue = SkillQueue(
-                self._window,
+                self._emit,
                 steps,
                 expected_character_id=expected_char,
                 options=self._with_containers(options),

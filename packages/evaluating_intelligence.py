@@ -12,5 +12,5 @@ class EvaluatingIntelligence(TargetedMobileTrainer):
         (500909, "That person could probably calculate the cost"),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Evaluating Intelligence", wait_time=1.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Evaluating Intelligence", wait_time=1.5)

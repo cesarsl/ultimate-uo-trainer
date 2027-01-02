@@ -24,8 +24,8 @@ class RemoveTrap(BaseSkillTrainer):
         (501283, "That is locked."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Remove Trap", wait_time=10.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Remove Trap", wait_time=10.5)
 
     def perform_skill(self) -> None:
         """Execute one skill-training action."""

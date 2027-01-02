@@ -131,8 +131,8 @@ class Mining(WalkingGatherer):
     )
     _STATIC_TILES = tiles((0x053B, 0x054F))
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Mining")
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Mining")
         self._spots = None
         self._forges = set()
         self._forge_cooldowns = {}

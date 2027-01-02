@@ -108,8 +108,8 @@ def is_unravel_supply(serial: int) -> bool:
 class BulkUnravel:
     """Fill a dedicated backpack bag with spent daggers and unravel it."""
 
-    def __init__(self, window) -> None:
-        super().__init__(window)
+    def __init__(self, emit) -> None:
+        super().__init__(emit)
         self._unravel_bag = 0
         self._unravel_misses = 0
         self._unravel_empty = 0

@@ -14,6 +14,7 @@ from stealth import (
 from logger import logger
 from packages.base.trainer import BaseSkillTrainer
 from packages.client import inventory, targeting
+from packages.events import Emit
 
 
 class TargetedMobileTrainer(BaseSkillTrainer):
@@ -24,13 +25,13 @@ class TargetedMobileTrainer(BaseSkillTrainer):
 
     def __init__(
         self,
-        window,
+        emit: Emit,
         skill_name: str,
         wait_time: float = 1.5,
         poll_interval: float = 0.5,
     ) -> None:
         super().__init__(
-            window,
+            emit,
             skill_name=skill_name,
             wait_time=wait_time,
             poll_interval=poll_interval,
@@ -98,13 +99,13 @@ class TargetedItemTrainer(BaseSkillTrainer):
 
     def __init__(
         self,
-        window,
+        emit: Emit,
         skill_name: str,
         wait_time: float = 1.5,
         poll_interval: float = 0.5,
     ) -> None:
         super().__init__(
-            window,
+            emit,
             skill_name=skill_name,
             wait_time=wait_time,
             poll_interval=poll_interval,

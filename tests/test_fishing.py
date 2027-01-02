@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 DEEP = (0x00A8, 103, 200, -5)
 SHALLOW = (0x1797, 101, 200, -5)
@@ -18,8 +18,8 @@ class FishingTests(TrainerTestCase):
         super().setUp()
         from packages.fishing import Fishing
 
-        self.window, self.elements = _make_mock_window()
-        self.trainer = Fishing(self.window)
+        self.emit, self.elements = _make_mock_events()
+        self.trainer = Fishing(self.emit)
         self.trainer._ensure_tool = lambda: self.trainer._tool_id
         self.trainer._tool_id = 0x88888
         self.trainer._RESULT_POLLS = 1

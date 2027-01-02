@@ -18,6 +18,7 @@ from logger import log_event, logger, training_session
 from packages.base.options import RunOptions
 from packages.base.progress import ProgressMixin
 from packages.client import character, inventory, journal
+from packages.events import Emit, Status
 
 # The user asked for these stops, so they need no alert.
 USER_STOP_REASONS = frozenset(("manual", "window_closed"))
@@ -48,7 +49,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
 
     def __init__(
         self,
-        window,
+        emit: Emit,
         skill_name: str,
         wait_time: float = 11.0,
         poll_interval: float = 0.5,
@@ -62,7 +63,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         self._poll_interval = poll_interval
         self._options = RunOptions(target_id=target_id)
         self._custom_target_id = target_id
-        self._window = window
+        self._emit = emit
         skill = character.skill_stats(self._skill)
         self._initial = skill.real
         self._current = self._initial
@@ -153,7 +154,7 @@ class BaseSkillTrainer(ProgressMixin, threading.Thread):
         return tuple(item for item in self._passed_over if not self._usable(item))
 
     def _set_status(self, message: str) -> None:
-        self._window.Element("status_bar").Update(message)
+        self._emit(Status(message))
 
     def _set_running_status(self, message: str) -> None:
         """Update the status bar only while the session has not stopped."""

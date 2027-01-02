@@ -38,8 +38,8 @@ class Stealing(TargetedMobileTrainer):
         (1048147, "Your backpack can't hold anything else."),
     )
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Stealing", wait_time=10.5)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Stealing", wait_time=10.5)
 
     def _refused_serial(self, serials: tuple, lines: tuple) -> int:
         item_id, victim_id = serials

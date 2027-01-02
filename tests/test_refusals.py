@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 FIRST, SECOND = 0x12345, 0x23456
 
@@ -17,7 +17,7 @@ class RefusalCase(TrainerTestCase):
         clock = patch("packages.base.trainer.monotonic", side_effect=lambda: self.now)
         clock.start()
         self.addCleanup(clock.stop)
-        self.window, self.elements = _make_mock_window()
+        self.emit, self.elements = _make_mock_events()
 
     def act(self, trainer, reply=""):
         """Run one training action, then deliver the server's reply."""
@@ -62,7 +62,7 @@ class SharedRefusalTests(RefusalCase):
     def _anatomy(self):
         from packages.anatomy import Anatomy
 
-        return Anatomy(self.window)
+        return Anatomy(self.emit)
 
     def test_unseen_target_is_passed_over_and_tried_again_later(self):
         """A target behind a wall never reaches the skill check."""
@@ -108,7 +108,7 @@ class SharedRefusalTests(RefusalCase):
         """Check again soon when no action was made."""
         from packages.healing import Healing
 
-        trainer = Healing(self.window)
+        trainer = Healing(self.emit)
         self.act(trainer)
         self.assert_skipped(trainer, "at full health")
         self.assertEqual(trainer._cooldown_seconds(), 2.0)
@@ -117,7 +117,7 @@ class SharedRefusalTests(RefusalCase):
         """Try backpack items after the held one is refused."""
         from packages.arms_lore import ArmsLore
 
-        trainer = ArmsLore(self.window)
+        trainer = ArmsLore(self.emit)
         self.act(trainer, "This is neither weapon nor armor.")
         self.assertEqual(self.targets(), [0x77777])
         self.act(trainer)
@@ -131,7 +131,7 @@ class SharedRefusalTests(RefusalCase):
         self.stealth_mock.FindType.return_value = 0
         self.stealth_mock.FindItem.return_value = 0
         self.stealth_mock.GetFindedList.return_value = [0x55555]
-        self.act(ArmsLore(self.window))
+        self.act(ArmsLore(self.emit))
         self.assertEqual(self.targets(), [0x55555])
 
 
@@ -144,7 +144,7 @@ class TrainerRefusalTests(RefusalCase):
 
         third = 0x34567
         self.stealth_mock.GetFindedList.return_value = [FIRST, SECOND, third]
-        trainer = Provocation(self.window)
+        trainer = Provocation(self.emit)
         reply = "You have no chance of provoking those creatures."
         self.act(trainer, reply)
         self.assertEqual(self.targets(), [FIRST, SECOND])
@@ -166,7 +166,7 @@ class TrainerRefusalTests(RefusalCase):
             "Morgan the provisioner cannot be harmed.",
         ):
             with self.subTest(refusal=refusal):
-                trainer = Provocation(self.window)
+                trainer = Provocation(self.emit)
                 trainer._custom_target_id = FIRST
                 self.act(trainer)
                 self.assertEqual(self.targets(), [FIRST, SECOND])
@@ -189,7 +189,7 @@ class TrainerRefusalTests(RefusalCase):
             ((accepted, failed), FIRST),
         ):
             with self.subTest(lines=lines):
-                trainer = Herding(self.window)
+                trainer = Herding(self.emit)
                 self.act(trainer)
                 with patch(
                     "packages.base.trainer.journal.lines_since", return_value=lines
@@ -205,7 +205,7 @@ class TrainerRefusalTests(RefusalCase):
 
         for cls in (Discordance, Peacemaking, Provocation):
             with self.subTest(skill=cls.__name__):
-                trainer = cls(self.window)
+                trainer = cls(self.emit)
                 self.act(trainer)
                 self.stealth_mock.UseObject.assert_called_once_with(0x88888)
                 self.act(trainer, "What instrument shall you play?")
@@ -217,7 +217,7 @@ class TrainerRefusalTests(RefusalCase):
         """ServUO refuses the skill while the result is open."""
         from packages.animal_lore import AnimalLore
 
-        trainer = AnimalLore(self.window)
+        trainer = AnimalLore(self.emit)
         self.stealth_mock.GetGumpsCount.return_value = 1
         self.stealth_mock.GetGumpSerial.side_effect = [0xA, 0xA, 0xB, 0xA].__getitem__
         self.act(trainer)
@@ -231,7 +231,7 @@ class TrainerRefusalTests(RefusalCase):
         from packages.veterinary import Veterinary
 
         self.stealth_mock.GetType.side_effect = {FIRST: 0x190, SECOND: 0xC8}.get
-        trainer = Veterinary(self.window)
+        trainer = Veterinary(self.emit)
         self.act(trainer)
         self.assertEqual(self.targets(), [SECOND])
         self.stealth_mock.GetMaxHP.return_value = 25
@@ -244,7 +244,7 @@ class TrainerRefusalTests(RefusalCase):
         from packages.veterinary import Veterinary
 
         self.stealth_mock.GetType.side_effect = {FIRST: 0xC8, SECOND: 0xC8}.get
-        trainer = Veterinary(self.window)
+        trainer = Veterinary(self.emit)
         self.act(trainer, "You cannot perform beneficial acts on your target.")
         self.assertEqual(self.targets(), [FIRST])
         self.act(trainer)
@@ -255,7 +255,7 @@ class TrainerRefusalTests(RefusalCase):
         from packages.healing import Healing
 
         self.stealth_mock.Poisoned.return_value = True
-        self.act(Healing(self.window))
+        self.act(Healing(self.emit))
         self.assertEqual(self.targets(), [0x99999])
 
     def test_lockpicking_and_remove_trap_change_boxes(self):
@@ -269,7 +269,7 @@ class TrainerRefusalTests(RefusalCase):
             (RemoveTrap, "That doesn't appear to be trapped."),
         ):
             with self.subTest(skill=cls.__name__):
-                trainer = cls(self.window)
+                trainer = cls(self.emit)
                 self.act(trainer, reply)
                 self.assertEqual(self.targets(), [0x88888])
                 self.act(trainer, reply)
@@ -288,14 +288,14 @@ class TrainerRefusalTests(RefusalCase):
         self.addCleanup(
             setattr, self.stealth_mock.MobileCanBeRenamed, "side_effect", None
         )
-        self.act(AnimalTaming(self.window))
+        self.act(AnimalTaming(self.emit))
         self.assertEqual(self.targets(), [SECOND])
 
     def test_snooping_ignores_npcs_except_pack_animals(self):
         """ServUO rejects ordinary NPC packs."""
         from packages.snooping import Snooping
 
-        trainer = Snooping(self.window)
+        trainer = Snooping(self.emit)
         self.act(trainer)
         self.stealth_mock.UseObject.assert_not_called()
         self.assert_skipped(trainer, "player or pack animal")
@@ -311,7 +311,7 @@ class TrainerRefusalTests(RefusalCase):
         self.stealth_mock.GetTooltipRec.side_effect = lambda serial: [
             {"Cliloc_ID": 1072789, "Params": [str(weights.get(serial, 1))]}
         ]
-        trainer = Stealing(self.window)
+        trainer = Stealing(self.emit)
         self.act(trainer)
         self.assert_skipped(trainer, "free both hands")
         self.stealth_mock.ObjAtLayer.return_value = 0
@@ -333,7 +333,7 @@ class TrainerRefusalTests(RefusalCase):
         self.stealth_mock.GetTooltipRec.side_effect = lambda _serial: [
             {"Cliloc_ID": 1072789, "Params": ["5"]}
         ]
-        trainer = Stealing(self.window)
+        trainer = Stealing(self.emit)
         self.act(trainer, "You cannot perform negative acts on your target.")
         victim = trainer._target_id
         self.assertEqual(len(self.targets()), 1)
@@ -352,10 +352,10 @@ class TrainerRefusalTests(RefusalCase):
         ]
         for skill, potion in ((50.0, FIRST), (75.0, SECOND)):
             self.stealth_mock.GetSkillCurrentValue.return_value = skill
-            self.act(Poisoning(self.window))
+            self.act(Poisoning(self.emit))
             self.assertEqual(self.targets(), [potion, 0x77777])
         clilocs[SECOND] = 1041322
-        trainer = Poisoning(self.window)
+        trainer = Poisoning(self.emit)
         self.act(trainer)
         self.assert_skipped(trainer, "no poison potion that can gain at 75.0")
 
@@ -397,7 +397,7 @@ class TrainerRefusalTests(RefusalCase):
             with self.subTest(skill=skill, found=found):
                 corpses[:] = found
                 self.stealth_mock.GetSkillCurrentValue.return_value = skill
-                self.act(ForensicEvaluation(self.window))
+                self.act(ForensicEvaluation(self.emit))
                 self.assertEqual(self.targets(), expected)
 
     def test_forensics_skips_excluded_corpses(self):
@@ -407,7 +407,7 @@ class TrainerRefusalTests(RefusalCase):
         corpse_a, corpse_b = 0x55555, 0x66666
         self._mock_ground_and_mobiles([corpse_a, corpse_b])
         self.stealth_mock.GetSkillCurrentValue.return_value = 40.0
-        trainer = ForensicEvaluation(self.window)
+        trainer = ForensicEvaluation(self.emit)
         trainer._pass_over(corpse_a, "cannot inspect", 60.0)
         self.act(trainer)
         self.assertEqual(self.targets(), [corpse_b])
@@ -425,7 +425,7 @@ class TrainerRefusalTests(RefusalCase):
         self.stealth_mock.MaxMana.return_value = 0
         self.stealth_mock.Stam.return_value = 0
         self.stealth_mock.MaxStam.return_value = 0
-        meditation, focus = Meditation(self.window), Focus(self.window)
+        meditation, focus = Meditation(self.emit), Focus(self.emit)
         self.act(meditation)
         self.assertFalse(meditation._skipped)
         self.act(focus)
@@ -434,7 +434,7 @@ class TrainerRefusalTests(RefusalCase):
         self.stealth_mock.Mana.return_value = 100
         self.stealth_mock.MaxMana.return_value = 100
         self.stealth_mock.MaxStam.return_value = 100
-        meditation, focus = Meditation(self.window), Focus(self.window)
+        meditation, focus = Meditation(self.emit), Focus(self.emit)
         self.act(meditation)
         self.assert_skipped(meditation, "spend mana")
         self.act(focus)
@@ -447,7 +447,7 @@ class TrainerRefusalTests(RefusalCase):
         """Show why Meditation cannot work without dropping the attempt."""
         from packages.meditation import Meditation
 
-        trainer = Meditation(self.window)
+        trainer = Meditation(self.emit)
         self.act(trainer, "Regenerative forces cannot penetrate your armor.")
         self.act(trainer)
         self.stealth_mock.UseSkill.assert_called_once_with("Meditation")
@@ -476,7 +476,7 @@ class TrainerRefusalTests(RefusalCase):
         ):
             with self.subTest(skill=cls.__name__, held=tooltips):
                 self.hold(*tooltips)
-                trainer = cls(self.window)
+                trainer = cls(self.emit)
                 self.act(trainer)
                 if attacks:
                     self.stealth_mock.Attack.assert_called_once_with(FIRST)
@@ -504,7 +504,7 @@ class TrainerRefusalTests(RefusalCase):
 
         self.stealth_mock.Hidden.return_value = True
         self.stealth_mock.GetSkillCurrentValue.return_value = 80.0
-        trainer = StealthSkill(self.window)
+        trainer = StealthSkill(self.emit)
         self.act(trainer)
         self.stealth_mock.UseSkill.assert_called_once_with("Stealth")
         self.assertIn("armor rating above 10", trainer._activity())
@@ -517,29 +517,29 @@ class TrainerRefusalTests(RefusalCase):
         from packages.spirit_speak import SpiritSpeak
         from packages.taste_identification import TasteIdentification
 
-        beg = Begging(self.window)
+        beg = Begging(self.emit)
         self.act(beg, "Perhaps just asking would work better.")
         self.act(beg)
         self.assertEqual(self.targets(), [SECOND])
 
-        eval_int = EvaluatingIntelligence(self.window)
+        eval_int = EvaluatingIntelligence(self.emit)
         self.act(eval_int, "He looks smart enough to remember the news.")
         self.act(eval_int)
         self.assertEqual(self.targets(), [SECOND])
 
-        herding = Herding(self.window)
+        herding = Herding(self.emit)
         self.act(herding, "That animal looks tame already.")
         self.assertEqual(self.targets(), [FIRST, 0x99999])
         self.act(herding)
         self.assertEqual(self.targets(), [SECOND, 0x99999])
 
-        taste = TasteIdentification(self.window)
+        taste = TasteIdentification(self.emit)
         self.act(taste, "That's not something you can taste.")
         self.assertEqual(self.targets(), [0x77777])
         self.act(taste)
         self.assertEqual(self.targets(), [0x55555])
 
-        spirit = SpiritSpeak(self.window)
+        spirit = SpiritSpeak(self.emit)
         self.act(spirit, "You lack the mana required to use this skill.")
         self.act(spirit)
         self.assertIn("lack the mana", spirit._activity())
@@ -559,7 +559,7 @@ class TrainerRefusalTests(RefusalCase):
         ):
             with self.subTest(skill=cls.__name__, held=tooltips):
                 self.hold(*tooltips)
-                trainer = cls(self.window)
+                trainer = cls(self.emit)
                 self.act(trainer)
                 if attacks:
                     self.stealth_mock.Attack.assert_called_once_with(FIRST)

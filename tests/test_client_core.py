@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class ClientCoreTests(TrainerTestCase):
@@ -111,8 +111,8 @@ class ClientCoreTests(TrainerTestCase):
         self.stealth_mock.GetBuffBarInfo.return_value = None
         self.assertFalse(character.meditating())
 
-        window, _ = _make_mock_window()
-        trainer = Spellweaving(window)
+        emit, _ = _make_mock_events()
+        trainer = Spellweaving(emit)
         self.stealth_mock.GetSkillCurrentValue.return_value = 5.0
         trainer._effective = 5.0
         self.assertFalse(trainer._waiting(trainer._select_spell()))
@@ -121,8 +121,8 @@ class ClientCoreTests(TrainerTestCase):
         """Once terminate() stops a trainer, _update_stats/_show_hint keep stop text."""
         from packages.hiding import Hiding
 
-        window, elements = _make_mock_window()
-        trainer = Hiding(window)
+        emit, elements = _make_mock_events()
+        trainer = Hiding(emit)
         trainer.terminate("manual")
         stop_call = elements["status_bar"].Update.call_args
         self.assertIn("Stopped", stop_call.args[0])
@@ -138,8 +138,8 @@ class ClientCoreTests(TrainerTestCase):
         class _NoTargetRefusal(BaseSkillTrainer):
             _REFUSALS = ((0, "cannot do that"),)
 
-        window, _ = _make_mock_window()
-        trainer = _NoTargetRefusal(window, "Hiding")
+        emit, _ = _make_mock_events()
+        trainer = _NoTargetRefusal(emit, "Hiding")
         trainer._begin_attempt()
         with patch(
             "packages.base.trainer.journal.lines_since",
@@ -153,8 +153,8 @@ class ClientCoreTests(TrainerTestCase):
         from packages.base import BaseSkillTrainer
 
         class _FlakyTrainer(BaseSkillTrainer):
-            def __init__(self, window):
-                super().__init__(window, "Hiding", wait_time=0.0)
+            def __init__(self, emit):
+                super().__init__(emit, "Hiding", wait_time=0.0)
                 self._step = 0
 
             def perform_skill(self):
@@ -165,8 +165,8 @@ class ClientCoreTests(TrainerTestCase):
                 elif self._step >= 4:
                     self._stop_event.set()
 
-        window, _ = _make_mock_window()
-        trainer = _FlakyTrainer(window)
+        emit, _ = _make_mock_events()
+        trainer = _FlakyTrainer(emit)
         with patch.object(trainer, "_wait_cooldown", return_value=True), \
                 patch("packages.base.trainer.logger.warning") as warn:
             trainer._run_session()
@@ -177,9 +177,9 @@ class ClientCoreTests(TrainerTestCase):
         """Non-skip hints like Stealth armor rating must not repeat after Hiding."""
         from packages.stealth_skill import StealthSkill
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillCurrentValue.return_value = 80.0
-        trainer = StealthSkill(window)
+        trainer = StealthSkill(emit)
         states = iter([True, False, True, False, True])
 
         def _hidden():
@@ -201,8 +201,8 @@ class ClientCoreTests(TrainerTestCase):
         """Auto-heal cooldown relies on monotonic time rather than wall clock."""
         from packages.base import BaseSkillTrainer
 
-        window, _ = _make_mock_window()
-        trainer = BaseSkillTrainer(window, "Hiding")
+        emit, _ = _make_mock_events()
+        trainer = BaseSkillTrainer(emit, "Hiding")
         with patch(
                     "packages.base.trainer.monotonic", side_effect=[100.0, 105.0, 111.0]
                 ), \

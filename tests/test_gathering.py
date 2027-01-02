@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events, _make_mock_window
 
 LOG, BOARD, OAK, FROSTWOOD = 0x1BDD, 0x1BD7, 0x07DA, 0x047F
 TREE = (0x0CCD, 101, 200, 0)
@@ -20,8 +20,8 @@ class LumberjackingTests(TrainerTestCase):
         super().setUp()
         from packages.gathering import Lumberjacking
 
-        self.window, self.elements = _make_mock_window()
-        self.trainer = Lumberjacking(self.window)
+        self.emit, self.elements = _make_mock_events()
+        self.trainer = Lumberjacking(self.emit)
         self.trainer._ensure_tool = lambda: self.trainer._tool_id
         self.trainer._tool_id = 0x88888
         self.trainer._RESULT_POLLS = 1
@@ -473,7 +473,7 @@ class LumberjackingTests(TrainerTestCase):
 
         for cls in (Mining, Fishing):
             with self.subTest(cls=cls.__name__):
-                self.assertTrue(cls(self.window)._equip_tool())
+                self.assertTrue(cls(self.emit)._equip_tool())
         self.stealth_mock.Equip.assert_not_called()
         self.stealth_mock.MoveItem.assert_not_called()
 
@@ -764,7 +764,7 @@ class GatherCountTests(TrainerTestCase):
         from packages.mining import Mining
 
         classes = {cls.__name__: cls for cls in (Lumberjacking, Mining, Fishing)}
-        trainer = classes[name](_make_mock_window()[0])
+        trainer = classes[name](_make_mock_events()[0])
         trainer._tool_id = 0x88888
         trainer._RESULT_POLLS = 1
         trainer._stop_event.wait = lambda _seconds: False

@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events, _make_mock_window
 
 
 class SkillQueueTests(TrainerTestCase):
@@ -32,7 +32,7 @@ class SkillQueueTests(TrainerTestCase):
         from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillValue.side_effect = lambda name: (
             35.0 if name == "Hiding" else 20.0
         )
@@ -46,7 +46,7 @@ class SkillQueueTests(TrainerTestCase):
         class _FakeTrainer:
             """Finish immediately with skill_target."""
 
-            def __init__(self, _window):
+            def __init__(self, _emit):
                 self.character_id = "TestShard:99999"
                 self._stop_reason = None
                 self.options = None
@@ -61,7 +61,7 @@ class SkillQueueTests(TrainerTestCase):
                 self._stop_reason = "skill_target"
 
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Hiding", 30.0), QueueStep("Stealth", 80.0)],
             options=RunOptions(stat_limits={"int": 100}),
         )
@@ -77,7 +77,7 @@ class SkillQueueTests(TrainerTestCase):
         """Abort remaining steps when a trainer stops early (e.g. low HP)."""
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillValue.return_value = 10.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
         ran = []
@@ -85,7 +85,7 @@ class SkillQueueTests(TrainerTestCase):
         class _FailingTrainer:
             """Stop with low_hp."""
 
-            def __init__(self, _window):
+            def __init__(self, _emit):
                 self.character_id = "TestShard:99999"
                 self._stop_reason = None
 
@@ -98,7 +98,7 @@ class SkillQueueTests(TrainerTestCase):
                 self._stop_reason = "low_hp"
 
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Magery", 50.0), QueueStep("Meditation", 50.0)],
         )
         with patch.dict(
@@ -114,10 +114,10 @@ class SkillQueueTests(TrainerTestCase):
         """_can_continue stops with skill_target when _stop_at is reached."""
         from packages.hiding import Hiding
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillValue.return_value = 30.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
-        trainer = Hiding(window)
+        trainer = Hiding(emit)
         trainer._stop_at = 30.0
         self.assertFalse(trainer._can_continue())
         self.assertEqual(trainer._stop_reason, "skill_target")
@@ -139,7 +139,7 @@ class SkillQueueTests(TrainerTestCase):
         from packages.hiding import Hiding
         from packages.queue import QueueStep, SkillQueue
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         self.stealth_mock.GetSkillValue.return_value = 20.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
         calls = []
@@ -154,7 +154,7 @@ class SkillQueueTests(TrainerTestCase):
 
         _CappingHiding.test_mock = self.stealth_mock.GetSkillValue
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Hiding", 30.0)],
             expected_character_id="TestShard:99999",
         )
@@ -170,12 +170,12 @@ class SkillQueueTests(TrainerTestCase):
         """Never mark unavailable or switched-character steps as completed."""
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         steps = [QueueStep("Hiding", 30.0), QueueStep("Stealth", 50.0)]
 
         # Disconnect -> stops disconnected, 0 completed
         self.stealth_mock.Connected.return_value = False
-        q1 = SkillQueue(window, steps, expected_character_id="TestShard:99999")
+        q1 = SkillQueue(emit, steps, expected_character_id="TestShard:99999")
         self.assertEqual(q1.run(), "disconnected")
         self.assertEqual(q1.completed, [])
 
@@ -183,13 +183,13 @@ class SkillQueueTests(TrainerTestCase):
         self.stealth_mock.Connected.return_value = True
         self.stealth_mock.GetSkillValue.return_value = 0.0
         self.stealth_mock.GetSkillCap.return_value = 0.0
-        q2 = SkillQueue(window, steps, expected_character_id="TestShard:99999")
+        q2 = SkillQueue(emit, steps, expected_character_id="TestShard:99999")
         self.assertEqual(q2.run(), "skill_unavailable")
         self.assertEqual(q2.completed, [])
 
         # Wrong character -> stops character_changed, 0 completed
         self.stealth_mock.GetSkillCap.return_value = 100.0
-        q3 = SkillQueue(window, steps, expected_character_id="OtherShard:1")
+        q3 = SkillQueue(emit, steps, expected_character_id="OtherShard:1")
         self.assertEqual(q3.run(), "character_changed")
         self.assertEqual(q3.completed, [])
 
@@ -198,7 +198,7 @@ class SkillQueueTests(TrainerTestCase):
         from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillValue.return_value = 10.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
         seen = []
@@ -214,7 +214,7 @@ class SkillQueueTests(TrainerTestCase):
             trainer._stop_reason = "skill_cap"
 
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Carpentry", 50.0), QueueStep("Lumberjacking", 50.0)],
             expected_character_id="TestShard:99999",
             options=RunOptions(
@@ -232,8 +232,8 @@ class SkillQueueTests(TrainerTestCase):
         """ETA targets _stop_at when queued below the character cap."""
         from packages.hiding import Hiding
 
-        window, _ = _make_mock_window()
-        trainer = Hiding(window)
+        emit, _ = _make_mock_events()
+        trainer = Hiding(emit)
         trainer._current = 20.0
         trainer._cap = 100.0
         trainer._stop_at = 30.0
@@ -246,9 +246,9 @@ class SkillQueueTests(TrainerTestCase):
         """ConnectionError in skill_stats stops cleanly and logs queue.end."""
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Hiding", 30.0)],
             expected_character_id="TestShard:99999",
         )
@@ -354,8 +354,8 @@ class SkillQueueTests(TrainerTestCase):
         """A zero skill cap from an unloaded client does not end training as cap."""
         from packages.hiding import Hiding
 
-        window, _ = _make_mock_window()
-        trainer = Hiding(window)
+        emit, _ = _make_mock_events()
+        trainer = Hiding(emit)
         trainer._current = 50.0
         trainer._cap = 0.0
         self.assertTrue(trainer._can_continue())
@@ -372,11 +372,11 @@ class SkillQueueTests(TrainerTestCase):
             def _on_skill_cap(self):
                 self._stop_with_status("unload", "deposit failed")
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillCap.return_value = 100.0
         self.stealth_mock.GetSkillValue.side_effect = [29.0, 29.0, 30.0]
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Hiding", 30.0), QueueStep("Stealth", 50.0)],
             expected_character_id="TestShard:99999",
         )
@@ -391,7 +391,7 @@ class SkillQueueTests(TrainerTestCase):
         """Run one fake step per (reason, goal reached) pair."""
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillValue.return_value = 10.0
         pending = list(reasons)
         ran = []
@@ -399,7 +399,7 @@ class SkillQueueTests(TrainerTestCase):
         class _Scripted:
             """Stop with the next scripted reason."""
 
-            def __init__(self, _window):
+            def __init__(self, _emit):
                 self.character_id = "TestShard:99999"
 
             def configure(self, options):
@@ -413,7 +413,7 @@ class SkillQueueTests(TrainerTestCase):
 
         skills = ["Hiding", "Stealth", "Magery"][: len(reasons)]
         steps = [QueueStep(name, 50.0) for name in skills]
-        queue = SkillQueue(window, steps, **options)
+        queue = SkillQueue(emit, steps, **options)
         with patch.dict(
             "packages.queue.SKILL_TRAINERS", dict.fromkeys(skills, _Scripted)
         ):

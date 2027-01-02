@@ -26,8 +26,8 @@ class Veterinary(TargetedMobileTrainer):
     )
     _RETRY_SECONDS = 15.0
 
-    def __init__(self, window) -> None:
-        super().__init__(window, skill_name="Veterinary", wait_time=10.0)
+    def __init__(self, emit) -> None:
+        super().__init__(emit, skill_name="Veterinary", wait_time=10.0)
 
     def _accepts(self, serial: int) -> bool:
         if GetType(serial) in _PEOPLE:

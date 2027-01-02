@@ -1,7 +1,7 @@
 """Regression checks for the offline ServUO bracket audit."""
 
 from scripts.audit_training_plans import _gaps, _rows, _spell_window
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events
 
 
 class TrainingAuditTests(TrainerTestCase):
@@ -62,8 +62,8 @@ class TrainingAuditTests(TrainerTestCase):
         client.GetSkillValue.return_value = 20
         client.GetSkillCurrentValue.return_value = 25
 
-        window, elements = _make_mock_window()
-        trainer = Carpentry(window)
+        emit, elements = _make_mock_events()
+        trainer = Carpentry(emit)
         self.assertEqual(trainer._select_recipe().name, "Foot Stool")
         client.GetSkillCurrentValue.return_value = 19
         trainer._update_stats()
@@ -72,7 +72,7 @@ class TrainingAuditTests(TrainerTestCase):
         elements["skill_progress"].Update.assert_called_with(20)
         self.assertEqual(trainer._gain, 0)
         client.GetSkillCurrentValue.return_value = 100
-        mage = Magery(window)
+        mage = Magery(emit)
         self.assertTrue(mage._can_continue())
         self.assertEqual(mage._select_spell().name, "Air Elemental")
 
@@ -85,7 +85,7 @@ class TrainingAuditTests(TrainerTestCase):
         client.GetSkillValue.return_value = 0
         client.GetSkillCurrentValue.return_value = 0
         client.GetExtInfo.return_value = {"Race": 1}
-        trainer = Mysticism(_make_mock_window()[0])
+        trainer = Mysticism(_make_mock_events()[0])
         self.assertEqual(trainer._select_spell().name, "Sleep")
         self.assertEqual(trainer._current, 0)
         client.GetExtInfo.return_value = {"Race": 2}
@@ -99,7 +99,7 @@ class TrainingAuditTests(TrainerTestCase):
         """Do not consume supplies when Magery is too low for the pentagram."""
         from packages.crafting import Carpentry
 
-        trainer = Carpentry(_make_mock_window()[0])
+        trainer = Carpentry(_make_mock_events()[0])
         trainer._effective = 103.9
         self.stealth_mock.GetSkillCurrentValue.return_value = 74.9
         trainer.perform_skill()

@@ -5,7 +5,7 @@ import json
 import time
 from unittest.mock import patch
 
-from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_window
+from tests.trainer_support import ROOT_DIR, TrainerTestCase, _make_mock_events
 
 
 class TrainerTests(TrainerTestCase):
@@ -15,8 +15,8 @@ class TrainerTests(TrainerTestCase):
         """Do not credit a replacement character's skill to this session."""
         from packages.anatomy import Anatomy
 
-        window, elements = _make_mock_window()
-        trainer = Anatomy(window)
+        emit, elements = _make_mock_events()
+        trainer = Anatomy(emit)
         with patch("packages.client.character.Self", return_value=123), patch(
             "packages.client.character.GetSkillValue", return_value=90.0
         ) as read:
@@ -46,7 +46,7 @@ class TrainerTests(TrainerTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         with patch("packages.client.character.attributes", return_value=stats):
-            trainer = Anatomy(_make_mock_window()[0])
+            trainer = Anatomy(_make_mock_events()[0])
         trainer.set_stat_limits(limits)
         return trainer, locks
 
@@ -73,10 +73,10 @@ class TrainerTests(TrainerTestCase):
         """Never send the previous shard's target to a new character."""
         from packages.base import TargetedItemTrainer, TargetedMobileTrainer
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         for cls in (TargetedMobileTrainer, TargetedItemTrainer):
             with self.subTest(cls=cls):
-                trainer = cls(window, "Anatomy")
+                trainer = cls(emit, "Anatomy")
                 trainer._custom_target_id = 0xCAFE
                 with patch(
                     "packages.base.trainer.WaitForTarget", return_value=True
@@ -135,8 +135,8 @@ class TrainerTests(TrainerTestCase):
         """Stop promptly and leave the controls to the runner."""
         from packages.hiding import Hiding
 
-        window, elements = _make_mock_window()
-        trainer = Hiding(window)
+        emit, elements = _make_mock_events()
+        trainer = Hiding(emit)
         trainer._poll_interval = 0.02
         trainer.start()
         time.sleep(0.08)
@@ -151,10 +151,10 @@ class TrainerTests(TrainerTestCase):
         """Test hiding stops at cap disconnect and death."""
         from packages.hiding import Hiding
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
 
         self.stealth_mock.GetSkillValue.return_value = 100.0
-        trainer = Hiding(window)
+        trainer = Hiding(emit)
         trainer.start()
         trainer.join(timeout=1.0)
         self.assertFalse(trainer.is_alive())
@@ -163,7 +163,7 @@ class TrainerTests(TrainerTestCase):
 
         self.stealth_mock.GetSkillValue.return_value = 50.0
         self.stealth_mock.Connected.return_value = False
-        trainer = Hiding(window)
+        trainer = Hiding(emit)
         trainer.start()
         trainer.join(timeout=1.0)
         self.assertFalse(trainer.is_alive())
@@ -172,7 +172,7 @@ class TrainerTests(TrainerTestCase):
 
         self.stealth_mock.Connected.return_value = True
         self.stealth_mock.Dead.return_value = True
-        trainer = Hiding(window)
+        trainer = Hiding(emit)
         trainer.start()
         trainer.join(timeout=1.0)
         self.assertFalse(trainer.is_alive())
@@ -183,8 +183,8 @@ class TrainerTests(TrainerTestCase):
         """Test stealth hides first when not hidden."""
         from packages.stealth_skill import StealthSkill
 
-        window, _ = _make_mock_window()
-        trainer = StealthSkill(window)
+        emit, _ = _make_mock_events()
+        trainer = StealthSkill(emit)
         trainer.perform_skill()
 
         self.stealth_mock.UseSkill.assert_called_once_with("Hiding")
@@ -198,12 +198,12 @@ class TrainerTests(TrainerTestCase):
         """Test stealth stops when hiding below 30."""
         from packages.stealth_skill import StealthSkill
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         self.stealth_mock.GetSkillValue.side_effect = lambda skill: (
             10.0 if skill == "Hiding" else 0.0
         )
         try:
-            trainer = StealthSkill(window)
+            trainer = StealthSkill(emit)
             trainer.start()
             trainer.join(timeout=1.0)
         finally:
@@ -219,8 +219,8 @@ class TrainerTests(TrainerTestCase):
         """Test anatomy targets nearby mobile or warns when none."""
         from packages.anatomy import Anatomy
 
-        window, elements = _make_mock_window()
-        trainer = Anatomy(window)
+        emit, elements = _make_mock_events()
+        trainer = Anatomy(emit)
         trainer.perform_skill()
 
         self.stealth_mock.CancelTarget.assert_called_once()
@@ -250,7 +250,7 @@ class TrainerTests(TrainerTestCase):
         from packages.meditation import Meditation
         from packages.spirit_speak import SpiritSpeak
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
 
         for cls, skill_name in (
             (EvaluatingIntelligence, "Evaluating Intelligence"),
@@ -258,7 +258,7 @@ class TrainerTests(TrainerTestCase):
         ):
             self.stealth_mock.UseSkill.reset_mock()
             self.stealth_mock.TargetToObject.reset_mock()
-            trainer = cls(window)
+            trainer = cls(emit)
             trainer.perform_skill()
             self.stealth_mock.UseSkill.assert_called_once_with(skill_name)
             self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
@@ -268,13 +268,13 @@ class TrainerTests(TrainerTestCase):
             (Meditation, "Meditation"),
         ):
             self.stealth_mock.UseSkill.reset_mock()
-            trainer = cls(window)
+            trainer = cls(emit)
             trainer.perform_skill()
             self.stealth_mock.UseSkill.assert_called_once_with(skill_name)
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        dh = DetectingHidden(window)
+        dh = DetectingHidden(emit)
         dh.perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Detecting Hidden")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
@@ -284,11 +284,11 @@ class TrainerTests(TrainerTestCase):
         from packages.arms_lore import ArmsLore
         from packages.item_identification import ItemIdentification
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        arms = ArmsLore(window)
+        arms = ArmsLore(emit)
         arms.perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Arms Lore")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x77777)
@@ -297,7 +297,7 @@ class TrainerTests(TrainerTestCase):
         self.stealth_mock.ObjAtLayer.return_value = 0
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        item_id = ItemIdentification(window)
+        item_id = ItemIdentification(emit)
         item_id.perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Item Identification")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x55555)
@@ -310,10 +310,10 @@ class TrainerTests(TrainerTestCase):
         """Use a backpack instrument or report that none was found."""
         from packages.musicianship import Musicianship
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
 
         # Musicianship uses found instrument
-        musician = Musicianship(window)
+        musician = Musicianship(emit)
         musician.perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x88888)
 
@@ -332,11 +332,11 @@ class TrainerTests(TrainerTestCase):
         from packages.healing import Healing
         from packages.peacemaking import Peacemaking
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
 
         # Peacemaking -> UseSkill + target self
         self.stealth_mock.TargetToObject.reset_mock()
-        peace = Peacemaking(window)
+        peace = Peacemaking(emit)
         peace.perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Peacemaking")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x99999)
@@ -344,7 +344,7 @@ class TrainerTests(TrainerTestCase):
         # Healing -> UseObject bandage + target self
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        heal = Healing(window)
+        heal = Healing(emit)
         self.stealth_mock.HP.return_value = 50
         heal.perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x55555)
@@ -385,10 +385,10 @@ class TrainerTests(TrainerTestCase):
         from packages.forensic_evaluation import ForensicEvaluation
         from packages.taste_identification import TasteIdentification
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
 
         self.stealth_mock.UseSkill.reset_mock()
-        TasteIdentification(window).perform_skill()
+        TasteIdentification(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Taste Identification")
 
         for cls, skill_name in (
@@ -396,7 +396,7 @@ class TrainerTests(TrainerTestCase):
             (Begging, "Begging"),
         ):
             self.stealth_mock.UseSkill.reset_mock()
-            cls(window).perform_skill()
+            cls(emit).perform_skill()
             self.stealth_mock.UseSkill.assert_called_once_with(skill_name)
 
     def test_discordance_herding_snooping_and_tracking(self):
@@ -406,17 +406,17 @@ class TrainerTests(TrainerTestCase):
         from packages.snooping import Snooping
         from packages.tracking import Tracking
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
 
         self.stealth_mock.UseSkill.reset_mock()
-        Discordance(window).perform_skill()
+        Discordance(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Discordance")
 
         # Herding uses crook and targets animal then self
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
         self.stealth_mock.GetType.return_value = 0x0E81
-        Herding(window).perform_skill()
+        Herding(emit).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x77777)
         self.assertEqual(
             [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
@@ -426,14 +426,14 @@ class TrainerTests(TrainerTestCase):
         # Snooping opens target's backpack
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.IsNPC.return_value = False
-        Snooping(window).perform_skill()
+        Snooping(emit).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0xBBBB)
 
         # Tracking uses skill and clicks gump button if gump opens
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.GetGumpsCount.side_effect = [0, 1]
         try:
-            t = Tracking(window)
+            t = Tracking(emit)
             t.perform_skill()
         finally:
             self.stealth_mock.GetGumpsCount.side_effect = None
@@ -446,13 +446,13 @@ class TrainerTests(TrainerTestCase):
         from packages.provocation import Provocation
         from packages.veterinary import Veterinary
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
 
         self.stealth_mock.UseObject.reset_mock()
-        Camping(window).perform_skill()
+        Camping(emit).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x55555)
 
-        camping = Camping(window)
+        camping = Camping(emit)
         with patch("packages.camping.find_type", return_value=0):
             camping.perform_skill()
         self.assertTrue(camping._skipped)
@@ -460,13 +460,13 @@ class TrainerTests(TrainerTestCase):
 
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        Veterinary(window).perform_skill()
+        Veterinary(emit).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x55555)
         self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        Provocation(window).perform_skill()
+        Provocation(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Provocation")
         self.assertEqual(
             [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
@@ -480,30 +480,30 @@ class TrainerTests(TrainerTestCase):
         from packages.poisoning import Poisoning
         from packages.remove_trap import RemoveTrap
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
 
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        Lockpicking(window).perform_skill()
+        Lockpicking(emit).perform_skill()
         self.stealth_mock.UseObject.assert_called_once_with(0x55555)
         self.stealth_mock.TargetToObject.assert_called_once_with(0x88888)
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        RemoveTrap(window).perform_skill()
+        RemoveTrap(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Remove Trap")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x88888)
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
-        AnimalTaming(window).perform_skill()
+        AnimalTaming(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Animal Taming")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
         self.stealth_mock.GetType.return_value = 0x0F52  # Dagger
-        Poisoning(window).perform_skill()
+        Poisoning(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Poisoning")
         self.assertEqual(
             [c.args[0] for c in self.stealth_mock.TargetToObject.call_args_list],
@@ -528,17 +528,17 @@ class TrainerTests(TrainerTestCase):
         from packages.mining import Mining
         from packages.stealing import Stealing
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
 
         self.stealth_mock.UseSkill.reset_mock()
         self.stealth_mock.TargetToObject.reset_mock()
         self.stealth_mock.ObjAtLayer.return_value = 0  # Both hands free
-        Stealing(window).perform_skill()
+        Stealing(emit).perform_skill()
         self.stealth_mock.UseSkill.assert_called_once_with("Stealing")
         self.stealth_mock.TargetToObject.assert_called_once_with(0x12345)
         self.stealth_mock.ObjAtLayer.return_value = 0x77777
 
-        Focus(window).perform_skill()
+        Focus(emit).perform_skill()
 
         for cls in (
             Archery,
@@ -551,7 +551,7 @@ class TrainerTests(TrainerTestCase):
             Wrestling,
         ):
             self.stealth_mock.Attack.reset_mock()
-            cls(window).perform_skill()
+            cls(emit).perform_skill()
             self.stealth_mock.SetWarMode.assert_called_with(True)
             self.stealth_mock.Attack.assert_called_once_with(0x12345)
 
@@ -572,7 +572,7 @@ class TrainerTests(TrainerTestCase):
             skill = 80.0 if water else 50.0
             self.stealth_mock.GetSkillCurrentValue.return_value = skill
             # Lumberjacking chops only with the axe in hand.
-            trainer = cls(window)
+            trainer = cls(emit)
             trainer._RESULT_POLLS = 1  # No server reply comes in this test.
             with patch("packages.gathering.tools.equipped", return_value=0x88888):
                 trainer.perform_skill()
@@ -591,7 +591,7 @@ class TrainerTests(TrainerTestCase):
         """Target the nearest in-range tree static instead of a fixed offset."""
         from packages.gathering import Lumberjacking
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
         self.stealth_mock.GetType.return_value = 0x0F43
         self.stealth_mock.GetStaticTilesArray.return_value = [
             (0x0CCA, 102, 200, 0),
@@ -599,7 +599,7 @@ class TrainerTests(TrainerTestCase):
             (0x0CCD, 104, 200, 0),
         ]
 
-        trainer = Lumberjacking(window)
+        trainer = Lumberjacking(emit)
         trainer._RESULT_POLLS = 1
         trainer.perform_skill()
 
@@ -617,7 +617,7 @@ class TrainerTests(TrainerTestCase):
         self.stealth_mock.UseObject.reset_mock()
         self.stealth_mock.TargetToTile.reset_mock()
         self.stealth_mock.GetStaticTilesArray.return_value = []
-        Lumberjacking(window).perform_skill()
+        Lumberjacking(emit).perform_skill()
         self.stealth_mock.UseObject.assert_not_called()
         self.stealth_mock.TargetToTile.assert_not_called()
         elements["status_bar"].Update.assert_called_with(
@@ -631,15 +631,15 @@ class TrainerTests(TrainerTestCase):
         class FailingTrainer(BaseSkillTrainer):
             """Trainer that raises an error for lifecycle testing."""
 
-            def __init__(self, window):
-                super().__init__(window, skill_name="Failing Skill")
+            def __init__(self, emit):
+                super().__init__(emit, skill_name="Failing Skill")
 
             def perform_skill(self):
                 """Raise an intentional error during the training action."""
                 raise RuntimeError("intentional failure")
 
-        window, elements = _make_mock_window()
-        trainer = FailingTrainer(window)
+        emit, elements = _make_mock_events()
+        trainer = FailingTrainer(emit)
         trainer.start()
         trainer.join(timeout=1.0)
 
@@ -690,13 +690,13 @@ class TrainerTests(TrainerTestCase):
         from packages.anatomy import Anatomy
         from packages.combat import Swordsmanship
 
-        window, elements = _make_mock_window()
+        emit, elements = _make_mock_events()
 
         # Low HP stops CombatTrainer before attacking
         self.stealth_mock.HP.return_value = 20
         self.stealth_mock.MaxHP.return_value = 100
         self.stealth_mock.Attack.reset_mock()
-        sword = Swordsmanship(window)
+        sword = Swordsmanship(emit)
         sword.start()
         sword.join(timeout=1.0)
         self.assertFalse(sword.is_alive())
@@ -706,7 +706,7 @@ class TrainerTests(TrainerTestCase):
 
         # Custom target overrides auto-discovery
         self.stealth_mock.TargetToObject.reset_mock()
-        anatomy = Anatomy(window)
+        anatomy = Anatomy(emit)
         anatomy._custom_target_id = 0xCAFE
         anatomy.perform_skill()
         self.stealth_mock.TargetToObject.assert_called_once_with(0xCAFE)
@@ -715,8 +715,8 @@ class TrainerTests(TrainerTestCase):
         """Test auto-heal uses bandages first, then Magery Greater Heal."""
         from packages.combat import Swordsmanship
 
-        window, _ = _make_mock_window()
-        sword = Swordsmanship(window)
+        emit, _ = _make_mock_events()
+        sword = Swordsmanship(emit)
 
         # HP at 60/100 (< 70%) with bandage available
         self.stealth_mock.UseObject.reset_mock()
@@ -739,8 +739,8 @@ class TrainerTests(TrainerTestCase):
         """Test session gain formatting and character stat gain tracking."""
         from packages.hiding import Hiding
 
-        window, elements = _make_mock_window()
-        hiding = Hiding(window)
+        emit, elements = _make_mock_events()
+        hiding = Hiding(emit)
 
         self.stealth_mock.GetSkillValue.return_value = 50.5
         self.stealth_mock.Str.return_value = 102

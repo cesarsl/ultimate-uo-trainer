@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from tests.trainer_support import TrainerTestCase, _make_mock_window
+from tests.trainer_support import TrainerTestCase, _make_mock_events, _make_mock_window
 
 ME, SERPENT, BIRD, PET = 0x1, 0xA1, 0xB1, 0xC1
 
@@ -19,8 +19,8 @@ class DangerTests(TrainerTestCase):
         from packages.client import movement
         from packages.fishing import Fishing
 
-        self.window, self.elements = _make_mock_window()
-        self.trainer = Fishing(self.window)
+        self.emit, self.elements = _make_mock_events()
+        self.trainer = Fishing(self.emit)
         self.places = {ME: [1000, 1000, 0]}
         self.notoriety = {}
         self.fighting = set()
@@ -293,7 +293,7 @@ class DangerTests(TrainerTestCase):
 
         self.trainer.configure(RunOptions(health_limit=70))
         self.trainer._threat = "a sea serpent surfaced"
-        fresh = Fishing(self.window)
+        fresh = Fishing(self.emit)
         fresh.resume_from(self.trainer)
         self.assertEqual(fresh._health_limit, 70)
         self.assertEqual(fresh._threat, "a sea serpent surfaced")
@@ -363,7 +363,7 @@ class HealthLimitOptionTests(TrainerTestCase):
         from packages.base.options import RunOptions
         from packages.queue import QueueStep, SkillQueue
 
-        window, _ = _make_mock_window()
+        emit, _ = _make_mock_events()
         self.stealth_mock.GetSkillValue.return_value = 10.0
         self.stealth_mock.GetSkillCap.return_value = 100.0
         seen = []
@@ -371,7 +371,7 @@ class HealthLimitOptionTests(TrainerTestCase):
         class _Gatherer:
             """End in danger."""
 
-            def __init__(self, _window):
+            def __init__(self, _emit):
                 self.character_id = "TestShard:99999"
                 self._stop_reason = None
                 self._stop_detail = ""
@@ -385,7 +385,7 @@ class HealthLimitOptionTests(TrainerTestCase):
                 self._stop_reason = "danger"
 
         queue = SkillQueue(
-            window,
+            emit,
             [QueueStep("Fishing", 50.0), QueueStep("Mining", 50.0)],
             options=RunOptions(health_limit=65),
             continue_on_failure=True,

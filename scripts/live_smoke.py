@@ -6,24 +6,10 @@ import argparse
 import asyncio
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
-
-
-def _mock_window():
-    elements = {}
-
-    def element(key):
-        if key not in elements:
-            elements[key] = MagicMock()
-        return elements[key]
-
-    window = MagicMock()
-    window.Element.side_effect = element
-    return window
 
 
 async def _check_profiles(profiles: tuple[str, ...]) -> int:
@@ -129,7 +115,6 @@ def _check_char_read_only() -> int:
             f"problem={combat._equipment_problem(skill)!r}"
         )
 
-    window = _mock_window()
     for cls in (
         Bushido,
         Chivalry,
@@ -140,7 +125,7 @@ def _check_char_read_only() -> int:
         ResistingSpells,
         Spellweaving,
     ):
-        trainer = cls(window)
+        trainer = cls(emit=lambda event: None)
         spell = trainer._select_spell()
         print(
             f"[spell plan    ] {cls.__name__:16s} eff={trainer._effective:5.1f} "
