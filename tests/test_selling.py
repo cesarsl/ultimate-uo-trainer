@@ -1,6 +1,7 @@
 """Selling rules: plain items only, verified results and tidy cleanup."""
 
 import threading
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -9,6 +10,22 @@ from tests.trainer_support import TrainerTestCase, _make_mock_window
 PACK, CHEST, VENDOR, BAG = 0xAAAA, 0xC000, 0xF000, 0xB000
 DAGGER, INGOT, GOLD = 0x0F52, 0x1BF2, 0x0EED
 PLAIN = {1023922: (), 1072788: ("1",), 1060639: ("39", "39")}
+
+
+def make_app():
+    """Create a controller without reading saved preferences."""
+    import uuot
+
+    from gui.settings import Settings
+
+    window, elements = _make_mock_window()
+    window.get_skill_choice.return_value = "Tailoring"
+    settings = MagicMock(spec=Settings)
+    settings.last_skill.return_value = ""
+    settings.containers.return_value = {"output_container": CHEST}
+    settings.stat_limits.return_value = {}
+    settings.walk_radius.return_value = 10
+    return uuot.UltimateUOTrainer(window, settings), window, elements
 
 
 class World:
@@ -103,8 +120,8 @@ class World:
             self.rules.pop((graphic, hue), None)
 
 
-class SellingTests(TrainerTestCase):
-    """Exercise scanning and sales against the simulated vendor."""
+class SellingCase(TrainerTestCase):
+    """Route the selling module to a simulated vendor."""
 
     def setUp(self):
         """Route the module's client calls to a fresh world."""
@@ -133,6 +150,8 @@ class SellingTests(TrainerTestCase):
         self.distance = MagicMock(return_value=2)
         self.identity = MagicMock(return_value="TestShard:1")
         self.use = MagicMock()
+        self.connected = MagicMock(return_value=True)
+        self.carried = MagicMock(return_value=False)
         clock = iter(range(10**9))
         changes = {
             "AutoSell": world.rule,
@@ -144,11 +163,12 @@ class SellingTests(TrainerTestCase):
             "GetQuantity": read("quantity"),
             "GetTooltip": lambda serial: "dagger|Weight: 1 stone",
             "GetType": read("graphic"),
-            "IsContainer": lambda serial: serial == BAG,
+            "IsContainer": lambda serial: serial in (BAG, CHEST),
             "ObjAtLayer": lambda _layer: 0,
             "RequestContextMenu": world.request_menu,
             "SetContextMenuHook": set_hook,
             "UseObject": self.use,
+            "on_character": self.carried,
             "tooltip": lambda serial: dict(world.items[serial].lines),
             "sleep": lambda _seconds: None,
             "monotonic": lambda: next(clock) / 10,
@@ -163,7 +183,9 @@ class SellingTests(TrainerTestCase):
             "tooltip_ids": lambda serial: frozenset(world.items[serial].lines),
         }
         character = {
-            "identity": self.identity,
+            "identity": lambda: self.identity() if self.connected() else "",
+            "connected": self.connected,
+            "dead": lambda: False,
             "weight": lambda: sum(
                 item.weight
                 for item in world.items.values()
@@ -186,12 +208,12 @@ class SellingTests(TrainerTestCase):
             wait=lambda _seconds: False, is_set=lambda: False
         ))
 
-    def sale(self, groups=None, container=CHEST):
+    def sale(self, groups=None, container=CHEST, **options):
         """Prepare a sale whose pauses do not wait."""
         groups = groups or [group for group in self.scan() if not group.problem]
         vendor = self.selling.Vendor(VENDOR, "Lars", 2)
         sale = self.selling.Sale(
-            groups, vendor, container, character_id="TestShard:1"
+            groups, vendor, container, character_id="TestShard:1", **options
         )
         stop = sale._stop_event
         stop.wait = lambda _seconds: stop.is_set()
@@ -201,6 +223,10 @@ class SellingTests(TrainerTestCase):
         """No sell rule or menu hook may outlive a sale."""
         self.assertEqual(self.world.rules, {})
         self.assertEqual(self.world.hook, (0, 0))
+
+
+class SellingTests(SellingCase):
+    """Exercise scanning and sales against the simulated vendor."""
 
     def test_scan_groups_by_type_and_colour_and_hides_gold(self):
         """Backpack and container quantities share one row per type and hue."""
@@ -250,7 +276,7 @@ class SellingTests(TrainerTestCase):
             dagger = self.selling.ItemGroup(DAGGER, 0, "Dagger", 1, 0)
             sale = self.sale([dagger])
             sale.run()
-        self.assertIn("could not see inside", sale.reason)
+        self.assertIn("could not see inside", sale.stop_detail)
         self.assertEqual(self.world.sale_sizes, [])
 
     def test_sells_from_both_places(self):
@@ -260,7 +286,7 @@ class SellingTests(TrainerTestCase):
         self.world.add(INGOT, CHEST, 20)
         sale = self.sale()
         sale.run()
-        self.assertEqual((sale.gold, sale.reason), (80, ""))
+        self.assertEqual((sale.gold, sale.stop_detail), (80, ""))
         self.assertEqual(sorted(r.sold for r in sale.results), [2, 20])
         self.assert_clean()
 
@@ -308,7 +334,7 @@ class SellingTests(TrainerTestCase):
         sale = self.sale()
         self.world.on_move = sale.terminate
         sale.run()
-        self.assertEqual(sale.reason, "stopped")
+        self.assertEqual(sale.stop_detail, "stopped")
         self.assertEqual(self.world.count(CHEST, DAGGER), 2)
         self.assertEqual(self.world.sale_sizes, [])
 
@@ -346,7 +372,7 @@ class SellingTests(TrainerTestCase):
         sale = self.sale()
         self.world.on_sale = sale.terminate
         sale.run()
-        self.assertEqual(sale.reason, "stopped")
+        self.assertEqual(sale.stop_detail, "stopped")
         self.assertEqual(sum(1 for r in sale.results if r.sold), 1)
         self.assertEqual(sale.results[1].reason, "not reached")
         self.assertGreater(sale.gold, 0)
@@ -365,7 +391,7 @@ class SellingTests(TrainerTestCase):
 
         self.world.on_move = switch
         sale.run()
-        self.assertEqual(sale.reason, "the character changed")
+        self.assertEqual(sale.stop_detail, "the character changed")
         self.world.on_move.assert_not_called()
 
     def test_item_that_stops_being_plain_ends_the_sale(self):
@@ -374,7 +400,7 @@ class SellingTests(TrainerTestCase):
         sale = self.sale()
         self.world.items[dagger].lines[1038021] = ()
         sale.run()
-        self.assertIn("item to keep", sale.reason)
+        self.assertIn("item to keep", sale.stop_detail)
         self.assertEqual(self.world.sale_sizes, [])
 
     def test_unrelated_sale_and_missing_gold_stop(self):
@@ -385,14 +411,14 @@ class SellingTests(TrainerTestCase):
         dagger = self.selling.ItemGroup(DAGGER, 0, "Dagger", 1, 0)
         sale = self.sale([dagger])
         sale.run()
-        self.assertIn("own sell rules", sale.reason)
+        self.assertIn("own sell rules", sale.stop_detail)
 
         self.world.rules.clear()
         self.world.add(DAGGER, PACK)
         self.world.buys = {DAGGER: 0}
         sale = self.sale([dagger])
         sale.run()
-        self.assertIn("no gold arrived", sale.reason)
+        self.assertIn("no gold arrived", sale.stop_detail)
 
     def test_vendor_problems_stop_the_sale(self):
         """Distance, a missing Sell entry and silence are told apart."""
@@ -407,7 +433,7 @@ class SellingTests(TrainerTestCase):
                 self.menu.return_value = menu
                 sale = self.sale()
                 sale.run()
-                self.assertIn(expected, sale.reason)
+                self.assertIn(expected, sale.stop_detail)
                 self.assert_clean()
 
     def test_nearby_vendors_are_sorted_npcs_in_range(self):
@@ -424,37 +450,185 @@ class SellingTests(TrainerTestCase):
         self.assertEqual([vendor.serial for vendor in found], [2, 1])
 
 
+class SaleResumeTests(SellingCase):
+    """A reconnected sale goes on from what the backpack shows."""
+
+    def resumable(self, groups=None, wait=None):
+        """Prepare a sale with a reconnector that restores the connection."""
+        reconnector = MagicMock()
+
+        def back_online(_stop_event, _name, *, check):
+            """Reconnect, then report what the run says is missing."""
+            self.connected.return_value = True
+            problem = check()
+            return ("disconnected", problem) if problem else ("", "")
+
+        reconnector.wait.side_effect = wait or back_online
+        return self.sale(groups, reconnector=reconnector), reconnector
+
+    def drop(self):
+        """Lose the connection once."""
+        self.connected.return_value = False
+        self.world.on_move = self.world.on_sale = None
+
+    def test_drop_during_a_sale_is_counted_once(self):
+        """A sale that went through as the client dropped still counts."""
+        for _ in range(100):
+            self.world.add(DAGGER, PACK)
+        sale, reconnector = self.resumable()
+        self.world.on_sale = self.drop
+        self.assertEqual(sale.run(), "completed")
+        reconnector.wait.assert_called_once()
+        self.assertEqual(self.world.sale_sizes, [90, 10])
+        self.assertEqual((sale.sold, sale.gold), (100, 1000))
+        self.assertEqual(sale.results[0].reason, "")
+        self.assertEqual(sale.summary(), "Sell: sold 100 items for 1000 gold")
+        self.assertEqual(sale.alert(), "Sale finished")
+        self.assert_clean()
+
+    def test_drop_while_collecting_remembers_own_items(self):
+        """Items carried before the drop still go back if the vendor refuses."""
+        self.world.buys = {}
+        self.world.add(DAGGER, PACK)
+        self.world.add(DAGGER, CHEST)
+        self.world.add(DAGGER, CHEST)
+        sale, _reconnector = self.resumable()
+        self.world.on_move = self.drop
+        self.assertEqual(sale.run(), "completed")
+        self.use.assert_called_with(CHEST)  # Its contents are unknown after login.
+        self.assertEqual(self.world.count(PACK, DAGGER), 1)
+        self.assertEqual(self.world.count(CHEST, DAGGER), 2)
+        self.assertEqual(sale.results[0].reason, "refused by the vendor")
+
+    def test_an_offline_backpack_is_not_an_empty_one(self):
+        """Stealth finds nothing while offline, which must not count as sold."""
+        self.world.add(DAGGER, PACK)
+        sale, _reconnector = self.resumable()
+        real = self.world.count
+
+        def count(*args, **kwargs):
+            """Find nothing while disconnected."""
+            return real(*args, **kwargs) if self.connected() else 0
+
+        self.world.on_sale = self.drop
+        with patch.object(self.selling.inventory, "count_units", count):
+            self.assertEqual(sale.run(), "completed")
+        self.assertEqual((sale.sold, sale.gold), (1, 10))
+
+    def test_unusable_vendor_or_bank_is_not_resumed(self):
+        """A refusal is final, and borrowed items go back when possible."""
+        for name, change, expected in (
+            ("vendor", lambda: self.distance.configure_mock(return_value=9), "far"),
+            ("bank", lambda: self.carried.configure_mock(return_value=True), "bank"),
+        ):
+            with self.subTest(name):
+                self.world.items.clear()
+                self.distance.return_value = 2
+                self.carried.return_value = False
+                self.world.add(DAGGER, CHEST)
+                self.world.add(DAGGER, CHEST)
+                sale, reconnector = self.resumable()
+
+                def drop(change=change):
+                    """Come back online without something the sale needs."""
+                    self.drop()
+                    change()
+
+                self.world.on_move = drop
+                self.assertEqual(sale.run(), "disconnected")
+                reconnector.wait.assert_called_once()
+                self.assertIn(expected, sale.stop_detail)
+                self.assertEqual(self.world.count(CHEST, DAGGER), 2)
+                self.assertEqual(sale.alert(), "Sale stopped")
+
+    def test_drop_without_resume_warns_about_what_is_unknown(self):
+        """The result names items and gold that could not be checked."""
+        self.world.add(DAGGER, CHEST)
+        sale = self.sale()
+        self.world.on_sale = self.drop
+        self.assertEqual(sale.run(), "disconnected")
+        self.assertIn("not confirmed", sale.results[0].reason)
+        self.assertIn("may still be in your backpack", sale.results[0].reason)
+
+    def test_stop_while_offline_is_the_users_stop(self):
+        """Stop ends the wait and is not reported as a disconnect."""
+        self.world.add(DAGGER, CHEST)
+
+        def stop(_stop_event, _name, **_options):
+            """Click Stop while waiting."""
+            sale.terminate()
+            return "manual", "stopped while waiting to reconnect"
+
+        sale, _reconnector = self.resumable(wait=stop)
+        self.world.on_move = self.drop
+        self.assertEqual(sale.run(), "manual")
+
+    def test_closing_overrides_an_earlier_stop(self):
+        """Closing the trainer must not wait for leftovers to go back."""
+        self.world.add(DAGGER, CHEST)
+        sale = self.sale()
+
+        def close():
+            """Stop, then close the trainer."""
+            sale.terminate()
+            sale.terminate("window_closed")
+
+        self.world.on_move = close
+        self.assertEqual(sale.run(), "window_closed")
+        self.assertEqual(self.world.count(PACK, DAGGER), 1)
+        self.assertIn("1 left in backpack", sale.results[0].reason)
+
+    def test_items_gone_since_the_list_was_read_are_reported(self):
+        """Selling less than the row showed is never silent."""
+        self.world.add(DAGGER, PACK)
+        gone = self.world.add(DAGGER, CHEST)
+        sale = self.sale()
+        del self.world.items[gone]
+        self.assertEqual(sale.run(), "completed")
+        self.assertEqual(sale.results[0], (sale.results[0].group, 1, "1 not found"))
+
+    def test_sale_runs_as_the_trainers_own_run(self):
+        """Both windows see progress, and the end unlocks and alerts."""
+        from packages.selling import Sale
+
+        self.world.add(DAGGER, PACK)
+        groups, vendor = self.scan(), self.selling.Vendor(VENDOR, "Lars", 2)
+        for resume in (False, True):
+            with self.subTest(resume=resume):
+                app, window, elements = make_app()
+                window.get_resume.return_value = resume
+                app._on_sell()
+                start = window.open_sell_window.call_args.args[1]
+                events, ended = [], []
+                sale = start(
+                    partial(Sale, groups, vendor, 0), events.append, ended.append
+                )
+                app._thread.join(timeout=5)
+                self.assertEqual(ended, [sale])
+                self.assertIs(app._run, sale)
+                self.assertEqual(sale._reconnector is not None, resume)
+                elements["alert"].Update.assert_called_once_with("Sale finished")
+                locks = [c.kwargs for c in elements["sell"].Update.call_args_list]
+                self.assertEqual(locks[-2:], [{"disabled": True}, {"disabled": False}])
+                if not resume:
+                    self.assertEqual(events[0].message, "Selling Dagger…")
+
+
 class SellButtonTests(TrainerTestCase):
     """Check when the window may open and how it closes."""
 
-    def make_app(self):
-        """Create a controller without reading saved preferences."""
-        import uuot
-
-        from gui.settings import Settings
-
-        window, elements = _make_mock_window()
-        window.get_skill_choice.return_value = "Tailoring"
-        settings = MagicMock(spec=Settings)
-        settings.last_skill.return_value = ""
-        settings.containers.return_value = {"output_container": CHEST}
-        settings.stat_limits.return_value = {}
-        settings.walk_radius.return_value = 10
-        return uuot.UltimateUOTrainer(window, settings), window, elements
-
     def test_opens_with_the_saved_output_container(self):
         """The window gets the revalidated container and current character."""
-        app, window, _elements = self.make_app()
+        app, window, _elements = make_app()
         app._on_sell()
-        window.open_sell_window.assert_called_once_with(
-            app.selection.character_id, CHEST
-        )
+        window.open_sell_window.assert_called_once()
+        self.assertEqual(window.open_sell_window.call_args.args[0], CHEST)
         app._on_close()
         window.open_sell_window.return_value.abandon.assert_called_once_with()
 
     def test_refuses_while_running_or_disconnected(self):
         """Training and selling must never share the client."""
-        app, window, _elements = self.make_app()
+        app, window, _elements = make_app()
         app._thread = MagicMock(spec=threading.Thread)
         app._thread.is_alive.return_value = True
         app._on_sell()
@@ -482,7 +656,9 @@ class SellButtonTests(TrainerTestCase):
         self.assertEqual(group_row(kept)[0], "")
         self.assertEqual(group_row(kept)[-1], "Kept: blessed")
         result = GroupResult(group, 1, "")
-        sale = SimpleNamespace(results=[result], gold=10, reason="stopped")
+        sale = SimpleNamespace(
+            results=[result], sold=1, gold=10, stop_detail="stopped"
+        )
         self.assertEqual(result_note(result), "Sold 1")
         self.assertEqual(
             sale_summary(sale), "Sold 1 item for 10 gold. Ended early: stopped."
@@ -503,9 +679,9 @@ class SellButtonTests(TrainerTestCase):
             sale, "_load", side_effect=ConnectionError("dropped")
         ), patch("packages.selling.reveal_backpack"):
             sale.run()
-        self.assertEqual(sale.reason, "Stealth disconnected")
+        self.assertEqual(sale.stop_detail, "Stealth disconnected")
         self.assertEqual(len(sale.results), 1)
-        self.assertEqual(sale.results[0].reason, "Stealth disconnected")
+        self.assertIn("Stealth disconnected", sale.results[0].reason)
 
     def test_sell_window_refresh_clears_notes_and_preserves_kept_reason(self):
         """Manual Refresh clears old notes, and Kept reasons are never masked."""
@@ -513,7 +689,7 @@ class SellButtonTests(TrainerTestCase):
         from packages.selling import ItemGroup
 
         win = SellWindow.__new__(SellWindow)
-        win.worker = None
+        win.worker = win._sale = None
         win._notes = {f"{DAGGER}:0": "Not sold: refused by the vendor"}
         win._status = MagicMock()
         win._start = MagicMock()

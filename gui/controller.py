@@ -34,6 +34,7 @@ from packages.registry import (
     training_plan_minimum,
 )
 from packages.resume import Reconnector
+from packages.selling import Sale
 from packages.tidying import Tidy
 
 
@@ -285,13 +286,10 @@ class UltimateUOTrainer:
     def start(self) -> None:
         """Start the trainer GUI event loop."""
         self._window.mainloop()
-        # Let the last move settle and the run's end reach the log after Tk closes.
+        # After Tk closes, let the last move settle, a sale remove its sell rule
+        # from Stealth and the run's end reach the log.
         if self._is_running():
             self._thread.join(timeout=3.0)
-        selling = self._sell_window.worker if self._sell_window is not None else None
-        if selling is not None:
-            # The worker must remove its sell rule from Stealth.
-            selling.join(timeout=3.0)
 
     def _on_skill_selected(self, choice: str) -> None:
         self._settings.save_last_skill(choice)
@@ -391,7 +389,9 @@ class UltimateUOTrainer:
         except Exception as exc:  # noqa: BLE001
             self._start_failed(choice, choice, exc)
 
-    def _start_run(self, run: SkillQueue | Tidy, skill: str, on_end=None) -> None:
+    def _start_run(
+        self, run: SkillQueue | Tidy | Sale, skill: str, on_end=None
+    ) -> None:
         """Lock the window and run on a worker, which unlocks it at the end."""
         self._run = run
         self._active_skill = skill
@@ -410,7 +410,7 @@ class UltimateUOTrainer:
         )
         set_training(self._window, False, can_start=skill in SKILL_TRAINERS)
 
-    def _work(self, run: SkillQueue | Tidy, on_end=None) -> None:
+    def _work(self, run: SkillQueue | Tidy | Sale, on_end=None) -> None:
         """Run on the worker thread, then report the end and unlock the window."""
         try:
             run.run()
@@ -457,7 +457,8 @@ class UltimateUOTrainer:
         output = self.selection.output
         output.resolve()
         self._sell_window = self._window.open_sell_window(
-            self.selection.character_id, output.serial
+            output.serial,
+            partial(self._start_from_window, self.selection.character_id),
         )
 
     def _on_tidy(self) -> None:
@@ -474,25 +475,24 @@ class UltimateUOTrainer:
             return
         character_id = self.selection.character_id
         self._tidy_window = self._window.open_tidy_window(
-            character_id, self._settings, partial(self._start_tidy, character_id)
+            character_id, self._settings, partial(self._start_from_window, character_id)
         )
 
-    def _start_tidy(self, character_id: str, moves, emit, on_end) -> Tidy:
-        """Move items as this window's run, also reporting to the Tidy window."""
+    def _start_from_window(self, character_id: str, create, emit, on_end):
+        """Start a Sell or Tidy run that also reports to the window asking for it."""
 
         def _report(event) -> None:
             self._emit(event)
             emit(event)
 
         resume = self._window.get_resume() is True
-        tidy = Tidy(
-            moves,
+        run = create(
             character_id=character_id,
             emit=_report,
             reconnector=Reconnector(_report, character_id) if resume else None,
         )
-        self._start_run(tidy, self._window.get_skill_choice(), on_end)
-        return tidy
+        self._start_run(run, self._window.get_skill_choice(), on_end)
+        return run
 
     def _saved_queue(self, character_id: str) -> QueuePlan:
         """Return this character's last queue, or an empty one."""

@@ -52,14 +52,16 @@ were completed, already at target, failed or not finished.
 ### Resume after a disconnect
 
 Tick **Resume after a disconnect** in the **Setup** panel to continue a skill,
-queue or Tidy run once Stealth is back online. The choice is off by default and
-saved per character. The trainer does not log in for you, so turn on auto-reconnect in Stealth.
+queue, sale or Tidy run once Stealth is back online. The choice is off by default
+and saved per character. The trainer does not log in for you, so turn on
+auto-reconnect in Stealth.
 
 After a drop, the trainer waits up to 10 minutes, checks your character, containers
 and picked target, then starts the skill again. It stops instead if:
 
 - a different character logs in, or a container or picked target is missing;
 - your container is in the bank, because the bank must be opened again;
+- the vendor you were selling to is more than 8 tiles away;
 - an item move was not confirmed, so that nothing is moved twice;
 - it has already resumed 10 times in this run.
 
@@ -79,9 +81,9 @@ stays where it is. The status bar says what happened. It does not resume after t
 
 ### Alerts
 
-The trainer plays the system alert sound when a session, queue or Tidy run ends
-on its own, or when a skill has not gained for 10 minutes. If you are in another window, its
-title also shows what happened until you return, and on Windows its taskbar
+The trainer plays the system alert sound when a session, queue, sale or Tidy run ends
+on its own, or when a skill has not gained for 10 minutes. If you are in another
+window, its title also shows what happened until you return, and on Windows its taskbar
 button flashes. Clicking **Stop** does not trigger an alert.
 
 ### Session history
@@ -98,7 +100,8 @@ They are kept permanently in `logs/sessions`. Sessions still in your older logs 
 Stand within 8 tiles of a vendor, stop training and click **Sell**. The window
 lists your backpack and your **Pick Output** container, grouped by item and hue.
 Tick the rows to sell, choose the vendor and click **Sell**. **Stop** ends the
-sale before the next step and returns unsold items to the container.
+sale before the next step and returns unsold items to the container. If Stealth
+disconnects for good partway, check your backpack for items from the container.
 
 ![Sell Items window with daggers and leather gloves ticked, and rows kept for blessed, magic and in-use items](assets/img/sell.png)
 

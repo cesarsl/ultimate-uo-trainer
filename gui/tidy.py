@@ -16,6 +16,7 @@ from packages.client import character
 from packages.events import Status
 from packages.tidying import (
     CATEGORIES,
+    Tidy,
     TidyStopped,
     destination,
     pick_destination,
@@ -294,7 +295,9 @@ class TidyWindow:
             return
         self._notes = {}
         self._tidy = self._start_run(
-            moves, self._show_event, partial(self._updates.post, "tidied")
+            partial(Tidy, moves),
+            self._show_event,
+            partial(self._updates.post, "tidied"),
         )
         self._sync()
 

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import threading
 import tkinter as tk
+from functools import partial
 from tkinter import ttk
 
 from gui.styles import PALETTE
 from gui.updates import UpdateQueue
 from logger import logger
+from packages.events import Status
 from packages.selling import (
     VENDOR_RANGE,
     HiddenContents,
@@ -35,10 +37,9 @@ def group_row(group, ticked: bool = False) -> tuple:
 
 def sale_summary(sale) -> str:
     """Summarize a finished sale in one line."""
-    sold = sum(result.sold for result in sale.results)
-    text = f"Sold {sold} item{'' if sold == 1 else 's'} for {sale.gold} gold."
-    if sale.reason:
-        return f"{text} Ended early: {sale.reason}."
+    text = f"Sold {sale.sold} item{'' if sale.sold == 1 else 's'} for {sale.gold} gold."
+    if sale.stop_detail:
+        return f"{text} Ended early: {sale.stop_detail}."
     unsold = any(result.reason for result in sale.results)
     return f"{text} See Notes for items not sold." if unsold else text
 
@@ -50,10 +51,10 @@ def result_note(result) -> str:
 
 
 class SellWindow:
-    """Modal item list whose client work runs on a worker thread."""
+    """Modal item list; sales run as the trainer's own run."""
 
-    def __init__(self, parent, character_id: str, container: int) -> None:
-        self._character_id = character_id
+    def __init__(self, parent, container: int, start_run) -> None:
+        self._start_run = start_run
         self._container = container
         self._groups = {}
         self._ticked = set()
@@ -143,7 +144,7 @@ class SellWindow:
     @property
     def busy(self) -> bool:
         """Report whether a scan or sale still uses the client."""
-        return self.worker is not None
+        return self.worker is not None or self._sale is not None
 
     def _start(self, target, *args) -> None:
         self.worker = threading.Thread(target=target, args=args, daemon=True)
@@ -187,19 +188,18 @@ class SellWindow:
         if self.busy or not chosen or index < 0:
             return
         self._notes = {}
-        self._sale = Sale(
-            chosen,
-            self._vendors[index],
-            self._container,
-            character_id=self._character_id,
-            report=lambda text: self._updates.post("status", text),
-        )
         self._status.set("Checking your items…")
-        self._start(self._run_sale, self._sale)
+        self._sale = self._start_run(
+            partial(Sale, chosen, self._vendors[index], self._container),
+            self._show_event,
+            partial(self._updates.post, "sold"),
+        )
+        self._sync()
 
-    def _run_sale(self, sale) -> None:
-        sale.run()
-        self._updates.post("sold", sale)
+    def _show_event(self, event) -> None:
+        """Queue the run's progress from its worker thread."""
+        if isinstance(event, Status):
+            self._updates.post("status", event.message)
 
     def _apply(self, key: str, value, _kwargs) -> None:
         if key == "status":
@@ -208,12 +208,13 @@ class SellWindow:
                 self._status.set(value)
             return
         self.worker = None
+        if key == "sold":
+            self._sale = None
         if self._closing:
             self._destroy()
         elif key == "scanned":
             self._show_scan(*value)
         elif key == "sold":
-            self._sale = None
             self._notes = {
                 self._key(result.group): result_note(result)
                 for result in value.results
@@ -297,9 +298,10 @@ class SellWindow:
         self._dialog.destroy()
 
     def abandon(self) -> None:
-        """Stop client work when the main window closes; Tk is going away."""
+        """Stop listing items when the main window closes; Tk is going away.
+
+        The main window stops its own run, including a sale.
+        """
         self._closing = True
         self._updates.close()
         self._scan_stop.set()
-        if self._sale is not None:
-            self._sale.terminate(closing=True)

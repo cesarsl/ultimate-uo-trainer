@@ -3,6 +3,7 @@
 import json
 import tempfile
 import threading
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import ANY, MagicMock, patch
@@ -595,7 +596,8 @@ class TidyWindowTests(TidyingCase):
         start = window.open_tidy_window.call_args.args[2]
         events, ended = [], []
         target = self.tidying.destination(BAG)
-        tidy = start([(item, target)], events.append, ended.append)
+        create = partial(self.tidying.Tidy, [(item, target)])
+        tidy = start(create, events.append, ended.append)
         app._thread.join(timeout=2)
         self.assertEqual(ended, [tidy])
         return tidy, [event.message for event in events]
