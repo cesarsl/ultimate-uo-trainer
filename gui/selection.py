@@ -214,21 +214,41 @@ class ClientSelection:
         """Ignore responses arriving after shutdown."""
         self._closing.set()
 
+    def sync_controls(
+        self, skill: str, *, locked: bool = False, reset_target: bool = False
+    ) -> None:
+        """Show only the controls that apply to *skill*."""
+        if reset_target:
+            self.target_id = 0
+        targeted = supports_target(skill)
+        crafting = supports_containers(skill)
+        target_update = {"visible": targeted, "disabled": locked or not targeted}
+        if reset_target:
+            target_update["text"] = "Pick Target"
+        self._window.Element("pick_target").Update(**target_update)
+        used = self._containers_for(skill)
+        for choice in self._containers:
+            visible = choice in used
+            self._window.Element(choice.key).Update(
+                visible=visible, disabled=locked or not visible, text=choice.text
+            )
+        radius = supports_walk_radius(skill)
+        for key in ("walk_radius", "health_limit"):
+            self._window.Element(key).Update(
+                visible=radius, disabled=locked or not radius
+            )
+        for key in ("bank_resources", "bank_output"):
+            self._window.Element(key).Update(
+                visible=crafting, disabled=locked or not crafting
+            )
+
     def show_for(self, skill: str) -> None:
         """Reset skill-specific targets and restore this character's containers."""
         self.target_id = 0
-        targeted = supports_target(skill)
-        crafting = supports_containers(skill)
         self.sync_character()
-        self._window.Element("pick_target").Update(
-            visible=targeted, disabled=not targeted, text="Pick Target"
-        )
-        self._refresh_containers(skill)
-        radius = supports_walk_radius(skill)
-        for key in ("walk_radius", "health_limit"):
-            self._window.Element(key).Update(visible=radius, disabled=not radius)
-        for key in ("bank_resources", "bank_output"):
-            self._window.Element(key).Update(visible=crafting, disabled=not crafting)
+        for choice in self._containers_for(skill):
+            choice.resolve()
+        self.sync_controls(skill, reset_target=True)
 
     def _status(self, message: str) -> None:
         if not self._closing.is_set():
